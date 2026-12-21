@@ -10,7 +10,7 @@ import { findPotentialKings, findPCAttackers } from "./check.js";
 import { positionKey } from "./position-hash.js";
 /** @typedef {import("./state.js").GameState} GameState */
 /** @typedef {import("../shared/protocol.js").Move} Move */
-/** @typedef {{ move: Move, after: GameState }} Turn */
+/** @typedef {{ move: Move, after: GameState, key: number }} Turn */
 
 /** @returns {Move} */
 const blankMove = () => ({ notAKing: null, from: null, to: null, enPassant: false, promotion: false, castle: false,
@@ -19,16 +19,16 @@ const blankMove = () => ({ notAKing: null, from: null, to: null, enPassant: fals
 // The questions startMove asks, and the move field each answers
 const ANSWER_FIELDS = { "En passant?": "enPassant", "Promote Pawn?": "promotion", "Castle?": "castle" };
 
-// Every legal turn for the side to move, as { move, after }: the move as applyMove takes it, and the state after
-// it. Each turn reaches a different position (turns that reach the same one are listed once). Includes declaring
+// Every legal turn for the side to move, as { move, after, key }: the move as applyMove takes it, the state after
+// it, and that state's positionKey. Each turn reaches a different position (turns that reach the same one are listed once). Includes declaring
 // "Not a King" first when the side to move is in potential check, and Black's move 0 (a pass).
 // options.potentialChecks (default true): also the turns that declare a potential check, on each possible king,
 // once with every attacker that can be added (in board order, skipping any an earlier one ruled out) and once
-// with each attacker alone. Never resigning. [] once the game is over.
+// with each attacker alone. "all": only the one with every attacker. false: none. Never resigning. [] once the game is over.
 // options.results (default true): false leaves out of each `after` whether the game is then over (result stays
 // null, a mate is written "+"; see game.js endTurn), which is much faster. For a search: a position after which
 // legalTurns lists nothing is the end of the game (gameResult says which).
-/** @param {GameState} state @returns {Turn[]} */
+/** @param {GameState} state @param {{ potentialChecks?: boolean | "all", results?: boolean }} [options] @returns {Turn[]} */
 function legalTurns(state, { potentialChecks = true, results = true } = {}) {
 	if (state.result) { return []; }
 	/** @type {Turn[]} */
@@ -38,7 +38,7 @@ function legalTurns(state, { potentialChecks = true, results = true } = {}) {
 		const key = positionKey(after);
 		if (seen.has(key)) { return; }
 		seen.add(key);
-		turns.push({ move, after });
+		turns.push({ move, after, key });
 	};
 	const inPotentialCheck = state.pcColor == state.turnColor && state.pcKing >= 0;
 	for (const declare of inPotentialCheck ? [false, true] : [false]) {
@@ -56,7 +56,7 @@ function legalTurns(state, { potentialChecks = true, results = true } = {}) {
 			if (after === null && !applyMove(played, move, { result: results }).ok) { continue; }
 			keep(move, played);
 			if (potentialChecks) {
-				for (const withPC of potentialCheckMoves(state, move)) {
+				for (const withPC of potentialCheckMoves(state, move, potentialChecks == "all")) {
 					const pcAfter = cloneState(state);
 					if (applyMove(pcAfter, withPC, { result: results }).ok) { keep(withPC, pcAfter); }
 				}
@@ -103,10 +103,10 @@ function pieceMoves(state, start, base, results) {
 	return moves;
 }
 
-// The move with a potential check added: for each possible king, every attacker that can be added, and each
-// attacker alone. Not checked for being legal (applyMove does that).
-/** @param {GameState} state @param {Move} move @returns {Move[]} */
-function potentialCheckMoves(state, move) {
+// The move with a potential check added: for each possible king, every attacker that can be added, and (unless
+// allOnly) each attacker alone. Not checked for being legal (applyMove does that).
+/** @param {GameState} state @param {Move} move @param {boolean} allOnly @returns {Move[]} */
+function potentialCheckMoves(state, move, allOnly) {
 	// The turn up to where the potential check is added (as applyMove plays it)
 	const before = cloneState(state);
 	if (move.notAKing && !declareNotAKing(before).ok) { return []; }
@@ -116,8 +116,10 @@ function potentialCheckMoves(state, move) {
 		let withKing = cloneState(before);
 		if (!choosePCKing(withKing, pcKing).ok) { continue; }
 		const attackers = findPCAttackers(withKing);
-		for (const attacker of attackers) {
-			moves.push({ ...move, pcKing, pcAttackers: [attacker] });
+		if (!allOnly || attackers.length == 1) {
+			for (const attacker of attackers) {
+				moves.push({ ...move, pcKing, pcAttackers: [attacker] });
+			}
 		}
 		if (attackers.length < 2) { continue; }
 		// Every attacker: add each in turn, leaving out any the ones before ruled out or that would put the mover in check
@@ -130,7 +132,7 @@ function potentialCheckMoves(state, move) {
 				added.push(attacker);
 			}
 		}
-		if (added.length > 1) {
+		if (added.length > 1 || (allOnly && added.length == 1)) {
 			moves.push({ ...move, pcKing, pcAttackers: added });
 		}
 	}

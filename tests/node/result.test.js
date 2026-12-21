@@ -3,41 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createInitialState } from "../../src/engine/state.js";
-import { applyMove, refreshChecks, gameResult, hasLegalTurn } from "../../src/engine/game.js";
-import { coordstext2coords as sq } from "../../src/engine/utils.js";
-import { exampleGames, exampleGame, moveFromLine, move, historyAsLines, at } from "./helpers.js";
-
-// Option indexes for each type (see constants.js)
-const IDS = { P: [0, 1, 2, 3, 4, 5, 6, 7], R: [8, 9], N: [10, 11], B: [12, 13], Q: [14], K: [15] };
-
-// A fully collapsed position, `turnColor` to move. placed: { w: { e1: "K", ... }, b: { ... } }.
-// Each side's other pieces are captured, with the identities left over.
-function position(turnColor, placed) {
-	const state = createInitialState();
-	state.turnNumber = 30;
-	state.turnColor = turnColor;
-	state.thisMove = "30" + turnColor + ". ";
-	state.board = Array.from({ length: 8 }, () => Array(8).fill(null));
-	for (const color of ["w", "b"]) {
-		const pieces = state.pieces[color];
-		const used = new Set();
-		const oneHot = id => { used.add(id); return Array.from({ length: 16 }, (_, i) => (i == id ? 1 : 0)); };
-		let pi = 0;
-		for (const [square, type] of Object.entries(placed[color])) {
-			const piece = pieces[pi++];
-			piece.options = oneHot(IDS[type].find(id => !used.has(id)));
-			[piece.r, piece.c] = sq(square);
-			piece.hasmoved = 1;
-			state.board[piece.r][piece.c] = piece;
-		}
-		for (; pi < 16; pi++) {
-			pieces[pi].options = oneHot([...Array(16).keys()].find(id => !used.has(id)));
-			pieces[pi].captured = 1;
-		}
-	}
-	refreshChecks(state, turnColor);
-	return state;
-}
+import { applyMove, gameResult, hasLegalTurn } from "../../src/engine/game.js";
+import { exampleGames, exampleGame, moveFromLine, move, historyAsLines, at, position } from "./helpers.js";
 
 test("a king with nowhere to go, not in check, is stalemate", () => {
 	const state = position("b", { w: { c7: "Q", h1: "K" }, b: { a8: "K" } });
