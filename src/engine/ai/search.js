@@ -12,7 +12,8 @@ import { legalTurns, eachLegalTurn, blankMove } from "../turns.js";
 import { getPieces, oppColor, cloneState } from "../state.js";
 import { applyMove } from "../game.js";
 import { positionKey } from "../position-hash.js";
-import { evaluate } from "./evaluate.js";
+import { evaluate, valueOfBits } from "./evaluate.js";
+import { getMoveDestinations } from "../castling.js";
 /** @typedef {import("../state.js").GameState} GameState */
 /** @typedef {import("../turns.js").Turn} Turn */
 /** @typedef {import("../../shared/protocol.js").Move} Move */
@@ -25,8 +26,8 @@ const INFINITY = 1e9;
 // depth: plies to search to (iteratively deepening up to it); timeMs: stop deepening after this long (the depth
 // reached so far is kept); nodes: likewise, after searching this many positions (instead of timeMs, where the same
 // position must always get the same answer, whatever else the computer is doing: tests and matches); randomness: play any turn scoring within this many centipawns of the best, at random;
-// quiescence: when the search ends on a capture, follow up to this many plies of recaptures on that square (so
-// that a capture isn't scored without its recapture)
+// quiescence: where the search ends, follow up to this many plies of captures anywhere (so that a capture isn't
+// scored without its recapture, nor a position with a piece left hanging as if it were safe)
 /** @type {Record<string, Level>} */
 const LEVELS = {
 	easy: { depth: 1, randomness: 150 },
@@ -54,6 +55,10 @@ const EXACT = 0, LOWER = 1, UPPER = 2;
 
 // Thrown to stop a search that has run out of time
 const STOP = Symbol("stop");
+
+// Quiescence leaves out a capture that would still leave the score this far below alpha (what a capture can gain
+// besides the piece: finding out pieces' identities, a promotion's worth isn't counted)
+const DELTA_MARGIN = 200;
 
 // Is it late enough in the game for the side to move to declare potential checks?
 /** @param {GameState} state */
@@ -138,10 +143,9 @@ class Searcher {
 	}
 
 	// The score of `state` (whose positionKey is `key`) for its side to move, searched `depth` plies deeper,
-	// between alpha and beta (outside them only a bound). ply: how far from the root. captured: the square the turn
-	// into `state` captured on, or null (for the quiescence at depth 0).
-	/** @param {GameState} state @param {number} key @param {number} depth @param {number} alpha @param {number} beta @param {number} ply @param {number[] | null} [captured] @returns {number} */
-	negamax(state, key, depth, alpha, beta, ply, captured = null) {
+	// between alpha and beta (outside them only a bound). ply: how far from the root.
+	/** @param {GameState} state @param {number} key @param {number} depth @param {number} alpha @param {number} beta @param {number} ply @returns {number} */
+	negamax(state, key, depth, alpha, beta, ply) {
 		this.countNode();
 		const entry = this.table.get(key);
 		if (entry && entry.depth >= depth) {
@@ -151,7 +155,7 @@ class Searcher {
 			if (alpha >= beta) { return entry.score; }
 		}
 		if (depth == 0) {
-			return captured === null ? evaluate(state) : this.quiesce(state, alpha, beta, this.quiescence, captured);
+			return this.quiesce(state, alpha, beta, this.quiescence);
 		}
 		// Near the root, every turn (remembered), best first by the evaluation. A ply from the end, one at a time,
 		// as the first good enough one often ends the search here.
@@ -170,12 +174,12 @@ class Searcher {
 			if (depth >= REDUCE_FROM_DEPTH && tried >= REDUCE_AFTER && captured === null && !inCheck) {
 				// Late move reduction: a quiet turn this far down the order is probably no better than those before it.
 				// Look one ply shallower, only asking whether it beats alpha; search it fully only if it does.
-				score = -this.negamax(turn.after, turn.key, depth - 2, -alpha - 1, -alpha, ply + 1, null);
+				score = -this.negamax(turn.after, turn.key, depth - 2, -alpha - 1, -alpha, ply + 1);
 				if (score > alpha) {
-					score = -this.negamax(turn.after, turn.key, depth - 1, -beta, -alpha, ply + 1, null);
+					score = -this.negamax(turn.after, turn.key, depth - 1, -beta, -alpha, ply + 1);
 				}
 			} else {
-				score = -this.negamax(turn.after, turn.key, depth - 1, -beta, -alpha, ply + 1, captured);
+				score = -this.negamax(turn.after, turn.key, depth - 1, -beta, -alpha, ply + 1);
 			}
 			tried++;
 			if (score > best) {
@@ -212,20 +216,42 @@ class Searcher {
 		}
 	}
 
-	// The score of `state` for its side to move once the recaptures on `square` are played out, up to `left` plies
-	// of them: the side to move may stand on the evaluation, or recapture.
-	/** @param {GameState} state @param {number} alpha @param {number} beta @param {number} left @param {number[]} square @returns {number} */
-	quiesce(state, alpha, beta, left, square) {
+	// The score of `state` for its side to move once the captures are played out, up to `left` plies of them: the
+	// side to move may stand on the evaluation, or capture: the most valuable pieces first, each worked out only when
+	// it's reached, and none that couldn't lift the score to alpha even with DELTA_MARGIN to spare.
+	/** @param {GameState} state @param {number} alpha @param {number} beta @param {number} left @returns {number} */
+	quiesce(state, alpha, beta, left) {
 		this.countNode();
 		const standing = evaluate(state);
 		if (left == 0 || standing >= beta) { return standing; }
 		alpha = Math.max(alpha, standing);
 		let best = standing;
-		for (const turn of legalTurns(state, { capturesOnly: square, results: false })) {
-			const score = -this.quiesce(turn.after, -beta, -alpha, left - 1, square);
-			best = Math.max(best, score);
-			alpha = Math.max(alpha, best);
-			if (alpha >= beta) { break; }
+		if (state.turnNumber == 0) { return best; }
+		// For each square the side to move's pieces could move to, which of them (the captures are only tried, and
+		// played, victim by victim)
+		/** @type {Map<number, Set<number>>} */
+		const reached = new Map();
+		for (const piece of getPieces(state, state.turnColor)) {
+			if (piece.captured > -1) { continue; }
+			for (const [r, c] of getMoveDestinations(state, piece.coords())) {
+				let movers = reached.get(r * 8 + c);
+				if (!movers) { reached.set(r * 8 + c, movers = new Set()); }
+				movers.add(piece.r * 8 + piece.c);
+			}
+		}
+		const victims = getPieces(state, oppColor(state.turnColor))
+			.filter(piece => piece.captured == -1 && reached.has(piece.r * 8 + piece.c))
+			.map(piece => ({ square: piece.coords(), worth: valueOfBits(piece.activeBits()) }))
+			.sort((a, b) => b.worth - a.worth);
+		for (const { square, worth } of victims) {
+			if (standing + worth + DELTA_MARGIN <= alpha) { break; }
+			const movers = reached.get(square[0] * 8 + square[1]);
+			for (const turn of eachLegalTurn(state, { capturesOnly: square, results: false, movers })) {
+				const score = -this.quiesce(turn.after, -beta, -alpha, left - 1);
+				best = Math.max(best, score);
+				alpha = Math.max(alpha, best);
+				if (alpha >= beta) { return best; }
+			}
 		}
 		return best;
 	}
@@ -378,7 +404,7 @@ class SearchJob {
 			this.searcher.deadline = i == first ? timeUp : deadline;
 			if (deadline !== null && i > first && performance.now() > deadline) { throw STOP; }
 			const score = -this.searcher.negamax(turn.after, turn.key, d - 1, -INFINITY,
-				this.randomness > 0 ? INFINITY : -alpha, 1, capturedSquare(this.state, turn));
+				this.randomness > 0 ? INFINITY : -alpha, 1);
 			this.partial.push({ turn, score });
 			alpha = Math.max(alpha, score);
 		}

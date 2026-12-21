@@ -33,7 +33,9 @@ const ANSWER_FIELDS = { "En passant?": "enPassant", "Promote Pawn?": "promotion"
 // potential checks and no move 0; or a square ([r, c]): only the captures onto it. For a search's quiescence,
 // which plays out the recaptures on a square.
 // options.capturesFirst (default false): the captures (onto an opponent's piece) before the rest.
-/** @typedef {{ potentialChecks?: boolean | "all", results?: boolean, capturesOnly?: boolean | number[], capturesFirst?: boolean }} TurnOptions */
+// options.movers (default all): only the moves of the pieces on these squares (r * 8 + c), for a caller that knows
+// which can reach where.
+/** @typedef {{ potentialChecks?: boolean | "all", results?: boolean, capturesOnly?: boolean | number[], capturesFirst?: boolean, movers?: Set<number> }} TurnOptions */
 /** @param {GameState} state @param {TurnOptions} [options] @returns {Turn[]} */
 function legalTurns(state, options = {}) {
 	return [...eachLegalTurn(state, options)];
@@ -42,7 +44,7 @@ function legalTurns(state, options = {}) {
 // legalTurns one turn at a time, each worked out only when it is asked for: a search that stops at the first good
 // enough turn needn't play the rest. skip: positionKeys not to give (turns already tried).
 /** @param {GameState} state @param {TurnOptions} [options] @param {Set<number>} [skip] @returns {Generator<Turn>} */
-function* eachLegalTurn(state, { potentialChecks = true, results = true, capturesOnly = false, capturesFirst = false } = {},
+function* eachLegalTurn(state, { potentialChecks = true, results = true, capturesOnly = false, capturesFirst = false, movers } = {},
 	skip = new Set()) {
 	if (state.result || (capturesOnly && state.turnNumber == 0)) { return; }
 	if (capturesOnly) { potentialChecks = false; }
@@ -63,7 +65,7 @@ function* eachLegalTurn(state, { potentialChecks = true, results = true, capture
 				base.notAKing = result.square ?? null;
 			}
 			const moves = state.turnNumber == 0 ? (pass == passes[0] ? [{ move: base, after: null }] : [])
-				: pieceMoves(state, start, base, results, pass);
+				: pieceMoves(state, start, base, results, pass, movers);
 			for (const { move, after } of moves) {
 				const played = after ?? cloneState(state);
 				if (after === null && !applyMove(played, move, { result: results }).ok) { continue; }
@@ -92,10 +94,10 @@ function* eachLegalTurn(state, { potentialChecks = true, results = true, capture
 // { move, after }: from `state` (the turn's start), with "Not a King" already declared in `start` when `base` says
 // so. A move that asks questions (en passant, promotion, castle) comes once for each combination of answers that
 // is legal, as game.js canMoveLegally tries them.
-/** @param {GameState} state @param {GameState} start @param {Move} base @param {boolean} results @param {"captures" | "quiet" | "all" | number[]} pass @returns {Generator<{ move: Move, after: GameState }>} */
-function* pieceMoves(state, start, base, results, pass) {
+/** @param {GameState} state @param {GameState} start @param {Move} base @param {boolean} results @param {"captures" | "quiet" | "all" | number[]} pass @param {Set<number>} [movers] @returns {Generator<{ move: Move, after: GameState }>} */
+function* pieceMoves(state, start, base, results, pass, movers) {
 	for (const piece of getPieces(start, start.turnColor)) {
-		if (piece.captured > -1) { continue; }
+		if (piece.captured > -1 || (movers && !movers.has(piece.r * 8 + piece.c))) { continue; }
 		const from = piece.coords();
 		for (const to of getMoveDestinations(start, from)) {
 			const occupied = start.board[to[0]][to[1]] !== null;

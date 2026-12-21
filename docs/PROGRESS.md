@@ -121,9 +121,13 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 - Deploy: the worker's imports are versioned since the site-wide script version (section above).
 
 ## Computer opponent: Hard made stronger (2026-12-21)
-- Quiescence (Level `quiescence`, Hard 4): when the search ends on a capture, `quiesce` plays out only the
-  recaptures *on that square* (stand pat or recapture), via `legalTurns(state, { capturesOnly: square })`. Following
-  every capture instead exploded early (everything can capture): Hard fell to depth 1-2.
+- Quiescence (Level `quiescence`, Hard 4): every leaf plays out captures anywhere (stand pat or capture), up to 4
+  plies. (Until 2026-12-21 only recaptures on the square just captured on: pieces left hanging elsewhere at the
+  horizon were missed, and Hard leaked pieces in the middlegame.) Kept affordable by: victims most valuable first,
+  each square's captures generated only when reached (`eachLegalTurn` `capturesOnly: square`, `movers`: only the
+  pieces whose destinations include it); delta pruning (DELTA_MARGIN 200). ~5x the positions of the old way at the
+  same depth, at about the same cost each. Timed 1.5 s a move v the old Hard (recaptures only, old evaluation,
+  tie fix): won both games on points at 120 plies (+7, +10 pawns), but neither by mate: it doesn't convert yet.
 - Late move reductions: depth >= 3, after the first 3 turns, quiet and not in check: null-window search a ply
   shallower first, full search only if it beats alpha.
 - Lazy turns a ply from the end: turns.js `eachLegalTurn(state, options, skip)` is the generator (legalTurns =

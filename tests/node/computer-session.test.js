@@ -216,18 +216,18 @@ test("pondering: the opponent's likeliest turns are pondered unstaged, and answe
 });
 
 test("pondering: a level with a budget searches deeper after pondering than on its budget alone", async () => {
-	// The budget is too small for depth 3; pondering isn't held to it
-	const level = { depth: 3, nodes: 2000, randomness: 0, quiescence: 4 };
+	// The budget is too small for depth 2; pondering isn't held to it
+	const level = { depth: 2, nodes: 300, randomness: 0, quiescence: 4 };
 	const fresh = player();
 	const freshReply = await chosen(fresh.p, fresh.replies, 1, afterE7e5, level);
-	assert.ok(freshReply.depth < 3, "depth " + freshReply.depth + " on the budget alone");
+	assert.ok(freshReply.depth < 2, "depth " + freshReply.depth + " on the budget alone");
 	const { p, replies } = player();
 	p.receive({ type: "ponder", history: blackToMove, level });
 	p.receive({ type: "staged", move: move("e7", "e5") });
 	await stagedFinished(p);
 	const reply = await chosen(p, replies, 1, afterE7e5, level);
 	assert.equal(reply.pondered, true);
-	assert.equal(reply.depth, 3);
+	assert.equal(reply.depth, 2);
 });
 
 test("pondering pauses while the page is hidden, and stop ends it", async () => {

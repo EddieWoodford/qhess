@@ -103,6 +103,23 @@ test("without randomness, a turn only shown as scoring as well as the best ('no 
 	}
 });
 
+test("where the search ends, a piece left hanging is seen (not only recaptures)", () => {
+	// From a game against Hard: after 4w. c2d2 White's queen-or-bishop on b4 can be taken by c5xb4, though nothing
+	// was just captured there. Searched to depth 1, Black takes it.
+	const state = createInitialState();
+	for (const line of ["0b.", "1w. (KQBNRP)a2xa7(QR)", "1b. (KQBNRP)b8xa7(KQBP)", "2w. (KQBNRP)g2xb7(QB)",
+		"2b. (KQBNRP)a8xb7(KQBNRP)", "3w. (KQBNRP)d2b4(QB)", "3b. (KQBNRP)c7c5(KQBNRP)", "4w. (KQBNRP)c2d2(KQBNRP)"]) {
+		const { turn, ...move } = parseMoveText(line);
+		assert.deepEqual(applyMove(state, move), { ok: true }, line);
+	}
+	const searcher = new Searcher();
+	searcher.quiescence = 4;
+	const gain = searcher.quiesce(state, -1e9, 1e9, 4) - evaluate(state);
+	assert.ok(gain > 100, "taking it gains " + gain); // (White can take back on b4)
+	const choice = new Searcher().chooseTurn(state, { depth: 1, randomness: 0, quiescence: 4 }, mulberry32(1));
+	assert.deepEqual([choice?.move.from, choice?.move.to], [sq("c5"), sq("b4")]);
+});
+
 test("Hard doesn't open by capturing (each capture can be taken back)", () => {
 	const state = createInitialState();
 	applyMove(state, blankMove());
