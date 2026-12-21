@@ -12,7 +12,7 @@ import { legalTurns, eachLegalTurn, blankMove } from "../turns.js";
 import { getPieces, oppColor, cloneState } from "../state.js";
 import { applyMove } from "../game.js";
 import { positionKey } from "../position-hash.js";
-import { evaluate, valueOfBits } from "./evaluate.js";
+import { evaluate, valueOfBits, materialLead, WINNING } from "./evaluate.js";
 import { getMoveDestinations } from "../castling.js";
 /** @typedef {import("../state.js").GameState} GameState */
 /** @typedef {import("../turns.js").Turn} Turn */
@@ -39,6 +39,10 @@ const LEVELS = {
 // could be the king, or there are at most this many pieces on the board
 const LATE_POSSIBLE_KINGS = 3;
 const LATE_PIECES = 6;
+// ...or, for a side at least WINNING ahead in material, once the opponent has at most this many: potential checks
+// are how it hunts down a hidden king (each makes the opponent move it or say it isn't the king), and without them
+// a won game goes on for ever
+const HUNT_POSSIBLE_KINGS = 6;
 const KING_BIT = 1 << 15;
 
 // Bounds on what a Searcher remembers (cleared when reached)
@@ -73,7 +77,8 @@ function isLate(state) {
 	for (const piece of getPieces(state, state.turnColor)) {
 		if (piece.captured == -1) { onBoard++; }
 	}
-	return possibleKings <= LATE_POSSIBLE_KINGS || onBoard <= LATE_PIECES;
+	return possibleKings <= LATE_POSSIBLE_KINGS || onBoard <= LATE_PIECES
+		|| (possibleKings <= HUNT_POSSIBLE_KINGS && materialLead(state) >= WINNING);
 }
 
 // The square `turn` (from `state`) captured on, or null if it captured nothing (en passant counts as nothing:

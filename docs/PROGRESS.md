@@ -127,7 +127,14 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   each square's captures generated only when reached (`eachLegalTurn` `capturesOnly: square`, `movers`: only the
   pieces whose destinations include it, not listed again); delta pruning (DELTA_MARGIN 200). ~5x the positions of the old way at the
   same depth, at about the same cost each. Timed 1.5 s a move v the old Hard (recaptures only, old evaluation,
-  tie fix): won both games on points at 120 plies (+7, +10 pawns), but neither by mate: it doesn't convert yet.
+  tie fix): won both games on points at 120 plies (+7, +10 pawns), but neither by mate: it didn't convert.
+- Converting (2026-12-21): in game 1's end the loser had 4 possible kings and 13 pieces on the board, so the winner
+  could never declare a PC (isLate), and PCs are how a hidden king is found (each makes the defender move it or say
+  Not a King). Now isLate also lets a side >= WINNING ahead hunt once the opponent has <= HUNT_POSSIBLE_KINGS (6);
+  and evaluate charges a side >= WINNING behind HUNT_BONUS (60) for each possible king fewer than HUNT_CAP (6)
+  (zero from 6 up: an early material deficit, all 16 possible kings, mustn't look like a gain; first tried with
+  the sign the wrong way round). From game 1's end it now mates in 18 moves. Game 2's end wasn't really won (a
+  pawn about to promote, which evaluate doesn't see): even with the code before or after.
 - Late move reductions: depth >= 3, after the first 3 turns, quiet and not in check: null-window search a ply
   shallower first, full search only if it beats alpha.
 - Lazy turns a ply from the end: turns.js `eachLegalTurn(state, options, skip)` is the generator (legalTurns =
@@ -187,7 +194,7 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   4 controller: generalise the multiplayer "opponent elsewhere" code (lock, flip, slide-in), menu with colour and
   level (Easy 1 ply / Medium 2 / Hard timed), step back takes two plies; 5 browser tests.
   The AI declares potential checks only late: opponent has <= 3 possible kings or <= 6 pieces on the board
-  (constants). Always passes on Black's move 0. Considers the human's PCs (all attackers only) at any time.
+  (constants); or (2026-12-21) when it's >= WINNING (300) ahead in material and the opponent has <= 6. Always passes on Black's move 0. Considers the human's PCs (all attackers only) at any time.
 - `src/engine/turns.js` `legalTurns(state, { potentialChecks = true })`: every legal turn as `{ move, after }`,
   one per resulting positionHash; Not a King first when it can be declared; move 0 a pass (+PCs); each move once
   per legal combination of answers (found by answering `ask` questions no, then yes, as canMoveLegally); PCs on

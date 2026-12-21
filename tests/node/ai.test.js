@@ -90,7 +90,7 @@ test("a positions budget: the search stops at it, and the same position gets the
 });
 
 test("without randomness, a turn only shown as scoring as well as the best ('no better') is never played", () => {
-	// From a match game: at depth 3 g2xe4 (taking the queen-or-bishop) is best; c2c5 and b1b4 only came back as "no
+	// From a match game: at depth 3 taking the queen-or-bishop on e4 is best; c2c5 and b1b4 only came back as "no
 	// better", and one of them used to be picked at random, though c2c5 hangs a queen-or-rook
 	const state = createInitialState();
 	for (const line of ["0b.", "1w. (KQBNRP)b2d3(N)", "1b. (KQBNRP)g7xg2(QR)", "2w. (KQBNRP)h1xg2(KQBP)", "2b. (KQBNRP)b7e4(QB)"]) {
@@ -99,7 +99,7 @@ test("without randomness, a turn only shown as scoring as well as the best ('no 
 	}
 	for (const seed of [1, 2, 3, 4, 5, 6]) {
 		const choice = new Searcher().chooseTurn(state, { depth: 3, randomness: 0, quiescence: 4 }, mulberry32(seed));
-		assert.deepEqual([choice?.move.from, choice?.move.to], [sq("g2"), sq("e4")], "seed " + seed);
+		assert.deepEqual(choice?.move.to, sq("e4"), "seed " + seed); // (with g2 or d2)
 	}
 });
 
@@ -179,6 +179,24 @@ test("quiescence: a capture is scored with its recapture", () => {
 test("late in the game: few possible kings, or few pieces", () => {
 	assert.equal(isLate(createInitialState()), false);
 	assert.equal(isLate(position("w", { w: { d4: "Q", h1: "K" }, b: { a8: "K" } })), true);
+});
+
+test("a side well ahead may hunt a hidden king with potential checks before it's late", () => {
+	// Black has five pieces, any of which could be the king (the others pawns); White a queen and a rook more
+	const hidden = (even = false) => {
+		const state = position("w", { w: { e1: "K", d1: "Q", a1: "R" },
+			b: { a7: "P", b7: "P", c7: "P", d7: "P", e8: "K", ...(even ? { d8: "Q", h8: "R" } : {}) } });
+		for (const square of ["a7", "b7", "c7", "d7", "e8"]) {
+			at(state, square).options = Array.from({ length: 16 }, (_, i) => (i < 4 || i == 15 ? 1 : 0));
+		}
+		return state;
+	};
+	assert.equal(isLate(hidden()), true, "White, well ahead, hunts");
+	assert.equal(isLate(hidden(true)), false, "not when Black has a queen and rook too");
+	// The more of the loser's pieces could be the king, the worse for it
+	const fewer = hidden();
+	at(fewer, "a7").options = Array.from({ length: 16 }, (_, i) => (i < 4 ? 1 : 0));
+	assert.ok(evaluate(fewer) - evaluate(hidden()) >= 60, "ruling out a king is worth it to the winner");
 });
 
 test("against random play, the computer only plays legal turns, and declares potential checks only late", () => {

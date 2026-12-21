@@ -14,7 +14,10 @@
 //   queens and rooks away for pawns).
 // - Knowing a piece is strong: a share (KNOWN_WEIGHT) of how much more (or less) its average identity is worth than
 //   an unknown piece's, as a known queen can act as one now. Without it Hard played worse in matches.
-// - Hiding the king: while several pieces could be the king, the opponent can't simply check it.
+// - Hiding the king: while several pieces could be the king, the opponent can't simply check it. For a side at least
+//   WINNING behind in material, each possible king fewer than HUNT_CAP costs HUNT_BONUS: the side ahead, to win,
+//   has to find the king (with potential checks: see search.js isLate), and gains by each one it rules out. (Not
+//   from more than HUNT_CAP: falling behind early, with every piece a possible king, mustn't look like a gain.)
 // - The centre: a little for pieces nearer the middle (not for a piece known to be the king, nor a known pawn).
 
 import { getPieces, oppColor } from "../state.js";
@@ -34,6 +37,11 @@ const KNOWN_WEIGHT = 0.25;
 // For each extra piece that could be the king (up to HIDING_CAP of them)
 const HIDING_BONUS = 25;
 const HIDING_CAP = 5;
+// How far ahead in material is winning, and what each of the loser's possible kings fewer than HUNT_CAP then costs
+// it
+const WINNING = 300;
+const HUNT_BONUS = 60;
+const HUNT_CAP = 6;
 // For each step nearer the middle of the board (0 to 3 steps)
 const CENTRE_BONUS = 4;
 
@@ -106,9 +114,16 @@ function lostValue(pieces) {
 	return lost;
 }
 
-// The score of one side's pieces on their own (its material counted from a full army, which both sides have)
-/** @param {Piece[]} pieces */
-function sideScore(pieces) {
+// How much more material the side to move has than its opponent (what each has lost, as lostValue)
+/** @param {GameState} state */
+function materialLead(state) {
+	return lostValue(getPieces(state, oppColor(state.turnColor))) - lostValue(getPieces(state, state.turnColor));
+}
+
+// The score of one side's pieces on their own (its material counted from a full army, which both sides have).
+// lost: its lostValue; losing: it's at least WINNING behind.
+/** @param {Piece[]} pieces @param {number} lost @param {boolean} losing */
+function sideScore(pieces, lost, losing) {
 	let score = 0;
 	let possibleKings = 0;
 	for (const piece of pieces) {
@@ -125,13 +140,17 @@ function sideScore(pieces) {
 		}
 	}
 	score += HIDING_BONUS * (Math.min(possibleKings, HIDING_CAP) - 1);
-	return score - lostValue(pieces);
+	if (losing) { score -= HUNT_BONUS * (HUNT_CAP - Math.min(possibleKings, HUNT_CAP)); }
+	return score - lost;
 }
 
 // The position's score for the side to move: positive is good for it
 /** @param {GameState} state */
 function evaluate(state) {
-	return sideScore(getPieces(state, state.turnColor)) - sideScore(getPieces(state, oppColor(state.turnColor)));
+	const mine = getPieces(state, state.turnColor), theirs = getPieces(state, oppColor(state.turnColor));
+	const myLost = lostValue(mine), theirLost = lostValue(theirs);
+	return sideScore(mine, myLost, myLost - theirLost >= WINNING)
+		- sideScore(theirs, theirLost, theirLost - myLost >= WINNING);
 }
 
-export { evaluate, valueOfBits, lostValue, IDENTITY_VALUES };
+export { evaluate, valueOfBits, lostValue, materialLead, WINNING, IDENTITY_VALUES };
