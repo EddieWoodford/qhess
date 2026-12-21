@@ -144,6 +144,15 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   v old Hard (682b08c + tie fix) 10-0, v current Medium 10-0, every game by checkmate (17-63 moves).
   Note: `move.promotion` is only true when the generator asked (a piece that might not be a pawn); a known pawn
   promotes with it false.
+- Losing captures (2026-12-21, from a user game Hard lost material early in): in the opening nearly every piece
+  can capture nearly anything, so 4 plies of captures swelled (6b: depth 1 took 2967 positions, not 194; Hard got
+  depth 1-2 in 3 s) and cut exchanges off mid-way, so scores swung +-500 with the ply cap's parity. Now quiescence
+  skips `losingCapture`s: the capturer, as collapsed by the move, worth more than its victim and the square
+  attacked by the opponent afterwards (only pieces in line or a knight's jump away are asked; promotions and en
+  passant kept). 6b depth 1: 350 positions; 2 or 4 capture plies agree on the score; Hard no longer plays the
+  user's f7xa2 (QB lost to b1xa2). Cost per position up (~130 us at depth 1-2), so opening depth is still 2-3.
+  v the previous Hard (1.5 s, 4 games): 3-1 (one on points at 300 plies; the loss started -6 from the random
+  opening plies, and the same opening with colours swapped was a win).
 - Late move reductions: depth >= 3, after the first 3 turns, quiet and not in check: null-window search a ply
   shallower first, full search only if it beats alpha.
 - Lazy turns a ply from the end: turns.js `eachLegalTurn(state, options, skip)` is the generator (legalTurns =

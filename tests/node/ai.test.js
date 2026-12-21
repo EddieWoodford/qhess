@@ -186,6 +186,17 @@ test("quiescence: a capture is scored with its recapture", () => {
 	}
 });
 
+test("quiescence: a capture that loses material is left out, even with no plies left to see the recapture", () => {
+	// Qxd5 wins a pawn and loses the queen to exd5. With one ply of captures the recapture can't be seen, so only
+	// leaving the capture out keeps the score at the standing evaluation.
+	const state = position("w", { w: { d1: "Q", h1: "K" }, b: { a8: "K", d5: "P", e6: "P" } });
+	const searcher = new Searcher();
+	assert.equal(searcher.quiesce(state, -1e9, 1e9, 1), evaluate(state));
+	// (the pawn on e6 taken away, the capture is kept)
+	const free = position("w", { w: { d1: "Q", h1: "K" }, b: { a8: "K", d5: "P" } });
+	assert.ok(searcher.quiesce(free, -1e9, 1e9, 1) > evaluate(free) + 50);
+});
+
 test("late in the game: few possible kings, or few pieces", () => {
 	assert.equal(isLate(createInitialState()), false);
 	assert.equal(isLate(position("w", { w: { d4: "Q", h1: "K" }, b: { a8: "K" } })), true);

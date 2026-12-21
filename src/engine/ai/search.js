@@ -14,6 +14,7 @@ import { applyMove } from "../game.js";
 import { positionKey } from "../position-hash.js";
 import { evaluate, valueOfBits, materialLead, WINNING } from "./evaluate.js";
 import { getMoveDestinations } from "../castling.js";
+import { getPotentialMoves } from "../moves.js";
 /** @typedef {import("../state.js").GameState} GameState */
 /** @typedef {import("../turns.js").Turn} Turn */
 /** @typedef {import("../../shared/protocol.js").Move} Move */
@@ -63,6 +64,27 @@ const STOP = Symbol("stop");
 // Quiescence leaves out a capture that would still leave the score this far below alpha (what a capture can gain
 // besides the piece: finding out pieces' identities, a promotion's worth isn't counted)
 const DELTA_MARGIN = 200;
+
+// A capture (`turn`, of the piece worth `worth` on `square`) that loses material: the capturing piece, as it is
+// once it has moved, is worth more than its victim and the opponent could take it back. Quiescence leaves these
+// out, so that an exchange ends where it would stop paying rather than wherever the plies run out. Promotions
+// and en passant (where the capturing piece doesn't land on the victim's square) are always kept.
+/** @param {Turn} turn @param {number[]} square @param {number} worth */
+function losingCapture(turn, square, worth) {
+	if (turn.move.promotion) { return false; }
+	const after = turn.after;
+	const attacker = after.board[square[0]][square[1]];
+	if (!attacker || valueOfBits(attacker.activeBits()) <= worth) { return false; }
+	const [r, c] = square;
+	for (const piece of getPieces(after, after.turnColor)) {
+		if (piece.captured > -1) { continue; }
+		// Only a piece in line with the square, or a knight's jump away, could take back (most can't: skip them)
+		const dr = Math.abs(piece.r - r), dc = Math.abs(piece.c - c);
+		if (dr != 0 && dc != 0 && dr != dc && dr * dc != 2) { continue; }
+		if (getPotentialMoves(after, piece.coords()).some(([mr, mc]) => mr == r && mc == c)) { return true; }
+	}
+	return false;
+}
 
 // Is it late enough in the game for the side to move to declare potential checks?
 /** @param {GameState} state */
@@ -223,7 +245,8 @@ class Searcher {
 
 	// The score of `state` for its side to move once the captures and promotions are played out, up to `left` plies
 	// of them: the side to move may stand on the evaluation, promote, or capture: the most valuable pieces first, each worked out only when
-	// it's reached, and none that couldn't lift the score to alpha even with DELTA_MARGIN to spare.
+	// it's reached, and none that couldn't lift the score to alpha even with DELTA_MARGIN to spare, nor any that
+	// loses material (losingCapture).
 	/** @param {GameState} state @param {number} alpha @param {number} beta @param {number} left @returns {number} */
 	quiesce(state, alpha, beta, left) {
 		this.countNode();
@@ -263,6 +286,7 @@ class Searcher {
 			if (standing + worth + DELTA_MARGIN <= alpha) { break; }
 			const movers = reached.get(square[0] * 8 + square[1]);
 			for (const turn of eachLegalTurn(state, { capturesOnly: square, results: false, movers })) {
+				if (losingCapture(turn, square, worth)) { continue; }
 				const score = -this.quiesce(turn.after, -beta, -alpha, left - 1);
 				best = Math.max(best, score);
 				alpha = Math.max(alpha, best);
