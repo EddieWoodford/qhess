@@ -531,3 +531,22 @@ test("a port that can't be used is skipped, without crashing", async () => {
 	}
 	await assert.rejects(startServer({ port: server.port, host: "127.0.0.1" }), { code: "EADDRINUSE" });
 });
+
+test("live reload: the server's start time on an open stream, only when asked for, and closing ends it", async () => {
+	assert.equal(await rawStatus("/server-start"), 204); // the shared server has no live reload: pages stop asking
+	const live = await startServer({ port: 0, host: "127.0.0.1", liveReload: true });
+	let closed = false;
+	try {
+		const res = await fetch("http://127.0.0.1:" + live.port + "/server-start");
+		assert.equal(res.status, 200);
+		assert.match(res.headers.get("content-type") ?? "", /text\/event-stream/);
+		const reader = /** @type {ReadableStream<Uint8Array>} */ (res.body).getReader();
+		const { value } = await reader.read();
+		assert.match(new TextDecoder().decode(value), /^retry: \d+\ndata: \d+\n\n$/);
+		await live.close(); // doesn't wait for the open stream
+		closed = true;
+		await reader.read().then(r => assert.ok(r.done), () => {}); // ended (or cut off)
+	} finally {
+		if (!closed) { await live.close(); }
+	}
+});

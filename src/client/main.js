@@ -11,12 +11,14 @@ import { setupSettings, resetSettings } from "./settings.js";
 import { loadThemes, buildThemeList, themeById } from "./themes.js";
 import { dom } from "./dom.js";
 import { normalizeCode } from "../shared/protocol.js";
-import { wakeServer } from "./server-address.js";
+import { wakeServer, reloadOnServerRestart } from "./server-address.js";
 import { codeFromUrl, urlWithoutJoin, networkHost } from "./join-link.js";
 import { setNetworkHost } from "./multiplayer-view.js";
 
 // Opened from GitHub Pages: start the hosted multiplayer server waking now, so it's ready sooner
 wakeServer();
+// Opened from start.bat's server: reload when it restarts
+reloadOnServerRestart();
 
 function onClick(id, handler) {
 	/** @type {HTMLElement} */ (document.getElementById(id)).addEventListener("click", handler);

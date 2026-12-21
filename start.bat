@@ -4,7 +4,8 @@ rem The first time, it installs what the game needs: the Node.js version in .nvm
 rem installed with winget), which keeps it apart from any other Node.js on this computer; then the npm packages.
 rem After a git pull that changes the packages, it installs them again.
 rem It also runs multiplayer games: a friend on the same network can open the "On your network" address.
-rem Close this window to stop the server. Arguments go to the server, e.g. start.bat --port 8100 --no-browser
+rem Press r in this window to restart the server (open games reload), close it or Ctrl+C to stop.
+rem Arguments go to the server, e.g. start.bat --port 8100 --no-browser
 title Qhess server
 cd /d "%~dp0"
 set /p NODE_MAJOR=<.nvmrc
@@ -23,7 +24,14 @@ call node -e "const t = f => { try { return require('fs').statSync(f).mtimeMs } 
 	echo Installing packages...
 	call npm ci --no-audit --no-fund || (echo Could not install the packages. & goto failed)
 )
+rem QHESS_RESTARTABLE: the server restarts on the r key (exiting with 75), and open pages reload then
+set "QHESS_RESTARTABLE=1"
 call node server\server.js %*
+:restart
+if %errorlevel% == 75 (
+	call node server\server.js %* --no-browser
+	goto restart
+)
 pause
 exit /b
 

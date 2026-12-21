@@ -5,6 +5,17 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## start.bat: r restarts the server, open pages reload (2026-12-21)
+- start.bat sets `QHESS_RESTARTABLE=1`; with that and a TTY stdin, server.js main puts stdin in raw mode: `r` closes
+  and exits `RESTART_EXIT_CODE` (75), Ctrl+C (`\x03`, raw mode eats SIGINT) stops. start.bat loops on 75, adding
+  `--no-browser`. Multiplayer games are in memory, so a restart loses them; single-player ones are in sessionStorage.
+- Live reload: startServer `liveReload` (only in that case) serves `/server-start` as an event stream sending the
+  process's start time (`retry: 500`), held open; close() calls `closeAllConnections()` so it doesn't wait on them.
+  Without liveReload it answers 204 (EventSource stops, no console error). server-address.js `reloadOnServerRestart`
+  (main.js; not on GitHub Pages) reloads when a reconnect brings a different time.
+- Checked: a scratch server restarted as a new process on the same port reloaded the page; the bat loop with a
+  stand-in. The real r key in a console window was not tried by Claude (no way to send it a key).
+
 ## Capture markers translucent (2026-12-21)
 - `.destinationCapture::before/::after` opacity 0.5 (style.css 7.3, and the theme generator's preview copy), so the
   piece a capture would take shows through its marker line. The ring stays solid.

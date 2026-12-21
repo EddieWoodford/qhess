@@ -4,7 +4,8 @@
 //   node server/server.js --port 8000 --no-browser --open tests/test.html
 //
 // Environment: PORT (the first port to try, as hosts such as Railway set it), QHESS_NO_BROWSER=1 (as --no-browser,
-// for a container), QHESS_LAN_ADDRESS (see lanAddresses).
+// for a container), QHESS_LAN_ADDRESS (see lanAddresses), QHESS_RESTARTABLE=1 (set by start.bat, which starts it
+// again on exit code RESTART_EXIT_CODE: the 'r' key, and the pages' live reload).
 //
 // It listens on every network interface, so a friend on the same network can open the address it prints.
 // Single player needs nothing from the server beyond the files.
@@ -50,12 +51,31 @@ const MAX_WRITE_BYTES = 1024 * 1024;
 // How often to check each websocket is still alive (a dead one is dropped, and its seat kept for a reconnect)
 const HEARTBEAT_MS = 15000;
 
+// The exit code that asks start.bat to start the server again (the 'r' key, in main)
+const RESTART_EXIT_CODE = 75;
+
+// The pages' live reload (src/client/server-address.js reloadOnServerRestart): an event stream that sends this
+// server's start time once. A page reloads when, after the connection drops, the server it reconnects to sends
+// another. Only with options.liveReload (start.bat); otherwise 204, which tells the page to stop asking.
+const SERVER_START_PATH = "server-start";
+const SERVER_START = String(Date.now());
+
+function serveServerStart(res, liveReload) {
+	if (!liveReload) {
+		res.writeHead(204, { "Cache-Control": "no-store" });
+		return res.end();
+	}
+	res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
+	// Kept open until the server stops (close() ends it); the page then tries again every 0.5 s
+	res.write("retry: 500\ndata: " + SERVER_START + "\n\n");
+}
+
 function sendText(res, status, text) {
 	res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
 	res.end(text);
 }
 
-async function serveFile(req, res) {
+async function serveFile(req, res, liveReload) {
 	let rel;
 	try {
 		rel = decodeURIComponent(new URL(req.url, "http://localhost").pathname).replace(/^\/+/, "");
@@ -66,6 +86,9 @@ async function serveFile(req, res) {
 	if (rel == "network-address") {
 		res.writeHead(200, { "Content-Type": MIME[".json"], "Cache-Control": "no-store" });
 		return res.end(JSON.stringify({ addresses: lanAddresses() }));
+	}
+	if (rel == SERVER_START_PATH) {
+		return serveServerStart(res, liveReload);
 	}
 	// The list of themes (src/client/themes.js), made from the files in themes/, and saved there too so that a
 	// commit takes it to GitHub Pages, which can't list a folder itself
@@ -152,12 +175,13 @@ function isFromThisComputer(req) {
 }
 
 // Start the server. Returns { port, gameServer, close() } once it's listening.
-// options: port (0 = any free port), host, log, and anything GameServer takes (store, emptyRoomMs, ...)
+// options: port (0 = any free port), host, log, liveReload (see SERVER_START), and anything GameServer takes
+// (store, emptyRoomMs, ...)
 function startServer(options = {}) {
 	const log = options.log ?? (() => {});
 	const gameServer = new GameServer({ ...options, log });
 	const httpServer = http.createServer((req, res) => {
-		serveFile(req, res).catch(err => {
+		serveFile(req, res, !!options.liveReload).catch(err => {
 			log("Error serving " + req.url + ": " + err);
 			if (!res.headersSent) { sendText(res, 500, "Server error"); }
 		});
@@ -217,7 +241,9 @@ function startServer(options = {}) {
 					gameServer.close();
 					for (const ws of wss.clients) { ws.terminate(); }
 					wss.close();
-					return new Promise(done => httpServer.close(() => done(undefined)));
+					const closed = new Promise(done => httpServer.close(() => done(undefined)));
+					httpServer.closeAllConnections(); // the live reload streams stay open otherwise
+					return closed;
 				},
 			});
 		});
@@ -258,10 +284,12 @@ async function main() {
 	};
 	const firstPort = Number(arg("--port") ?? process.env.PORT ?? 8000);
 	const log = text => console.log(new Date().toLocaleTimeString() + "  " + text);
+	// Run by start.bat in a window someone can type in: the 'r' key restarts it, and open pages reload then
+	const restartable = !!process.env.QHESS_RESTARTABLE && !!process.stdin.isTTY;
 
 	let server;
 	try {
-		server = await startOnFreePort(firstPort, { log }, port => {
+		server = await startOnFreePort(firstPort, { log, liveReload: restartable }, port => {
 			console.log("Port " + port + " is in use or reserved by Windows; trying " + (port + 1));
 		});
 	} catch (/** @type {any} */ err) {
@@ -274,15 +302,29 @@ async function main() {
 	for (const address of lanAddresses()) {
 		console.log("  On your network:    http://" + address + ":" + server.port + "/");
 	}
-	console.log("Press Ctrl+C to stop. Games in progress are lost when it stops.");
+	console.log("Press " + (restartable ? "r to restart, " : "") + "Ctrl+C to stop. Multiplayer games in progress"
+		+ " are lost when it stops.");
 
+	let stopping = false;
+	const stop = async (why, code = 0) => {
+		if (stopping) { return; }
+		stopping = true;
+		console.log(why);
+		await server.close();
+		process.exit(code);
+	};
 	// Stop cleanly when asked (docker stop and Railway send SIGTERM; as a container's first process, Node would
 	// otherwise ignore it and be killed 10 seconds later)
 	for (const signal of ["SIGTERM", "SIGINT"]) {
-		process.once(signal, async () => {
-			console.log("Stopping (" + signal + ").");
-			await server.close();
-			process.exit(0);
+		process.once(signal, () => stop("Stopping (" + signal + ")."));
+	}
+	// Keys, one at a time (raw mode, so Ctrl+C arrives as a key too)
+	if (restartable) {
+		process.stdin.setRawMode(true);
+		process.stdin.on("data", data => {
+			const key = data.toString();
+			if (key == "r" || key == "R") { stop("Restarting...", RESTART_EXIT_CODE); }
+			if (key == "\x03") { stop("Stopping (Ctrl+C)."); }
 		});
 	}
 

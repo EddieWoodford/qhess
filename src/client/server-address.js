@@ -37,4 +37,21 @@ function wakeServer(loc = globalThis.location) {
 	fetch("https://" + HOSTED_SERVER + "/", { mode: "no-cors", cache: "no-store" }).catch(() => {});
 }
 
-export { HOSTED_SERVER, usesHostedServer, socketUrl, wakeServer };
+// Reload the page when its server restarts (start.bat's r key), so it runs the code as it is now. The server's
+// "server-start" stream sends its start time and stays open; when it drops, the page reconnects, and a different
+// time means a new server. A server without live reload answers 204, which ends it.
+/** @param {URL | Location} [loc] */
+function reloadOnServerRestart(loc = globalThis.location) {
+	if (usesHostedServer(loc) || typeof EventSource == "undefined") { return; }
+	/** @type {string | null} */
+	let started = null;
+	new EventSource(new URL("server-start", loc.href)).onmessage = e => {
+		if (started === null) {
+			started = e.data;
+		} else if (e.data != started) {
+			location.reload();
+		}
+	};
+}
+
+export { HOSTED_SERVER, usesHostedServer, socketUrl, wakeServer, reloadOnServerRestart };
