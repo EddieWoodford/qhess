@@ -5,6 +5,23 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## Engine speed-ups for the search: no result, bitmasks, positionKey (2026-12-21)
+- `applyMove(state, move, { result: false })` / endTurn `{ result: false }` / `legalTurns(state, { results: false })`:
+  skip gameResult (anyLegalMove) after the turn; state.result stays null and a mate is written "+". The search
+  treats "legalTurns lists nothing" as the end (gameResult then says mate or stalemate).
+- Piece possibilities are numbers: `optionBits` / `promotedBits` (bit i = identity i, layout as before; promotedBits
+  0 until promoted). `activeBits()`, `removeBits(bits)`; constants.js `wave2bits`, `ALL_BITS`. `options` /
+  `promotedOptions` remain as array getters (options also a setter) for tests and tests/test.html's snapshot
+  fingerprint, which must not change; the engine itself never uses them (they allocate).
+- entanglement.js `filterMasks(masks)` is the solver on bits (Kuhn with a `seen` bitmask, Tarjan with column ->
+  row bit sets); `filterOptionMatrix(OM)` wraps it for 0/1 matrices (tests). `cachedFilter` keys by masks.join.
+- position-hash.js `positionKey(state)`: 53-bit number from two MurmurHash3 mixes over each piece's square/flags
+  and bits plus turn colour, move 0, checks, PC, en passant. Unlike positionHash it ignores the turn number and
+  when a piece was captured (so it's a transposition key). legalTurns de-duplicates by it; turns.test.js's
+  brute-force comparison (by positionHash) checks the two agree.
+- tools/bench-turns.js (results: false): early ~97 turns at 4.8 ms a position (~20k turns/s, was 13.1 ms), late
+  with PCs ~34 turns at 2.5 ms (was 9.3). Profile now: playing moves (getPotentialMoves, findChecks) dominates.
+
 ## Computer opponent, phase 1: every legal turn, engine speed-ups (2026-12-21)
 - Plan (agreed with the user): 1 legal-turn generator + benchmark; 2 evaluation + alpha-beta search (Node tests);
   3 Web Worker (search pauses every few thousand nodes to read messages: no SharedArrayBuffer on Pages) and a
@@ -22,7 +39,7 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   PC listing on late positions. random-games.test.js keeps its own fast picker, but every 5th ply (without a PC)
   checks the played turn is in legalTurns, and that legalTurns is [] after mate/stalemate. Listing every turn each
   ply made that test 5x slower, hence not used as the picker.
-- Speed (tools/bench-turns.js): 9.0 s -> 3.1 s for all example positions. `cachedFilter` in entanglement.js
+- Speed (tools/bench-turns.js; superseded by the section above): 9.0 s -> 3.1 s for all example positions. `cachedFilter` in entanglement.js
   (filterOptionMatrix memo keyed by rows as 16-bit numbers, cleared at 100k), `Piece.waves()` table by options
   bits, `Piece.clone()` field by field (add any new Piece field there). Now: early ~97 turns a position at 13 ms
   (~7.4k turns/s); late with PCs ~34 turns at 9 ms. Early PCs are very slow (many possible kings): >1 s a position.

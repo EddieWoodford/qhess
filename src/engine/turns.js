@@ -7,7 +7,7 @@ import { cloneState, getPieces } from "./state.js";
 import { applyMove, startMove, declareNotAKing, choosePCKing, addPCAttacker } from "./game.js";
 import { getMoveDestinations } from "./castling.js";
 import { findPotentialKings, findPCAttackers } from "./check.js";
-import { positionHash } from "./position-hash.js";
+import { positionKey } from "./position-hash.js";
 /** @typedef {import("./state.js").GameState} GameState */
 /** @typedef {import("../shared/protocol.js").Move} Move */
 /** @typedef {{ move: Move, after: GameState }} Turn */
@@ -35,9 +35,9 @@ function legalTurns(state, { potentialChecks = true, results = true } = {}) {
 	const turns = [];
 	const seen = new Set();
 	const keep = (move, after) => {
-		const hash = positionHash(after);
-		if (seen.has(hash)) { return; }
-		seen.add(hash);
+		const key = positionKey(after);
+		if (seen.has(key)) { return; }
+		seen.add(key);
 		turns.push({ move, after });
 	};
 	const inPotentialCheck = state.pcColor == state.turnColor && state.pcKing >= 0;
