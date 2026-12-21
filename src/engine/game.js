@@ -286,9 +286,11 @@ function pcMoveText(state) {
 	return txt;
 }
 
-// Finish the turn: add it to the history and pass to the other side
+// Finish the turn: add it to the history and pass to the other side.
+// options.result false: don't work out whether the game is over (state.result stays null, and a mate is written
+// "+"), which takes a third of a turn's time. For a search, which finds out by listing the next turns anyway.
 /** @param {GameState} state */
-function endTurn(state) {
+function endTurn(state, { result = true } = {}) {
 	if (state.pcColor == state.turnColor) {
 		// Must have gotten out of potential check
 		state.pcKing = -1;
@@ -316,7 +318,7 @@ function endTurn(state) {
 	}
 	state.thisMove = state.turnNumber.toString() + state.turnColor + ". ";
 	refreshChecks(state, state.turnColor);
-	state.result = gameResult(state);
+	state.result = result ? gameResult(state) : null;
 
 	if (state.history.length > 0) {
 		state.history = state.history + "\r\n";
@@ -407,6 +409,7 @@ function gameResult(state) {
 
 // Play a whole turn from parsed notation (notation.js parseMoveText): the same steps a player would take.
 // choices.ask is only needed if the move leaves an en passant, promotion or castling choice unanswered.
+// choices.result false: leave out whether the game is over (see endTurn).
 // Returns { ok: true } or { ok: false, error }, and never throws: a move from a network or a pasted history
 // can be anything. On failure the state may be part-way through the turn, so play it on a copy (cloneState).
 /** @param {GameState} state */
@@ -476,7 +479,7 @@ function playTurn(state, move, choices) {
 			return { ok: false, error: "the potential check has no attacker" };
 		}
 	}
-	endTurn(state);
+	endTurn(state, { result: choices.result ?? true });
 	return { ok: true };
 }
 

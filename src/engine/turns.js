@@ -25,8 +25,11 @@ const ANSWER_FIELDS = { "En passant?": "enPassant", "Promote Pawn?": "promotion"
 // options.potentialChecks (default true): also the turns that declare a potential check, on each possible king,
 // once with every attacker that can be added (in board order, skipping any an earlier one ruled out) and once
 // with each attacker alone. Never resigning. [] once the game is over.
+// options.results (default true): false leaves out of each `after` whether the game is then over (result stays
+// null, a mate is written "+"; see game.js endTurn), which is much faster. For a search: a position after which
+// legalTurns lists nothing is the end of the game (gameResult says which).
 /** @param {GameState} state @returns {Turn[]} */
-function legalTurns(state, { potentialChecks = true } = {}) {
+function legalTurns(state, { potentialChecks = true, results = true } = {}) {
 	if (state.result) { return []; }
 	/** @type {Turn[]} */
 	const turns = [];
@@ -47,15 +50,15 @@ function legalTurns(state, { potentialChecks = true } = {}) {
 			if (!result.ok) { continue; }
 			base.notAKing = result.square ?? null;
 		}
-		const moves = state.turnNumber == 0 ? [{ move: base, after: null }] : pieceMoves(state, start, base);
+		const moves = state.turnNumber == 0 ? [{ move: base, after: null }] : pieceMoves(state, start, base, results);
 		for (const { move, after } of moves) {
 			const played = after ?? cloneState(state);
-			if (after === null && !applyMove(played, move).ok) { continue; }
+			if (after === null && !applyMove(played, move, { result: results }).ok) { continue; }
 			keep(move, played);
 			if (potentialChecks) {
 				for (const withPC of potentialCheckMoves(state, move)) {
 					const pcAfter = cloneState(state);
-					if (applyMove(pcAfter, withPC).ok) { keep(withPC, pcAfter); }
+					if (applyMove(pcAfter, withPC, { result: results }).ok) { keep(withPC, pcAfter); }
 				}
 			}
 		}
@@ -67,7 +70,7 @@ function legalTurns(state, { potentialChecks = true } = {}) {
 // King" already declared in `start` when `base` says so. A move that asks questions (en passant, promotion,
 // castle) comes once for each combination of answers that is legal, as game.js canMoveLegally tries them.
 /** @param {GameState} state @param {GameState} start @param {Move} base @returns {{ move: Move, after: GameState }[]} */
-function pieceMoves(state, start, base) {
+function pieceMoves(state, start, base, results) {
 	const moves = [];
 	for (const piece of getPieces(start, start.turnColor)) {
 		if (piece.captured > -1) { continue; }
@@ -88,7 +91,7 @@ function pieceMoves(state, start, base) {
 				const after = cloneState(state);
 				const unanswered = /** @type {Move} */ (/** @type {unknown} */ ({ ...base, from, to,
 					enPassant: undefined, promotion: undefined, castle: undefined }));
-				if (!applyMove(after, unanswered, { ask }).ok) { continue; }
+				if (!applyMove(after, unanswered, { ask, result: results }).ok) { continue; }
 				const move = { ...base, from, to, enPassant: false, promotion: false, castle: false };
 				for (const [question, answer] of Object.entries(answers)) {
 					move[ANSWER_FIELDS[question]] = answer;

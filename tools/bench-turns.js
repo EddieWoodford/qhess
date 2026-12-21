@@ -1,7 +1,8 @@
 // How fast the engine lists every legal turn (src/engine/turns.js legalTurns), over the positions of the example
 // games: the number to watch when changing the engine, as the computer opponent's search depth depends on it.
 // Potential checks are listed only in "late" positions (the opponent has at most 3 possible kings, or at most 6
-// pieces are on the board), as the computer opponent will declare them.
+// pieces are on the board), as the computer opponent will declare them; and without working out whether each turn
+// ends the game (results: false), as its search does.
 //   node tools/bench-turns.js
 
 import { createInitialState, getPieces, oppColor } from "../src/engine/state.js";
@@ -23,7 +24,7 @@ for (const game of exampleGames()) {
 	for (const line of game.lines) {
 		const late = isLate(state);
 		const start = performance.now();
-		const turns = legalTurns(state, { potentialChecks: late }).length;
+		const turns = legalTurns(state, { potentialChecks: late, results: false }).length;
 		groups[late ? "late, with potential checks" : "early, without potential checks"].push({ turns, ms: performance.now() - start });
 		applyMove(state, moveFromLine(line));
 	}

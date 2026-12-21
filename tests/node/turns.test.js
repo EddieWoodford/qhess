@@ -79,6 +79,10 @@ test("legalTurns without potential checks: exactly the positions trying everythi
 	for (const { label, state } of positions.filter((_, i) => i % 3 == 0)) {
 		const hashes = checkTurns(state, legalTurns(state, { potentialChecks: false }), label);
 		assert.deepEqual([...hashes].sort(), [...bruteForceHashes(state)].sort(), label);
+		// The same positions without working out whether the game ends (as the search lists them)
+		const fast = legalTurns(state, { potentialChecks: false, results: false });
+		assert.deepEqual(fast.map(t => positionHash(t.after)).sort(), [...hashes].sort(), label + ": results: false");
+		assert.ok(fast.every(t => t.after.result === null), label + ": results: false still gives a result");
 	}
 });
 
