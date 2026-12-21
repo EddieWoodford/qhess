@@ -179,9 +179,14 @@ function startMove(state, from, to, choices = {}) {
 		}
 	}
 
-	// Check if the moving piece is a pawn to be promoted
+	// Check if the moving piece is a pawn to be promoted. (Not promoting whatever choices.promotion said, if it
+	// can't: otherwise the move would be written as a promotion.)
+	const farRank = (state.turnColor=="w" && to[0]==0) || (state.turnColor=="b" && to[0]==7);
+	if (!farRank || !movingPiece.waves().includes("P")) {
+		doPromotion = false;
+	}
 	if (movingPiece.waves().includes("P")) {
-		if ((state.turnColor=="w" && to[0]==0) || (state.turnColor=="b" && to[0]==7)) {
+		if (farRank) {
 			if (movingPiece.waves().length > 1) {
 				// The mover needs to decide if they want to promote the piece as though it were a pawn.
 				doPromotion = choose(doPromotion, "Promote Pawn?");

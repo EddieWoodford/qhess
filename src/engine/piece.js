@@ -8,6 +8,9 @@ import { getPotentialMoves } from "./moves.js";
 
 // The piece types, in the order waves() lists them
 const ALL_WAVES = "KQBNRP";
+// waves() for each pattern of options (as a 16-bit number), filled in as they come up
+/** @type {(string | undefined)[]} */
+const WAVES_OF_BITS = Array(1 << 16);
 
 class Piece {
 	/** @param {number} i @param {number} r @param {number} c @param {"w" | "b"} color */
@@ -33,8 +36,16 @@ class Piece {
 		return [this.r,this.c];
 	}
 	clone() {
-		// An independent copy (its options can be changed without affecting this piece)
-		const copy = Object.assign(Object.create(Piece.prototype), this);
+		// An independent copy (its options can be changed without affecting this piece). Field by field: much
+		// faster than a generic copy, and a search makes many.
+		const copy = Object.create(Piece.prototype);
+		copy.i = this.i;
+		copy.r = this.r;
+		copy.c = this.c;
+		copy.color = this.color;
+		copy.captured = this.captured;
+		copy.hasmoved = this.hasmoved;
+		copy.promoted = this.promoted;
 		copy.options = this.options.slice();
 		copy.promotedOptions = this.promotedOptions.slice();
 		return copy;
@@ -74,8 +85,18 @@ class Piece {
 	}
 	waves() {
 		// The types this piece could still be, e.g. "KQRP" (in the order K Q B N R P)
+		// The answer depends only on which options are 1, so it is worked out once for each pattern of them
 		const options = this.activeOptions();
-		return [...ALL_WAVES].filter(wave => wave2optidxs(wave).some(oi => options[oi] == 1)).join("");
+		let bits = 0;
+		for (let oi = 0; oi < 16; oi++) {
+			bits |= options[oi] << oi;
+		}
+		let waves = WAVES_OF_BITS[bits];
+		if (waves === undefined) {
+			waves = [...ALL_WAVES].filter(wave => wave2optidxs(wave).some(oi => (bits >> oi) & 1)).join("");
+			WAVES_OF_BITS[bits] = waves;
+		}
+		return waves;
 	}
 	wavesWithBishopColor() {
 		// waves(), with the bishop marked as dark-squared ("Bb") or light-squared ("Bw")

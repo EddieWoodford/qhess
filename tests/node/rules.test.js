@@ -74,6 +74,13 @@ function promotionGameBefore(text) {
 	assert.fail("no ply " + text);
 }
 
+test("a move told to promote that can't is played and written as an ordinary move", () => {
+	const state = play();
+	assert.deepEqual(applyMove(state, move("e2", "e4", { promotion: true })), { ok: true });
+	assert.equal(at(state, "e4").promoted, 0);
+	assert.doesNotMatch(state.history.split("\n").at(-1) ?? "", /=/);
+});
+
 test("a promoted pawn could be a queen, rook, knight, or the bishop for its square", () => {
 	// White's h7 piece can only be a pawn, so stepping onto h8 (a dark square) promotes it without asking
 	const state = promotionGameBefore("h7h8");

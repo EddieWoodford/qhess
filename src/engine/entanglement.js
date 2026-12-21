@@ -114,6 +114,21 @@ function getOM(pieces) {
 	return OM;
 }
 
+// filterOptionMatrix, remembering its answers: a search tries many moves that leave an army's matrix as it was,
+// or as another move left it. Keyed by each row as a 16-bit number. Returns new rows (the caller may change them).
+const filterCache = new Map();
+const FILTER_CACHE_SIZE = 100000;
+function cachedFilter(OM) {
+	const key = OM.map(row => row.reduce((bits, v, i) => bits | (v << i), 0)).join(",");
+	let filtered = filterCache.get(key);
+	if (filtered === undefined) {
+		if (filterCache.size >= FILTER_CACHE_SIZE) { filterCache.clear(); }
+		filtered = filterOptionMatrix(OM);
+		filterCache.set(key, filtered);
+	}
+	return filtered && filtered.map(row => row.slice());
+}
+
 // Collapse each colour's pieces (colors: "w", "b", "wb" or an array; default both) so that every
 // remaining identity is part of some complete army
 /** @param {GameState} state @param {string | string[]} [colors] */
@@ -127,7 +142,7 @@ function updateOptionsFromEntanglement(state, colors) {
 	}
 	for (const color of colors) {
 		const pieces = getPieces(state, color);
-		const filtered = filterOptionMatrix(getOM(pieces));
+		const filtered = cachedFilter(getOM(pieces));
 		if (filtered === null) {
 			throw new Error("no complete army fits the " + (color == "w" ? "White" : "Black") + " pieces' possibilities");
 		}

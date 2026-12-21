@@ -2,7 +2,7 @@
 // the board and the piece lists agree, every piece can still be something, each army can still be completed
 // (and is already collapsed as far as it goes), trying moves on a copy never changes the original,
 // replaying the written history gives the same position, no move makes the engine fault, and the game
-// ends exactly when the side to move has no legal turn. The seeds are fixed, so a failure always repeats.
+// ends exactly when the side to move has no legal turn. Also checks the turn played is one legalTurns lists. The seeds are fixed, so a failure always repeats.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -12,6 +12,7 @@ import { getMoveDestinations } from "../../src/engine/castling.js";
 import { findPotentialKings, findPCAttackers } from "../../src/engine/check.js";
 import { filterOptionMatrix, getOM } from "../../src/engine/entanglement.js";
 import { positionHash } from "../../src/engine/position-hash.js";
+import { legalTurns } from "../../src/engine/turns.js";
 import { moveFromLine, historyAsLines } from "./helpers.js";
 
 const GAMES = 100;
@@ -162,6 +163,13 @@ for (let seed = 1; seed <= GAMES; seed++) {
 			if (next === null) {
 				assert.fail(label + ": the game goes on, but no legal turn was found");
 			}
+			if (ply % 5 == 0 && next.move.pcKing === null) {
+				// legalTurns (the computer opponent's list of turns) has it. (Not checked with a potential check:
+				// listing those is slow this early, and tests/node/turns.test.js covers them.)
+				const listed = legalTurns(state, { potentialChecks: false });
+				assert.ok(listed.some(t => positionHash(t.after) == positionHash(next.after)),
+					label + ": legalTurns doesn't list " + JSON.stringify(next.move));
+			}
 			state = next.after;
 			checkPosition(state, label);
 			checkReplay(replay, state, next.move, label);
@@ -170,6 +178,7 @@ for (let seed = 1; seed <= GAMES; seed++) {
 			// The game ended: the side to move really has no legal turn (looked for as if it hadn't ended)
 			const reopened = { ...cloneState(state), result: null };
 			assert.equal(randomTurn(reopened, rng), null, "seed " + seed + ": " + state.result + " with a legal turn left");
+			assert.deepEqual(legalTurns(reopened, { potentialChecks: false }), [], "seed " + seed + ": legalTurns lists a turn after " + state.result);
 		}
 	});
 }

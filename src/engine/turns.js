@@ -1,0 +1,137 @@
+"use strict";
+
+// Every legal turn for the side to move, for the computer opponent and the tests. Pure functions of the game
+// state; no page code.
+
+import { cloneState, getPieces } from "./state.js";
+import { applyMove, startMove, declareNotAKing, choosePCKing, addPCAttacker } from "./game.js";
+import { getMoveDestinations } from "./castling.js";
+import { findPotentialKings, findPCAttackers } from "./check.js";
+import { positionHash } from "./position-hash.js";
+/** @typedef {import("./state.js").GameState} GameState */
+/** @typedef {import("../shared/protocol.js").Move} Move */
+/** @typedef {{ move: Move, after: GameState }} Turn */
+
+/** @returns {Move} */
+const blankMove = () => ({ notAKing: null, from: null, to: null, enPassant: false, promotion: false, castle: false,
+	pcKing: null, pcAttackers: [], resign: false });
+
+// The questions startMove asks, and the move field each answers
+const ANSWER_FIELDS = { "En passant?": "enPassant", "Promote Pawn?": "promotion", "Castle?": "castle" };
+
+// Every legal turn for the side to move, as { move, after }: the move as applyMove takes it, and the state after
+// it. Each turn reaches a different position (turns that reach the same one are listed once). Includes declaring
+// "Not a King" first when the side to move is in potential check, and Black's move 0 (a pass).
+// options.potentialChecks (default true): also the turns that declare a potential check, on each possible king,
+// once with every attacker that can be added (in board order, skipping any an earlier one ruled out) and once
+// with each attacker alone. Never resigning. [] once the game is over.
+/** @param {GameState} state @returns {Turn[]} */
+function legalTurns(state, { potentialChecks = true } = {}) {
+	if (state.result) { return []; }
+	/** @type {Turn[]} */
+	const turns = [];
+	const seen = new Set();
+	const keep = (move, after) => {
+		const hash = positionHash(after);
+		if (seen.has(hash)) { return; }
+		seen.add(hash);
+		turns.push({ move, after });
+	};
+	const inPotentialCheck = state.pcColor == state.turnColor && state.pcKing >= 0;
+	for (const declare of inPotentialCheck ? [false, true] : [false]) {
+		const start = cloneState(state);
+		/** @type {Move} */
+		const base = blankMove();
+		if (declare) {
+			const result = declareNotAKing(start);
+			if (!result.ok) { continue; }
+			base.notAKing = result.square ?? null;
+		}
+		const moves = state.turnNumber == 0 ? [{ move: base, after: null }] : pieceMoves(state, start, base);
+		for (const { move, after } of moves) {
+			const played = after ?? cloneState(state);
+			if (after === null && !applyMove(played, move).ok) { continue; }
+			keep(move, played);
+			if (potentialChecks) {
+				for (const withPC of potentialCheckMoves(state, move)) {
+					const pcAfter = cloneState(state);
+					if (applyMove(pcAfter, withPC).ok) { keep(withPC, pcAfter); }
+				}
+			}
+		}
+	}
+	return turns;
+}
+
+// Every legal move of the side to move's pieces, as { move, after }: from `state` (the turn's start), with "Not a
+// King" already declared in `start` when `base` says so. A move that asks questions (en passant, promotion,
+// castle) comes once for each combination of answers that is legal, as game.js canMoveLegally tries them.
+/** @param {GameState} state @param {GameState} start @param {Move} base @returns {{ move: Move, after: GameState }[]} */
+function pieceMoves(state, start, base) {
+	const moves = [];
+	for (const piece of getPieces(start, start.turnColor)) {
+		if (piece.captured > -1) { continue; }
+		const from = piece.coords();
+		for (const to of getMoveDestinations(start, from)) {
+			/** @type {Record<string, boolean>[]} */
+			const untried = [{}];
+			while (untried.length > 0) {
+				const answers = /** @type {Record<string, boolean>} */ (untried.pop());
+				// Answer each new question "no", and keep "yes" to try next
+				const ask = question => {
+					if (!(question in answers)) {
+						untried.push({ ...answers, [question]: true });
+						answers[question] = false;
+					}
+					return answers[question];
+				};
+				const after = cloneState(state);
+				const unanswered = /** @type {Move} */ (/** @type {unknown} */ ({ ...base, from, to,
+					enPassant: undefined, promotion: undefined, castle: undefined }));
+				if (!applyMove(after, unanswered, { ask }).ok) { continue; }
+				const move = { ...base, from, to, enPassant: false, promotion: false, castle: false };
+				for (const [question, answer] of Object.entries(answers)) {
+					move[ANSWER_FIELDS[question]] = answer;
+				}
+				moves.push({ move, after });
+			}
+		}
+	}
+	return moves;
+}
+
+// The move with a potential check added: for each possible king, every attacker that can be added, and each
+// attacker alone. Not checked for being legal (applyMove does that).
+/** @param {GameState} state @param {Move} move @returns {Move[]} */
+function potentialCheckMoves(state, move) {
+	// The turn up to where the potential check is added (as applyMove plays it)
+	const before = cloneState(state);
+	if (move.notAKing && !declareNotAKing(before).ok) { return []; }
+	if (move.from && move.to && !startMove(before, move.from, move.to, move).ok) { return []; }
+	const moves = [];
+	for (const pcKing of findPotentialKings(before)) {
+		let withKing = cloneState(before);
+		if (!choosePCKing(withKing, pcKing).ok) { continue; }
+		const attackers = findPCAttackers(withKing);
+		for (const attacker of attackers) {
+			moves.push({ ...move, pcKing, pcAttackers: [attacker] });
+		}
+		if (attackers.length < 2) { continue; }
+		// Every attacker: add each in turn, leaving out any the ones before ruled out or that would put the mover in check
+		const added = [];
+		for (const attacker of attackers) {
+			const tried = cloneState(withKing);
+			const result = addPCAttacker(tried, attacker);
+			if (result.ok && !result.movedIntoCheck) {
+				withKing = tried;
+				added.push(attacker);
+			}
+		}
+		if (added.length > 1) {
+			moves.push({ ...move, pcKing, pcAttackers: added });
+		}
+	}
+	return moves;
+}
+
+export { legalTurns, blankMove };

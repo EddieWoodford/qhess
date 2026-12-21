@@ -5,6 +5,31 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## Computer opponent, phase 1: every legal turn, engine speed-ups (2026-12-21)
+- Plan (agreed with the user): 1 legal-turn generator + benchmark; 2 evaluation + alpha-beta search (Node tests);
+  3 Web Worker (search pauses every few thousand nodes to read messages: no SharedArrayBuffer on Pages) and a
+  `ComputerSession` (same interface as LocalSession/SocketSession); 3b pondering: while the human thinks, search
+  their top 3-5 replies (the staged move first), keyed by positionHash, only while the tab is visible, capped;
+  4 controller: generalise the multiplayer "opponent elsewhere" code (lock, flip, slide-in), menu with colour and
+  level (Easy 1 ply / Medium 2 / Hard timed), step back takes two plies; 5 browser tests.
+  The AI declares potential checks only late: opponent has <= 3 possible kings or <= 6 pieces on the board
+  (constants). Always passes on Black's move 0. Considers the human's PCs (all attackers only) at any time.
+- `src/engine/turns.js` `legalTurns(state, { potentialChecks = true })`: every legal turn as `{ move, after }`,
+  one per resulting positionHash; Not a King first when it can be declared; move 0 a pass (+PCs); each move once
+  per legal combination of answers (found by answering `ask` questions no, then yes, as canMoveLegally); PCs on
+  each possible king with each attacker alone and with every attacker that can be added in board order. [] when over.
+- tests/node/turns.test.js: equals brute force (every answer combination) on every 3rd example-game position;
+  PC listing on late positions. random-games.test.js keeps its own fast picker, but every 5th ply (without a PC)
+  checks the played turn is in legalTurns, and that legalTurns is [] after mate/stalemate. Listing every turn each
+  ply made that test 5x slower, hence not used as the picker.
+- Speed (tools/bench-turns.js): 9.0 s -> 3.1 s for all example positions. `cachedFilter` in entanglement.js
+  (filterOptionMatrix memo keyed by rows as 16-bit numbers, cleared at 100k), `Piece.waves()` table by options
+  bits, `Piece.clone()` field by field (add any new Piece field there). Now: early ~97 turns a position at 13 ms
+  (~7.4k turns/s); late with PCs ~34 turns at 9 ms. Early PCs are very slow (many possible kings): >1 s a position.
+  Remaining cost: endTurn's gameResult (anyLegalMove) ~35%, findChecks, positionHash (JSON) for de-duplication.
+  So full-width alpha-beta reaches ~2 plies in about a second; Hard needs good ordering/pruning to get 3.
+- Bug fixed: a move given `promotion: true` that can't promote was written `=(QRNB)` (not promoted). rules.test.js.
+
 ## start.bat: r restarts the server, open pages reload (2026-12-21)
 - start.bat sets `QHESS_RESTARTABLE=1`; with that and a TTY stdin, server.js main puts stdin in raw mode: `r` closes
   and exits `RESTART_EXIT_CODE` (75), Ctrl+C (`\x03`, raw mode eats SIGINT) stops. start.bat loops on 75, adding
