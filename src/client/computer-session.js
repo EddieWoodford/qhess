@@ -6,7 +6,12 @@
 // computer's move arrives later through onChange.
 //
 // Also: color (the computer's side), level, thinking (true while waiting for the computer's turn),
-// onEvent(listener) with { type: "thinking" } / { type: "moved" } / { type: "error", message }, and leave() to stop.
+// onEvent(listener) with { type: "thinking" } / { type: "moved", depth, score, ms, pondered } (the search's
+// figures, see player.js) / { type: "error", message }, leave() to stop,
+// and stage(move) to tell the computer which turn the player has staged (before Submit).
+//
+// While it's the player's turn the computer ponders its answers to their likeliest turns, and to the staged one
+// first (see player.js), but only while the page is visible.
 
 import { LocalSession } from "./session.js";
 import { ComputerPlayer } from "../engine/ai/player.js";
@@ -15,7 +20,7 @@ import { ComputerPlayer } from "../engine/ai/player.js";
 /** @typedef {import("../engine/ai/player.js").PlayerRequest} PlayerRequest */
 /** @typedef {import("../engine/ai/player.js").PlayerReply} PlayerReply */
 /** @typedef {{ postMessage(request: PlayerRequest): void, onmessage: ((event: { data: PlayerReply }) => void) | null, terminate(): void }} PlayerPort */
-/** @typedef {{ type: "thinking" } | { type: "moved" } | { type: "error", message: string }} ComputerEvent */
+/** @typedef {{ type: "thinking" } | { type: "moved", depth: number, score: number, ms: number, pondered: boolean } | { type: "error", message: string }} ComputerEvent */
 
 // The computer opponent in a Web Worker, or (where there are no workers, or the worker can't start) in this page
 /** @returns {PlayerPort} */
@@ -59,7 +64,13 @@ class ComputerSession {
 		this.eventListeners = [];
 		this.asked = 0; // the id of the last question to the computer (a reply to an older one is ignored)
 		this.player = this.connect(start());
+		this.onVisibility = () => this.player.postMessage({ type: "visible", visible: document.visibilityState != "hidden" });
+		if (typeof document != "undefined") {
+			document.addEventListener("visibilitychange", this.onVisibility);
+			this.onVisibility();
+		}
 		this.think();
+		this.ponder();
 	}
 
 	/** @param {PlayerPort} player */
@@ -75,6 +86,7 @@ class ComputerSession {
 				this.player = this.connect(inPagePlayer());
 				this.thinking = false;
 				this.think();
+				this.ponder();
 			});
 		}
 		return player;
@@ -105,6 +117,7 @@ class ComputerSession {
 		this.stopThinking();
 		this.local.reset();
 		this.think();
+		this.ponder();
 	}
 
 	// The player's turn (or surrender). Refused while it is the computer's turn.
@@ -130,9 +143,22 @@ class ComputerSession {
 		this.emit({ type: "thinking" });
 	}
 
+	// If it is the player's turn, have the computer ponder its answers to it (not on move 0: nothing to answer)
+	ponder() {
+		const state = this.local.state;
+		if (state.result !== null || state.turnColor == this.color || state.turnNumber == 0) { return; }
+		this.player.postMessage({ type: "ponder", history: state.history, level: this.level });
+	}
+
+	// The player has staged this turn (null: none): the computer ponders its answer to it first
+	/** @param {Move | null} move */
+	stage(move) {
+		this.player.postMessage({ type: "staged", move });
+	}
+
 	stopThinking() {
+		this.player.postMessage({ type: "stop" }); // (pondering too)
 		if (this.thinking) {
-			this.player.postMessage({ type: "stop" });
 			this.thinking = false;
 			this.asked++;
 		}
@@ -152,13 +178,17 @@ class ComputerSession {
 			this.emit({ type: "error", message: "the computer's move couldn't be played: " + result.error });
 			return;
 		}
-		this.emit({ type: "moved" });
+		this.emit({ type: "moved", depth: reply.depth, score: reply.score, ms: reply.ms, pondered: reply.pondered });
+		this.ponder();
 	}
 
 	// Stop the computer for good (the session is no longer used)
 	leave() {
 		this.stopThinking();
 		this.player.terminate();
+		if (typeof document != "undefined") {
+			document.removeEventListener("visibilitychange", this.onVisibility);
+		}
 	}
 }
 

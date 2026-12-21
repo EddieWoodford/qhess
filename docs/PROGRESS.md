@@ -5,6 +5,27 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## Computer opponent, phase 3b: pondering (2026-12-21)
+- player.js messages added: `{ type: "ponder", history, level }` (the opponent's turn: ponder), `{ type: "staged",
+  move | null }`, `{ type: "visible", visible }`; "stop" also ends pondering; "chosen" has `pondered`. Levels may be
+  a Level object as well as a name.
+- Pondering: the opponent's PONDER_TURNS (4) likeliest turns, ranked for them by the Searcher's table score for the
+  position after (else evaluate), each get an untimed SearchJob keyed by positionKey(after); slices go round robin,
+  the staged turn's job (added if new) first. Idle once all are finished or after PONDER_MS (60 s), paused while not
+  visible. "choose" looks up positionKey of the new position: found (and the game not over) -> that job,
+  `startClock()` (a timed level gets its full timeMs on top), else a new job. Not on move 0. Pondering shares the
+  one Searcher (table, turn lists) with the real search.
+- SearchJob: `untimed()` / `startClock()`, `timed`; its own `nodes` (the Searcher's count is shared). The "each slice
+  finishes one root turn" rule no longer exempts that turn from the level's time limit (Hard took 3.6 s).
+- ComputerSession: sends "ponder" when it's the player's turn (after the computer's move, at start, after reset),
+  `stage(move)` sends "staged" (phase 4: call it when a move is staged / unstaged), visibilitychange sends
+  "visible"; the "moved" event carries `depth, score, ms, pondered`.
+- Tests (computer-session.test.js): staged answer reused with the same score as fresh; unstaged likely turn answered
+  at once; timed level (300 ms) deeper after 2 s pondering; paused while hidden; stop; the session's messages.
+- Browser (preview, real worker, Hard): pondered and fresh replies both 3.0 s; in the opening both reach depth 3
+  (2.5 s pondering + 3 s isn't enough for depth 4 there, ~26 s). The gain is later in the game, and instant answers
+  for Easy / Medium when pondering finished.
+
 ## Deploy: one site-wide script version, no import map (2026-12-21)
 - Why: module Web Workers don't reliably use the page's import map, so the computer opponent's worker would load
   unversioned (possibly stale cached) engine files after a deploy. Per-file versions in rewritten imports can't

@@ -291,6 +291,8 @@ class SearchJob {
 		this.quiescence = quiescence;
 		this.rng = rng;
 		this.start = performance.now();
+		this.timed = true; // whether the level's timeMs applies (not while pondering: see startClock)
+		this.nodes = 0; // positions this job searched (its Searcher's count is shared with other jobs)
 		this.depth = 0; // the deepest finished
 		/** @type {Choice | null | undefined} */
 		this.choice = undefined; // once finished
@@ -321,14 +323,17 @@ class SearchJob {
 		while (this.depth < this.maxDepth) {
 			const d = this.depth + 1;
 			// The first depth always finishes, so there is always a turn to play
-			const timeUp = this.timeMs !== undefined && d > 1 ? this.start + this.timeMs : Infinity;
+			const timeUp = this.timed && this.timeMs !== undefined && d > 1 ? this.start + this.timeMs : Infinity;
 			const until = Math.min(sliceEnd, timeUp);
+			const nodesBefore = searcher.nodes;
 			try {
-				this.searchDepth(d, until == Infinity ? null : until);
+				this.searchDepth(d, until == Infinity ? null : until, timeUp == Infinity ? null : timeUp);
 			} catch (err) {
 				if (err !== STOP) { throw err; }
 				if (performance.now() < timeUp) { return undefined; } // only the slice is over
 				break;
+			} finally {
+				this.nodes += searcher.nodes - nodesBefore;
 			}
 			if (Math.abs(this.scored[0].score) >= MATE - this.maxDepth) { break; } // a mate: no need to look deeper
 			if (performance.now() > timeUp) { break; }
@@ -336,17 +341,30 @@ class SearchJob {
 		return this.finish();
 	}
 
+	// Search without the level's time limit (pondering: the position may never come) until startClock()
+	untimed() {
+		this.timed = false;
+	}
+
+	// The question has come: from now on the level's timeMs applies, counted from now (so a pondered search gets
+	// its full time on top of what it has done)
+	startClock() {
+		this.timed = true;
+		this.start = performance.now();
+	}
+
 	// Score every root turn to depth `d`, carrying on from those already scored at it (in the previous depth's
-	// order, best first), stopping (STOP) at `deadline`. Always scores at least one turn first, so that each slice
-	// gets somewhere, however short. With randomness every score is exact (a full window each), else only the best's.
-	/** @param {number} d @param {number | null} deadline */
-	searchDepth(d, deadline) {
+	// order, best first), stopping (STOP) at `deadline`. Always scores at least one turn first, unless `timeUp` (the
+	// level's time limit) comes, so that each slice gets somewhere, however short. With randomness every score is
+	// exact (a full window each), else only the best's.
+	/** @param {number} d @param {number | null} deadline @param {number | null} timeUp */
+	searchDepth(d, deadline, timeUp) {
 		const order = this.scored.map(s => s.turn);
 		let alpha = this.partial.reduce((best, s) => Math.max(best, s.score), -INFINITY);
 		const first = this.partial.length;
 		for (let i = first; i < order.length; i++) {
 			const turn = order[i];
-			this.searcher.deadline = i == first ? null : deadline;
+			this.searcher.deadline = i == first ? timeUp : deadline;
 			if (deadline !== null && i > first && performance.now() > deadline) { throw STOP; }
 			const score = -this.searcher.negamax(turn.after, turn.key, d - 1, -INFINITY,
 				this.randomness > 0 ? INFINITY : -alpha, 1, capturedSquare(this.state, turn));
@@ -365,7 +383,7 @@ class SearchJob {
 		const best = this.scored[0].score;
 		const candidates = this.scored.filter(s => s.score >= best - this.randomness);
 		const chosen = candidates[Math.floor(this.rng() * candidates.length)];
-		this.choice = { move: chosen.turn.move, score: chosen.score, depth: this.depth, nodes: this.searcher.nodes,
+		this.choice = { move: chosen.turn.move, score: chosen.score, depth: this.depth, nodes: this.nodes,
 			ms: performance.now() - this.start };
 		return this.choice;
 	}
