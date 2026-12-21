@@ -34,7 +34,8 @@ const ANSWER_FIELDS = { "En passant?": "enPassant", "Promote Pawn?": "promotion"
 // which plays out the recaptures on a square.
 // options.capturesFirst (default false): the captures (onto an opponent's piece) before the rest.
 // options.movers (default all): only the moves of the pieces on these squares (r * 8 + c), for a caller that knows
-// which can reach where.
+// which can reach where. With capturesOnly a square, each of them must be able to move onto it (its destinations
+// aren't worked out again).
 /** @typedef {{ potentialChecks?: boolean | "all", results?: boolean, capturesOnly?: boolean | number[], capturesFirst?: boolean, movers?: Set<number> }} TurnOptions */
 /** @param {GameState} state @param {TurnOptions} [options] @returns {Turn[]} */
 function legalTurns(state, options = {}) {
@@ -99,7 +100,8 @@ function* pieceMoves(state, start, base, results, pass, movers) {
 	for (const piece of getPieces(start, start.turnColor)) {
 		if (piece.captured > -1 || (movers && !movers.has(piece.r * 8 + piece.c))) { continue; }
 		const from = piece.coords();
-		for (const to of getMoveDestinations(start, from)) {
+		// (given the movers and one square, the caller has found that each can move there)
+		for (const to of movers && Array.isArray(pass) ? [pass] : getMoveDestinations(start, from)) {
 			const occupied = start.board[to[0]][to[1]] !== null;
 			if (pass == "captures" ? !occupied : pass == "quiet" ? occupied
 				: pass != "all" && (!occupied || to[0] != pass[0] || to[1] != pass[1])) { continue; }
