@@ -157,6 +157,12 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   worse by quiescence alone): every material blunder was taken at once (queen, knights, a pawn); one "blunder"
   was castling (revealing the king, no material) and wasn't punished. Seen in passing: a ~550 cp swing within 2
   plies, unforced (game 3, a pawn chain capture on c3 past the horizon).
+- Check extension (2026-12-22, levels with quiescence): negamax at depth 0 with the side to move in automatic check
+  searches one ply more (not beyond CHECK_EXTENSION_PLY 16). The game 3 swing above was a knight fork: 17w a4a5?
+  b4xc3 and Rxd4 loses to Ne5-f3+ (check on the king known since castling at 13w) then Nxd4: 6 plies, the check
+  no capture, so depth 4 + quiescence scored a4a5 best (-14). Now depth 4 sees -364; costs nothing while no king
+  is known (the opening). v the Hard before it (1.5 s, 8 games, 2 at a time): 5-3 (4-0 as White; of the losses
+  one began -6 from the random opening plies, two were on points at 300 plies).
 - Late move reductions: depth >= 3, after the first 3 turns, quiet and not in check: null-window search a ply
   shallower first, full search only if it beats alpha.
 - Lazy turns a ply from the end: turns.js `eachLegalTurn(state, options, skip)` is the generator (legalTurns =

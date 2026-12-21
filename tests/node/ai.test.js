@@ -197,6 +197,15 @@ test("quiescence: a capture that loses material is left out, even with no plies 
 	assert.ok(searcher.quiesce(free, -1e9, 1e9, 1) > evaluate(free) + 50);
 });
 
+test("check extension: a knight fork (check, the king moves, the knight takes) is seen from a ply's search", () => {
+	// Ne5-f3+ attacks the known king on e1 and the rook on d4. Without the extension, a ply's search would end on the
+	// check (no capture to play out) and miss the rook.
+	const state = position("b", { w: { e1: "K", d4: "R" }, b: { a8: "K", e5: "N" } });
+	const choice = new Searcher().chooseTurn(state, { depth: 1, randomness: 0, quiescence: 4 }, mulberry32(1));
+	assert.deepEqual([choice?.move.from, choice?.move.to], [sq("e5"), sq("f3")]);
+	assert.ok((choice?.score ?? 0) > 300, "score " + choice?.score);
+});
+
 test("late in the game: few possible kings, or few pieces", () => {
 	assert.equal(isLate(createInitialState()), false);
 	assert.equal(isLate(position("w", { w: { d4: "Q", h1: "K" }, b: { a8: "K" } })), true);

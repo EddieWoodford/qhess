@@ -86,6 +86,12 @@ function losingCapture(turn, square, worth) {
 	return false;
 }
 
+// Check extension (levels with quiescence): where the search ends with the side to move in automatic check (a
+// known king attacked), it looks a ply further instead, as a check is no capture and quiescence alone would miss
+// what follows (a knight fork: check, the king moves, the knight takes). Not beyond this ply, so that a run of
+// checks can't go on deepening.
+const CHECK_EXTENSION_PLY = 16;
+
 // Is it late enough in the game for the side to move to declare potential checks?
 /** @param {GameState} state */
 function isLate(state) {
@@ -174,6 +180,9 @@ class Searcher {
 	/** @param {GameState} state @param {number} key @param {number} depth @param {number} alpha @param {number} beta @param {number} ply @returns {number} */
 	negamax(state, key, depth, alpha, beta, ply) {
 		this.countNode();
+		if (depth == 0 && state.autoCheck && this.quiescence > 0 && ply < CHECK_EXTENSION_PLY) {
+			depth = 1; // check extension: a line that ends in check is searched a ply further (see the constant)
+		}
 		const entry = this.table.get(key);
 		if (entry && entry.depth >= depth) {
 			if (entry.kind == EXACT) { return entry.score; }
