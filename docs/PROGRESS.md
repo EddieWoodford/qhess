@@ -5,6 +5,17 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## Deploy: one site-wide script version, no import map (2026-12-21)
+- Why: module Web Workers don't reliably use the page's import map, so the computer opponent's worker would load
+  unversioned (possibly stale cached) engine files after a deploy. Per-file versions in rewritten imports can't
+  work: the scripts import in a circle (state -> piece -> moves -> state).
+- deploy/stamp-versions.js now: version = hash of every script under src/ (paths and contents); `stampScript`
+  appends `?v=<version>` to every relative `from "./x.js"` / `import "./x.js"` and `new URL("./x.js",
+  import.meta.url)` in each script; `stampIndex(html, { scripts, style })` stamps the module script and style.css
+  (its own hash). No import map. Cost: any script change re-fetches every script after a deploy.
+- Checked by hand: a stamped `_site` copy served by its own server.js (temporary launch.json entry, removed): all 54
+  page scripts and the worker (`worker.js?v=…`) loaded versioned; the computer answered from the worker; no errors.
+
 ## Computer opponent, phase 3: Web Worker and ComputerSession (2026-12-21)
 - search.js `SearchJob(searcher, state, level, rng)`: `step(sliceMs)` returns the Choice, null (no turn) or
   undefined (more to do). Keeps each depth's finished root turns (`partial`), so a pause loses only the root turn in
@@ -25,10 +36,7 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   random moves, ComputerPlayer ids/catch-up/stop/errors. ai.test.js: sliced search = whole search. Checked by hand in
   the preview browser: a real Worker answers (Medium 69 ms) and a 10 ms page timer fired 306/306 times during Hard's
   3 s. helpers.js `move()` now includes `resign: false`.
-- **Open (deploy)**: GitHub Pages versions scripts with an import map, which module workers don't reliably use, so
-  the worker's imports load unversioned: for ~10 min after a deploy it could run with old cached engine files. The
-  scripts have an import cycle (state -> piece -> moves -> state), so per-file hashes of rewritten imports can't work;
-  the likely fix is one site-wide version appended to every relative import. Asked the user.
+- Deploy: the worker's imports are versioned since the site-wide script version (section above).
 
 ## Computer opponent: Hard made stronger (2026-12-21)
 - Quiescence (Level `quiescence`, Hard 4): when the search ends on a capture, `quiesce` plays out only the
@@ -523,8 +531,9 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 - Pages sends `max-age=600` on every file, each cached on its own, so after a push a new index.html could run with an
   old cached module (seen: modals.js looking for the removed Theme button).
 - `.github/workflows/pages.yml` (push to main): npm ci, npm test, copy the repo to `_site`, `node
-  deploy/stamp-versions.js _site`, deploy. The stamp adds an import map to the deployed index.html sending every
-  `src/**/*.js` to `?v=<sha256 prefix>` (Pages ignores the query), and stamps main.js's script tag and style.css.
+  deploy/stamp-versions.js _site`, deploy. The stamp versions the scripts with `?v=<sha256 prefix>` (Pages ignores
+  the query), and stamps main.js's script tag and style.css. (Since 2026-12-21 one site-wide version on every
+  relative import, not an import map: see that section.)
   The repo's index.html is never stamped. Needs Settings > Pages > Source = "GitHub Actions" (the user's to set).
 - Left: index.html itself can be up to 10 minutes stale (an old page may then fetch a newly changed module).
   Data (themes/*.css, index.json) is fetched with `cache: "no-store"`.

@@ -1,6 +1,6 @@
 # Deploys the page to GitHub Pages on every push to main, once the tests pass.
-# The deployed copy of index.html is stamped with each script's version (deploy/stamp-versions.js), so a browser
-# never runs an old cached script with a new page. The repo itself is left as it is.
+# The deployed copy's scripts and index.html are stamped with the scripts' version (deploy/stamp-versions.js), so a
+# browser never runs an old cached script with a new page. The repo itself is left as it is.
 # Needs the repo's Settings > Pages > Source set to "GitHub Actions".
 
 name: Deploy to GitHub Pages

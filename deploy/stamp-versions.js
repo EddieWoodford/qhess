@@ -4,52 +4,64 @@
 //   node deploy/stamp-versions.js _site
 //
 // Pages lets browsers keep every file for 10 minutes, each on its own clock, so just after a deploy a new
-// index.html could run with an old cached script. Each script and the stylesheet get an address carrying a hash of
-// their contents (Pages ignores the ?v=… part and serves the file as usual): a changed file has a new address, so it
-// is fetched fresh, and an unchanged one stays cached. The scripts import each other by relative paths, which can't
-// carry a version, so an import map in index.html sends each of them to its stamped address.
+// index.html could run with an old cached script. So the scripts get addresses carrying a version (Pages ignores
+// the ?v=… part and serves the file as usual): the page's module script, every relative import in every script
+// under src/, and the computer opponent's worker (`new URL("…/worker.js", import.meta.url)`). It is one version for
+// all the scripts, a hash of them all: a deploy that changes any script gives every script a new address. (One per
+// script can't work: a script's address would have to include its imports' versions, and the scripts import each
+// other in a circle. An import map would, but Web Workers don't use the page's.) The stylesheet gets its own.
 
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-// The first 10 hex digits of the file's SHA-256: changes whenever the file does
-function versionOf(file) {
-	return createHash("sha256").update(readFileSync(file)).digest("hex").slice(0, 10);
+// The first 10 hex digits of the SHA-256 of these contents
+function hashOf(...contents) {
+	const hash = createHash("sha256");
+	for (const content of contents) { hash.update(content); }
+	return hash.digest("hex").slice(0, 10);
 }
 
-// Every .js file under dir, as paths relative to root with forward slashes
+// Every .js file under dir, as paths relative to root with forward slashes, sorted
 function scriptsUnder(root, dir) {
-	return readdirSync(path.join(root, dir)).flatMap(name => {
+	return readdirSync(path.join(root, dir)).sort().flatMap(name => {
 		const rel = dir + "/" + name;
 		if (statSync(path.join(root, rel)).isDirectory()) { return scriptsUnder(root, rel); }
 		return name.endsWith(".js") ? [rel] : [];
 	});
 }
 
-// index.html with the versions in it. versions: { "src/client/main.js": "1a2b3c4d5e", "style.css": …, … }.
-// Adds an import map (before the first module script, as it must be) for every script, and stamps the page's own
-// module script and stylesheet links, which an import map doesn't reach.
-function stampIndex(html, versions) {
-	const stamped = rel => "./" + rel + "?v=" + versions[rel];
-	const scripts = Object.keys(versions).filter(rel => rel.endsWith(".js")).sort();
-	const map = { imports: Object.fromEntries(scripts.map(rel => ["./" + rel, stamped(rel)])) };
-	const firstModule = html.search(/<script type="module"/);
-	if (firstModule < 0) { throw new Error("index.html has no module script to stamp"); }
-	if (html.includes('type="importmap"')) { throw new Error("index.html already has an import map"); }
-	const indent = html.slice(html.lastIndexOf("\n", firstModule) + 1, firstModule);
-	html = html.slice(0, firstModule)
-		+ '<script type="importmap">\n' + JSON.stringify(map, null, "\t") + "\n" + indent + "</script>\n" + indent
-		+ html.slice(firstModule);
-	return html.replace(/(<script type="module" src="|<link rel="stylesheet" href=")([^"?]+)"/g,
-		(all, start, rel) => versions[rel] ? start + rel + "?v=" + versions[rel] + '"' : all);
+// A script with `?v=version` on each relative import (`from "./x.js"`, `import "./x.js"`) and each
+// `new URL("./x.js", import.meta.url)`
+function stampScript(source, version) {
+	return source
+		.replace(/(\bfrom\s*|\bimport\s*)(["'])(\.\.?\/[^"'?]+\.js)\2/g, (_all, start, quote, rel) =>
+			start + quote + rel + "?v=" + version + quote)
+		.replace(/(new URL\(\s*)(["'])(\.\.?\/[^"'?]+\.js)\2(\s*,\s*import\.meta\.url)/g, (_all, start, quote, rel, end) =>
+			start + quote + rel + "?v=" + version + quote + end);
 }
 
-// Stamp dir/index.html with the versions of dir's scripts (under src/) and dir/style.css
+// index.html with the versions in it: { scripts, style } stamped on its module scripts under src/ and on
+// style.css's link
+function stampIndex(html, { scripts, style }) {
+	if (!/<script type="module" src="src\//.test(html)) { throw new Error("index.html has no module script to stamp"); }
+	return html
+		.replace(/(<script type="module" src=")(src\/[^"?]+\.js)"/g, (_all, start, rel) => start + rel + "?v=" + scripts + '"')
+		.replace(/(<link rel="stylesheet" href=")(style\.css)"/g, (_all, start, rel) => start + rel + "?v=" + style + '"');
+}
+
+// Stamp the site in dir: every script under src/ and dir/index.html. Returns { scripts, style }: the versions.
 function stampSite(dir) {
-	const files = [...scriptsUnder(dir, "src"), "style.css"];
-	const versions = Object.fromEntries(files.map(rel => [rel, versionOf(path.join(dir, rel))]));
+	const scripts = scriptsUnder(dir, "src");
+	const sources = Object.fromEntries(scripts.map(rel => [rel, readFileSync(path.join(dir, rel), "utf8")]));
+	const versions = {
+		scripts: hashOf(...scripts.flatMap(rel => [rel, "\0", sources[rel], "\0"])),
+		style: hashOf(readFileSync(path.join(dir, "style.css"))),
+	};
+	for (const rel of scripts) {
+		writeFileSync(path.join(dir, rel), stampScript(sources[rel], versions.scripts));
+	}
 	const index = path.join(dir, "index.html");
 	writeFileSync(index, stampIndex(readFileSync(index, "utf8"), versions));
 	return versions;
@@ -62,7 +74,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) == fileURLToPath(import.met
 		process.exit(1);
 	}
 	const versions = stampSite(dir);
-	console.log("Stamped " + Object.keys(versions).length + " files in " + path.join(dir, "index.html"));
+	console.log("Stamped the scripts (version " + versions.scripts + ") and style.css (" + versions.style + ") in " + dir);
 }
 
-export { stampIndex, stampSite };
+export { stampScript, stampIndex, stampSite };
