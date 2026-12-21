@@ -1,13 +1,18 @@
 // Games between two computer opponent levels, swapping colours each game, to see how they compare.
 //   node tools/ai-match.js medium easy 6
+//   node tools/ai-match.js hard medium 6 30000   (Hard on a budget of 30000 positions a turn instead of 3 s: the
+//                                                same games every time, whatever else the computer is doing)
 // A game still going after MAX_PLIES is scored by the evaluation (a side ahead by more than a minor piece wins).
 
 import { createInitialState } from "../src/engine/state.js";
 import { applyMove } from "../src/engine/game.js";
-import { Searcher } from "../src/engine/ai/search.js";
+import { Searcher, LEVELS } from "../src/engine/ai/search.js";
 import { evaluate } from "../src/engine/ai/evaluate.js";
 
-const [levelA = "medium", levelB = "easy", gamesText = "4"] = process.argv.slice(2);
+const [levelA = "medium", levelB = "easy", gamesText = "4", nodesText] = process.argv.slice(2);
+// A level as searched: a timed one on the positions budget instead, if one is given
+const levelOf = name => nodesText && LEVELS[name].timeMs !== undefined
+	? { ...LEVELS[name], timeMs: undefined, nodes: Number(nodesText) } : name;
 const MAX_PLIES = 160;
 const ADJUDICATE = 300;
 
@@ -23,7 +28,7 @@ const tally = { [levelA]: 0, [levelB]: 0, draw: 0 };
 for (let game = 0; game < Number(gamesText); game++) {
 	const white = game % 2 == 0 ? levelA : levelB;
 	const black = game % 2 == 0 ? levelB : levelA;
-	const players = { w: { level: white, searcher: new Searcher(), ms: 0 }, b: { level: black, searcher: new Searcher(), ms: 0 } };
+	const players = { w: { level: levelOf(white), searcher: new Searcher(), ms: 0 }, b: { level: levelOf(black), searcher: new Searcher(), ms: 0 } };
 	const state = createInitialState();
 	let ply = 0;
 	for (; ply < MAX_PLIES && state.result === null; ply++) {

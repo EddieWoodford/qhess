@@ -5,6 +5,30 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## Hard threw pieces away: material fixed (2026-12-21)
+- User's game (Hard White): 1w. a2xa7(QR) 1b. b8xa7, 2w. g2xb7(QB)... Cause: material was the sum of each on-board
+  piece's average identity value. Collapsing a piece to QR "gained" ~4.5 pawns, and losing it cost only an average
+  piece (~2.4), as the survivors all keep every option (the AllDifferent filter can't say which one is gone).
+- Now (evaluate.js sideScore): full army (same for both, so 0) - sum over captured pieces of valueOfBits(optionBits)
+  + for promoted pieces valueOfBits(promotedBits) - valueOfBits(optionBits). What a piece on the board is doesn't
+  count, except a KNOWN_WEIGHT (0.25) share of (valueOfBits(activeBits) - unknown piece's ~244): a known strong
+  piece can act as one. After a2xa7 b8xa7 White is -362 (was +58); Hard now opens with a knight move.
+- Bug (old and new): SearchJob.finish picked at random among turns scoring the same as the best, but without
+  randomness only the best's score is exact (later root turns get a null window: "no better" comes back as alpha).
+  So Hard/Medium could play a turn that hangs a piece (c2c5 in a match game, at "1100" = really ~-440). Now with
+  randomness 0 it plays scored[0] (stable sort: the exact one). Test from that position, 6 seeds.
+- Deterministic tests: Level `nodes` (positions budget) as an alternative to timeMs (Searcher.nodeLimit, STOP in
+  countNode; counted from startClock like the time; pondering unbudgeted). An unsliced search on a budget gives the
+  same answer under any load (slicing redoes work, so a sliced one may differ). ai.test.js HARD = hard with nodes
+  30000 instead of 3 s. computer-session tests wait for events (`eventually`, `stagedFinished`, `watchedPlayer`
+  idle) instead of fixed sleeps; the budget-v-pondering test uses depth 3 + nodes 2000 (fresh < 3, pondered = 3).
+  Passed with 8 CPU-hogging processes running. `node tools/ai-match.js hard medium 6 30000` plays on a budget.
+- Matches v the old Hard (1 s a move, 2 random opening plies, 6 games, unfinished judged at +-300): weight 0 lost 2-4,
+  0.5 lost 2-4, 0.25 drew 2-2 (2 draws). Tool: a scratch script importing an old copy of src (git archive).
+- Tests: evaluation test replaced (a piece found not to be the queen changes nothing; the a2xa7 exchange < -300);
+  "Hard doesn't open by capturing". Pondering test checks positions searched (more than twice), not depth: with
+  many equal scores the opening search prunes less, and 2 s of pondering no longer reaches another depth.
+
 ## Computer opponent, phase 4: in the page (2026-12-21)
 - Computer tab (index.html #computerTab, src/client/computer-view.js; between History and Multiplayer): colour
   (White / Black / Random) and level (Easy / Medium / Hard) radios, "Play the computer" (disabled in a multiplayer
@@ -105,8 +129,9 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   by ply 12 depth 4 is 1.7 s, by ply 60 0.13 s. An opening book (precomputed offline) is the idea for the opening.
 
 ## Computer opponent, phase 2: evaluation and search (2026-12-21)
-- `src/engine/ai/evaluate.js` `evaluate(state)`: centipawns for the side to move. Material = each on-board piece's
-  average identity value over its activeBits (P100 R500 N300 B300 Q900 K0; table by bits), + 25 per extra possible
+- `src/engine/ai/evaluate.js` `evaluate(state)`: centipawns for the side to move. Material = (since the fix below) the
+  full army - each captured piece's average value over its optionBits + promotion gains (P100 R500 N300 B300 Q900
+  K0; table by bits), + 25 per extra possible
   king (up to 5), + 4 per step towards the centre (not known kings / known pawns). No move generation.
 - `src/engine/ai/search.js` `new Searcher().chooseTurn(state, level, rng)` -> `{ move, score, depth, nodes, ms }`
   or null when over. Negamax alpha-beta, iterative deepening, table (positionKey -> depth/score/bound/best child

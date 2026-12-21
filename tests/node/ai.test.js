@@ -4,9 +4,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createInitialState, cloneState, getPieces } from "../../src/engine/state.js";
 import { applyMove } from "../../src/engine/game.js";
+import { parseMoveText, getHistoryLines } from "../../src/engine/notation.js";
 import { legalTurns, blankMove } from "../../src/engine/turns.js";
 import { evaluate } from "../../src/engine/ai/evaluate.js";
-import { Searcher, SearchJob, isLate, MATE } from "../../src/engine/ai/search.js";
+import { Searcher, SearchJob, isLate, MATE, LEVELS } from "../../src/engine/ai/search.js";
 import { exampleGame, moveFromLine, position, at, sq } from "./helpers.js";
 
 // Small seeded random number generator (as random-games.test.js), so a game always repeats
@@ -29,6 +30,9 @@ function exampleBefore(name, plies) {
 }
 
 // Play the computer's choice on a copy: the state after it
+// Hard with a positions budget instead of its time limit, so that it plays the same whatever the machine's load
+const HARD = { ...LEVELS.hard, timeMs: undefined, nodes: 30000 };
+
 function played(state, level, rng = mulberry32(1)) {
 	const choice = new Searcher().chooseTurn(state, level, rng);
 	assert.ok(choice, "a turn was chosen");
@@ -47,13 +51,50 @@ test("evaluation: the start is even, and the score is the side to move's", () =>
 	assert.equal(evaluate(blackToMove), -evaluate(whiteUp));
 });
 
-test("evaluation: an uncollapsed piece is worth the average of what it could be", () => {
+test("evaluation: finding out a piece is a queen gains only a little; losing a known queen or rook costs its worth", () => {
 	const start = createInitialState();
-	const piece = at(start, "e2");
 	const before = evaluate(start);
-	piece.removewaves("Q"); // White's e2 can't be the queen: White has less to hope for there
-	assert.equal(start.turnColor, "b"); // (Black's move 0)
-	assert.ok(evaluate(start) > before, "better for Black");
+	const e2 = at(start, "e2");
+	e2.removewaves("KBNRP"); // White's e2 is the queen (Black to move: worse for Black)
+	assert.ok(before - evaluate(start) > 0 && before - evaluate(start) < 200, "worth " + (before - evaluate(start)));
+	// From a game where Hard gave a queen-or-rook for a pawn's worth: 1w. a2xa7 (QR), 1b. b8xa7
+	const state = createInitialState();
+	for (const line of ["0b.", "1w. (KQBNRP)a2xa7(QR)", "1b. (KQBNRP)b8xa7(KQBP)"]) {
+		const { turn, ...move } = parseMoveText(line);
+		assert.deepEqual(applyMove(state, move), { ok: true }, line);
+	}
+	assert.ok(evaluate(state) < -300, "White to move should be well down, is " + evaluate(state));
+});
+
+test("a positions budget: the search stops at it, and the same position gets the same answer", () => {
+	const state = createInitialState();
+	applyMove(state, blankMove());
+	const a = new Searcher().chooseTurn(state, HARD, mulberry32(3));
+	const b = new Searcher().chooseTurn(state, HARD, mulberry32(3));
+	assert.deepEqual([a?.move, a?.score, a?.depth, a?.nodes], [b?.move, b?.score, b?.depth, b?.nodes]);
+	const depth1 = /** @type {any} */ (new Searcher().chooseTurn(state, { ...HARD, depth: 1 }, mulberry32(3))).nodes;
+	assert.ok((a?.nodes ?? 0) <= depth1 + HARD.nodes, a?.nodes + " positions for a budget of " + HARD.nodes + " after depth 1's " + depth1);
+});
+
+test("without randomness, a turn only shown as scoring as well as the best ('no better') is never played", () => {
+	// From a match game: at depth 3 g2xe4 (taking the queen-or-bishop) is best; c2c5 and b1b4 only came back as "no
+	// better", and one of them used to be picked at random, though c2c5 hangs a queen-or-rook
+	const state = createInitialState();
+	for (const line of ["0b.", "1w. (KQBNRP)b2d3(N)", "1b. (KQBNRP)g7xg2(QR)", "2w. (KQBNRP)h1xg2(KQBP)", "2b. (KQBNRP)b7e4(QB)"]) {
+		const { turn, ...move } = parseMoveText(line);
+		assert.deepEqual(applyMove(state, move), { ok: true }, line);
+	}
+	for (const seed of [1, 2, 3, 4, 5, 6]) {
+		const choice = new Searcher().chooseTurn(state, { depth: 3, randomness: 0, quiescence: 4 }, mulberry32(seed));
+		assert.deepEqual([choice?.move.from, choice?.move.to], [sq("g2"), sq("e4")], "seed " + seed);
+	}
+});
+
+test("Hard doesn't open by capturing (each capture can be taken back)", () => {
+	const state = createInitialState();
+	applyMove(state, blankMove());
+	const { after } = played(state, HARD);
+	assert.doesNotMatch(getHistoryLines(after.history).at(-1) ?? "", /x/);
 });
 
 test("Black's move 0: the computer passes", () => {

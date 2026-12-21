@@ -29,6 +29,16 @@ function waitFor(session, done, what) {
 
 const plies = state => getHistoryLines(state.history).length;
 
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+// Wait until check() is true. The tests wait for things to happen rather than for set times, so that they pass the
+// same however busy the machine is (the limit is only so that a broken one ends).
+async function eventually(what, check) {
+	for (let i = 0; i < 2400 && !check(); i++) { await sleep(25); }
+	assert.ok(check(), "timed out waiting for " + what);
+}
+
+
 test("the computer as Black passes on move 0 by itself, then answers White's moves", async () => {
 	const s = new ComputerSession({ color: "b", level: "easy" });
 	assert.equal(s.thinking, true);
@@ -52,14 +62,30 @@ test("the computer as White waits for Black's move 0, and its turn can't be play
 	s.leave();
 });
 
+// An in-page computer player (as computer-session.js inPagePlayer) that a test can watch: idle() is true once no
+// message is on its way in or out, no slice is due and no question is open, so nothing more can happen
+function watchedPlayer() {
+	let inFlight = 0;
+	const later = fn => { inFlight++; setTimeout(() => { inFlight--; fn(); }, 0); };
+	const port = {
+		/** @type {any} */
+		onmessage: null,
+		postMessage: request => later(() => player.receive(structuredClone(request))),
+		terminate: () => player.receive({ type: "stop" }),
+	};
+	const player = new ComputerPlayer(reply => later(() => port.onmessage?.({ data: reply })), later);
+	return { port, idle: () => inFlight == 0 && !player.scheduled && player.current === null };
+}
+
 test("a new game while the computer thinks: its old answer is never played", async () => {
-	const s = new ComputerSession({ color: "w", level: "medium" });
+	const watched = watchedPlayer();
+	const s = new ComputerSession({ color: "w", level: "medium", startPlayer: () => watched.port });
 	s.submitMove(move(null, null));
 	assert.equal(s.thinking, true);
 	s.reset();
 	assert.equal(s.thinking, false);
 	assert.equal(s.getState().history, "");
-	await new Promise(resolve => setTimeout(resolve, 1500)); // (Medium answers the opening in well under this)
+	await eventually("the computer to settle", watched.idle);
 	assert.equal(s.getState().history, "", "the old answer was played");
 	s.leave();
 });
@@ -88,34 +114,34 @@ function player() {
 	/** @type {any[]} */
 	const replies = [];
 	const p = new ComputerPlayer(reply => replies.push(reply), fn => setTimeout(fn, 0));
-	return { p, replies, settle: () => new Promise(resolve => setTimeout(resolve, 300)) };
+	return { p, replies };
 }
 
 test("ComputerPlayer: answers with its id, catches up on a game, starts again on a different one", async () => {
-	const { p, replies, settle } = player();
+	const { p, replies } = player();
 	p.receive({ type: "choose", id: 1, history: "0b. ", level: "easy" });
-	await settle();
+	await eventually("the answer", () => replies.length > 0);
 	assert.equal(replies.length, 1);
 	assert.equal(replies[0].type, "chosen");
 	assert.equal(replies[0].id, 1);
 	assert.ok(replies[0].move?.from, "White moves a piece");
 	// A different game (not carrying on from the last): played from the start
 	p.receive({ type: "choose", id: 2, history: "0b. \r\n1w. (KQBNRP)e2e4(QRP)", level: "easy" });
-	await settle();
+	await eventually("the second answer", () => replies.length > 1);
 	assert.equal(replies[1].id, 2);
 	assert.equal(p.state.turnColor, "b");
 	assert.equal(p.lines.length, 2);
 });
 
 test("ComputerPlayer: stop, or a newer question, means no answer to the old one", async () => {
-	const { p, replies, settle } = player();
+	const { p, replies } = player();
 	p.receive({ type: "choose", id: 1, history: "0b. ", level: "medium" });
 	p.receive({ type: "stop" });
-	await settle();
-	assert.equal(replies.length, 0);
+	assert.equal(p.current, null, "stopped: nothing left to answer");
 	p.receive({ type: "choose", id: 2, history: "0b. ", level: "medium" });
 	p.receive({ type: "choose", id: 3, history: "0b. ", level: "easy" });
-	await new Promise(resolve => setTimeout(resolve, 1500));
+	await eventually("the answer to 3", () => replies.length > 0);
+	assert.equal(p.current, null, "nothing left to answer");
 	assert.deepEqual(replies.map(r => r.id), [3]);
 });
 
@@ -132,7 +158,6 @@ test("ComputerPlayer: a history that can't be played is an error", () => {
 // Pondering
 ////////////////////////////////
 
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // The history after Black's move 0 and these plies (each [from, to])
 function historyAfter(...plies) {
@@ -150,16 +175,23 @@ const afterE7e5 = historyAfter(["e2", "e4"], ["e7", "e5"]);
 async function chosen(p, replies, id, history, level) {
 	const before = replies.length;
 	p.receive({ type: "choose", id, history, level });
-	for (let i = 0; i < 400 && replies.length == before; i++) { await sleep(25); }
-	assert.equal(replies.length, before + 1, "an answer to " + id);
+	await eventually("an answer to " + id, () => replies.length > before);
+	assert.equal(replies.length, before + 1, "one answer to " + id);
 	return replies[before];
+}
+
+// The pondered search of the answer to the staged turn, once it has finished
+async function stagedFinished(p) {
+	const pondering = /** @type {NonNullable<typeof p.pondering>} */ (p.pondering);
+	await eventually("the staged turn's answer to be pondered", () => pondering.staged !== null
+		&& /** @type {any} */ (pondering.jobs.get(pondering.staged)).choice !== undefined);
 }
 
 test("pondering: the answer to the staged turn is carried on from, and scores as a fresh search", async () => {
 	const { p, replies } = player();
 	p.receive({ type: "ponder", history: blackToMove, level: "medium" });
 	p.receive({ type: "staged", move: move("e7", "e5") });
-	await sleep(1500);
+	await stagedFinished(p);
 	assert.equal(replies.length, 0, "pondering answers nothing");
 	const reply = await chosen(p, replies, 1, afterE7e5, "medium");
 	assert.equal(reply.pondered, true);
@@ -175,8 +207,7 @@ test("pondering: the opponent's likeliest turns are pondered unstaged, and answe
 	p.receive({ type: "ponder", history: blackToMove, level: "easy" });
 	const pondering = /** @type {NonNullable<typeof p.pondering>} */ (p.pondering);
 	assert.equal(pondering.order.length, PONDER_TURNS);
-	for (let i = 0; i < 200 && [...pondering.jobs.values()].some(job => job.choice === undefined); i++) { await sleep(25); }
-	assert.ok([...pondering.jobs.values()].every(job => job.choice !== undefined), "every answer finished");
+	await eventually("every answer to be pondered", () => [...pondering.jobs.values()].every(job => job.choice !== undefined));
 	// One of those turns is played
 	const job = /** @type {any} */ (pondering.jobs.get(pondering.order[2]));
 	const reply = await chosen(p, replies, 5, job.state.history, "easy");
@@ -184,29 +215,30 @@ test("pondering: the opponent's likeliest turns are pondered unstaged, and answe
 	assert.equal(reply.id, 5);
 });
 
-test("pondering: a timed level searches deeper after pondering than in its time alone", async () => {
-	const level = { depth: 8, timeMs: 300, randomness: 0, quiescence: 4 };
+test("pondering: a level with a budget searches deeper after pondering than on its budget alone", async () => {
+	// The budget is too small for depth 3; pondering isn't held to it
+	const level = { depth: 3, nodes: 2000, randomness: 0, quiescence: 4 };
 	const fresh = player();
 	const freshReply = await chosen(fresh.p, fresh.replies, 1, afterE7e5, level);
+	assert.ok(freshReply.depth < 3, "depth " + freshReply.depth + " on the budget alone");
 	const { p, replies } = player();
 	p.receive({ type: "ponder", history: blackToMove, level });
 	p.receive({ type: "staged", move: move("e7", "e5") });
-	await sleep(2000);
+	await stagedFinished(p);
 	const reply = await chosen(p, replies, 1, afterE7e5, level);
 	assert.equal(reply.pondered, true);
-	assert.ok(reply.depth > freshReply.depth, "depth " + reply.depth + " after pondering, " + freshReply.depth + " without");
+	assert.equal(reply.depth, 3);
 });
 
 test("pondering pauses while the page is hidden, and stop ends it", async () => {
 	const { p } = player();
 	p.receive({ type: "visible", visible: false });
 	p.receive({ type: "ponder", history: blackToMove, level: "medium" });
-	await sleep(400);
+	await eventually("the hidden player to go idle", () => !p.scheduled);
 	const jobs = () => [.../** @type {NonNullable<typeof p.pondering>} */ (p.pondering).jobs.values()];
 	assert.ok(jobs().every(job => job.nodes == 0), "searched while hidden");
 	p.receive({ type: "visible", visible: true });
-	await sleep(400);
-	assert.ok(jobs().some(job => job.nodes > 0), "didn't carry on when shown again");
+	await eventually("pondering to carry on when shown again", () => jobs().some(job => job.nodes > 0));
 	p.receive({ type: "stop" });
 	assert.equal(p.pondering, null);
 });

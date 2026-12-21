@@ -16,14 +16,15 @@ import { evaluate } from "./evaluate.js";
 /** @typedef {import("../state.js").GameState} GameState */
 /** @typedef {import("../turns.js").Turn} Turn */
 /** @typedef {import("../../shared/protocol.js").Move} Move */
-/** @typedef {{ depth: number, timeMs?: number, randomness: number, quiescence?: number }} Level */
+/** @typedef {{ depth: number, timeMs?: number, nodes?: number, randomness: number, quiescence?: number }} Level */
 
 // A mate is worth this, less the plies it takes (so a nearer mate scores higher)
 const MATE = 100000;
 const INFINITY = 1e9;
 
 // depth: plies to search to (iteratively deepening up to it); timeMs: stop deepening after this long (the depth
-// reached so far is kept); randomness: play any turn scoring within this many centipawns of the best, at random;
+// reached so far is kept); nodes: likewise, after searching this many positions (instead of timeMs, where the same
+// position must always get the same answer, whatever else the computer is doing: tests and matches); randomness: play any turn scoring within this many centipawns of the best, at random;
 // quiescence: when the search ends on a capture, follow up to this many plies of recaptures on that square (so
 // that a capture isn't scored without its recapture)
 /** @type {Record<string, Level>} */
@@ -105,6 +106,7 @@ class Searcher {
 		this.nodes = 0;
 		/** @type {number | null} */
 		this.deadline = null;
+		this.nodeLimit = Infinity; // STOP once nodes reaches it (a SearchJob's positions budget)
 		this.quiescence = 0; // the level's
 	}
 
@@ -131,6 +133,7 @@ class Searcher {
 		}
 		this.nodes = 0;
 		this.deadline = null;
+		this.nodeLimit = Infinity;
 		this.killers = [];
 	}
 
@@ -203,6 +206,7 @@ class Searcher {
 	// Count a position searched, and stop if out of time
 	countNode() {
 		this.nodes++;
+		if (this.nodes >= this.nodeLimit) { throw STOP; }
 		if (this.deadline !== null && (this.nodes & 63) == 0 && performance.now() > this.deadline) {
 			throw STOP;
 		}
@@ -282,17 +286,19 @@ class Searcher {
 class SearchJob {
 	/** @param {Searcher} searcher @param {GameState} state @param {string | Level} level @param {() => number} rng */
 	constructor(searcher, state, level, rng = Math.random) {
-		const { depth, timeMs, randomness, quiescence = 0 } = typeof level == "string" ? LEVELS[level] : level;
+		const { depth, timeMs, nodes, randomness, quiescence = 0 } = typeof level == "string" ? LEVELS[level] : level;
 		this.searcher = searcher;
 		this.state = state;
 		this.maxDepth = depth;
 		this.timeMs = timeMs;
+		this.maxNodes = nodes;
 		this.randomness = randomness;
 		this.quiescence = quiescence;
 		this.rng = rng;
 		this.start = performance.now();
-		this.timed = true; // whether the level's timeMs applies (not while pondering: see startClock)
+		this.timed = true; // whether the level's timeMs and nodes apply (not while pondering: see startClock)
 		this.nodes = 0; // positions this job searched (its Searcher's count is shared with other jobs)
+		this.nodesAtClock = 0; // this.nodes when the level's budget started (startClock)
 		this.depth = 0; // the deepest finished
 		/** @type {Choice | null | undefined} */
 		this.choice = undefined; // once finished
@@ -325,15 +331,19 @@ class SearchJob {
 			// The first depth always finishes, so there is always a turn to play
 			const timeUp = this.timed && this.timeMs !== undefined && d > 1 ? this.start + this.timeMs : Infinity;
 			const until = Math.min(sliceEnd, timeUp);
+			// Likewise the positions budget
+			const budget = this.timed && this.maxNodes !== undefined && d > 1 ? this.maxNodes - (this.nodes - this.nodesAtClock) : Infinity;
 			const nodesBefore = searcher.nodes;
+			searcher.nodeLimit = nodesBefore + budget;
 			try {
 				this.searchDepth(d, until == Infinity ? null : until, timeUp == Infinity ? null : timeUp);
 			} catch (err) {
 				if (err !== STOP) { throw err; }
-				if (performance.now() < timeUp) { return undefined; } // only the slice is over
+				if (performance.now() < timeUp && searcher.nodes < searcher.nodeLimit) { return undefined; } // only the slice is over
 				break;
 			} finally {
 				this.nodes += searcher.nodes - nodesBefore;
+				searcher.nodeLimit = Infinity;
 			}
 			if (Math.abs(this.scored[0].score) >= MATE - this.maxDepth) { break; } // a mate: no need to look deeper
 			if (performance.now() > timeUp) { break; }
@@ -346,11 +356,12 @@ class SearchJob {
 		this.timed = false;
 	}
 
-	// The question has come: from now on the level's timeMs applies, counted from now (so a pondered search gets
-	// its full time on top of what it has done)
+	// The question has come: from now on the level's timeMs (or nodes) applies, counted from now (so a pondered
+	// search gets its full time on top of what it has done)
 	startClock() {
 		this.timed = true;
 		this.start = performance.now();
+		this.nodesAtClock = this.nodes;
 	}
 
 	// Score every root turn to depth `d`, carrying on from those already scored at it (in the previous depth's
@@ -381,7 +392,10 @@ class SearchJob {
 	/** @returns {Choice} */
 	finish() {
 		const best = this.scored[0].score;
-		const candidates = this.scored.filter(s => s.score >= best - this.randomness);
+		// Without randomness only the best's score is exact: a turn shown as scoring the same may only be "no better"
+		// (searchDepth), so the best (first of equals, as the sort is stable) is the one to play. With randomness
+		// every score is exact.
+		const candidates = this.randomness > 0 ? this.scored.filter(s => s.score >= best - this.randomness) : [this.scored[0]];
 		const chosen = candidates[Math.floor(this.rng() * candidates.length)];
 		this.choice = { move: chosen.turn.move, score: chosen.score, depth: this.depth, nodes: this.nodes,
 			ms: performance.now() - this.start };
