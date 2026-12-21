@@ -25,6 +25,10 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   Passed with 8 CPU-hogging processes running. `node tools/ai-match.js hard medium 6 30000` plays on a budget.
 - Matches v the old Hard (1 s a move, 2 random opening plies, 6 games, unfinished judged at +-300): weight 0 lost 2-4,
   0.5 lost 2-4, 0.25 drew 2-2 (2 draws). Tool: a scratch script importing an old copy of src (git archive).
+- Later, fixed depth 3 for both (no clock), tie bug fixed in both: old evaluation 3-0 (1 draw) v new. Traced loss:
+  new was ~+7 pawns after the opening, then lost it to middlegame tactics deeper than 3 plies (10w Nb5, 23w QRxg4).
+  Not settled whether the evaluation lacks something or the depth is the problem; the user is playing the new
+  Hard (2026-12-21) to suggest changes. The user asked: at most two background match games at a time in total.
 - Tests: evaluation test replaced (a piece found not to be the queen changes nothing; the a2xa7 exchange < -300);
   "Hard doesn't open by capturing". Pondering test checks positions searched (more than twice), not depth: with
   many equal scores the opening search prunes less, and 2 s of pondering no longer reaches another depth.
