@@ -15,10 +15,12 @@ import { positionKey } from "../position-hash.js";
 import { evaluate, valueOfBits, materialLead, WINNING } from "./evaluate.js";
 import { getMoveDestinations } from "../castling.js";
 import { getPotentialMoves } from "../moves.js";
+import { bookChoice } from "./book.js";
 /** @typedef {import("../state.js").GameState} GameState */
 /** @typedef {import("../turns.js").Turn} Turn */
 /** @typedef {import("../../shared/protocol.js").Move} Move */
-/** @typedef {{ depth: number, timeMs?: number, nodes?: number, randomness: number, quiescence?: number }} Level */
+/** @typedef {import("./book.js").Book} Book */
+/** @typedef {{ depth: number, timeMs?: number, nodes?: number, randomness: number, quiescence?: number, exact?: number, book?: boolean }} Level */
 
 // A mate is worth this, less the plies it takes (so a nearer mate scores higher)
 const MATE = 100000;
@@ -28,12 +30,15 @@ const INFINITY = 1e9;
 // reached so far is kept); nodes: likewise, after searching this many positions (instead of timeMs, where the same
 // position must always get the same answer, whatever else the computer is doing: tests and matches); randomness: play any turn scoring within this many centipawns of the best, at random;
 // quiescence: where the search ends, follow up to this many plies of captures anywhere (so that a capture isn't
-// scored without its recapture, nor a position with a piece left hanging as if it were safe)
+// scored without its recapture, nor a position with a piece left hanging as if it were safe); exact: how many of
+// the best root turns get an exact score (default 1, or all with randomness; the rest only "no better than
+// those"); book: play from the Searcher's opening book (book.js) where it has the position
 /** @type {Record<string, Level>} */
 const LEVELS = {
 	easy: { depth: 1, randomness: 150 },
 	medium: { depth: 2, randomness: 0 },
 	hard: { depth: 8, timeMs: 3000, randomness: 0, quiescence: 4 },
+	expert: { depth: 8, timeMs: 5000, randomness: 0, quiescence: 4, book: true },
 };
 
 // "Late": the side to move declares potential checks only once the opponent has at most this many pieces that
@@ -127,7 +132,7 @@ function shuffled(list, rng) {
 	return out;
 }
 
-/** @typedef {{ move: Move, score: number, depth: number, nodes: number, ms: number }} Choice */
+/** @typedef {{ move: Move, score: number, depth: number, nodes: number, ms: number, book?: boolean }} Choice */
 
 // A search that remembers what it has found between turns (the table of positions, and the turns of positions
 // near the root), for one side: make one per computer opponent.
@@ -146,6 +151,8 @@ class Searcher {
 		this.deadline = null;
 		this.nodeLimit = Infinity; // STOP once nodes reaches it (a SearchJob's positions budget)
 		this.quiescence = 0; // the level's
+		/** @type {Book | null} */
+		this.book = null; // the opening book, for levels that use one (whoever makes the Searcher loads it)
 	}
 
 	// The turn to play for the side to move at `level` (a LEVELS name or a Level), as
@@ -361,7 +368,8 @@ class Searcher {
 class SearchJob {
 	/** @param {Searcher} searcher @param {GameState} state @param {string | Level} level @param {() => number} rng */
 	constructor(searcher, state, level, rng = Math.random) {
-		const { depth, timeMs, nodes, randomness, quiescence = 0 } = typeof level == "string" ? LEVELS[level] : level;
+		const { depth, timeMs, nodes, randomness, quiescence = 0, exact = randomness > 0 ? Infinity : 1, book = false }
+			= typeof level == "string" ? LEVELS[level] : level;
 		this.searcher = searcher;
 		this.state = state;
 		this.maxDepth = depth;
@@ -369,6 +377,7 @@ class SearchJob {
 		this.maxNodes = nodes;
 		this.randomness = randomness;
 		this.quiescence = quiescence;
+		this.exact = exact;
 		this.rng = rng;
 		this.start = performance.now();
 		this.timed = true; // whether the level's timeMs and nodes apply (not while pondering: see startClock)
@@ -385,7 +394,10 @@ class SearchJob {
 			this.choice = null;
 		} else if (state.turnNumber == 0) {
 			this.choice = { move: blankMove(), score: 0, depth: 0, nodes: 0, ms: 0 }; // always pass on move 0
+		} else if (book && searcher.book && (this.choice = bookChoice(searcher.book, state, rng))) {
+			// (from the book: no search)
 		} else {
+			this.choice = undefined;
 			searcher.startSearch(state);
 			const turns = shuffled(searcher.turnsOf(state, positionKey(state), Infinity), rng);
 			this.scored = turns.map(turn => ({ turn, score: 0 }));
@@ -441,21 +453,21 @@ class SearchJob {
 
 	// Score every root turn to depth `d`, carrying on from those already scored at it (in the previous depth's
 	// order, best first), stopping (STOP) at `deadline`. Always scores at least one turn first, unless `timeUp` (the
-	// level's time limit) comes, so that each slice gets somewhere, however short. With randomness every score is
-	// exact (a full window each), else only the best's.
+	// level's time limit) comes, so that each slice gets somewhere, however short. The best `exact` turns' scores are
+	// exact; each later turn is only asked whether it beats the worst of them (a null window).
 	/** @param {number} d @param {number | null} deadline @param {number | null} timeUp */
 	searchDepth(d, deadline, timeUp) {
 		const order = this.scored.map(s => s.turn);
-		let alpha = this.partial.reduce((best, s) => Math.max(best, s.score), -INFINITY);
 		const first = this.partial.length;
 		for (let i = first; i < order.length; i++) {
 			const turn = order[i];
 			this.searcher.deadline = i == first ? timeUp : deadline;
 			if (deadline !== null && i > first && performance.now() > deadline) { throw STOP; }
-			const score = -this.searcher.negamax(turn.after, turn.key, d - 1, -INFINITY,
-				this.randomness > 0 ? INFINITY : -alpha, 1);
+			// alpha: the exact-th best score so far (-INFINITY until that many are scored)
+			const alpha = this.partial.length < this.exact ? -INFINITY
+				: this.partial.map(s => s.score).sort((a, b) => b - a)[this.exact - 1];
+			const score = -this.searcher.negamax(turn.after, turn.key, d - 1, -INFINITY, -alpha, 1);
 			this.partial.push({ turn, score });
-			alpha = Math.max(alpha, score);
 		}
 		// Stable: of equal scores, the earlier (the previous depth's better, or the shuffled order) stays first
 		this.scored = this.partial.sort((a, b) => b.score - a.score);

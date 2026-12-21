@@ -15,9 +15,10 @@
 //   { type: "visible", visible }            whether the page is visible: pondering pauses while it isn't
 //   { type: "stop" }                        stop searching and pondering (no answer comes)
 // Messages out:
-//   { type: "chosen", id, move, score, depth, nodes, ms, pondered }
+//   { type: "chosen", id, move, score, depth, nodes, ms, pondered, book }
 //                                           move: the turn (applyMove's shape), or null if none; pondered: whether
-//                                           it carried on from pondering
+//                                           it carried on from pondering; book: whether it came from the opening
+//                                           book (book.js; depth is then the book's)
 //   { type: "error", id, message }          the history couldn't be played, or the search failed
 //
 // Searches run a slice at a time (SLICE_MS), handing back between slices so that new messages are read.
@@ -27,20 +28,24 @@
 // Each answer's search is kept by the position it answers: if the opponent then plays that turn, "choose" carries
 // on from it (a timed level then gets its full time on top). Pondering stops once every answer is finished or
 // after PONDER_MS, and pauses while the page is hidden.
+//
+// The opening book is loaded the first time a level needs it (search.js Level book); messages that come while it
+// loads wait for it, in order.
 
 import { createInitialState, cloneState } from "../state.js";
 import { applyMove } from "../game.js";
 import { getHistoryLines, parseMoveText } from "../notation.js";
 import { legalTurns } from "../turns.js";
 import { positionKey } from "../position-hash.js";
-import { Searcher, SearchJob } from "./search.js";
+import { Searcher, SearchJob, LEVELS } from "./search.js";
+import { loadBook } from "./book.js";
 import { evaluate } from "./evaluate.js";
 /** @typedef {import("../state.js").GameState} GameState */
 /** @typedef {import("../../shared/protocol.js").Move} Move */
 /** @typedef {import("./search.js").Level} Level */
 /** @typedef {{ type: "choose", id: number, history: string, level: string | Level } | { type: "ponder", history: string, level: string | Level }
  *   | { type: "staged", move: Move | null } | { type: "visible", visible: boolean } | { type: "stop" }} PlayerRequest */
-/** @typedef {{ type: "chosen", id: number, move: Move | null, score: number, depth: number, nodes: number, ms: number, pondered: boolean }
+/** @typedef {{ type: "chosen", id: number, move: Move | null, score: number, depth: number, nodes: number, ms: number, pondered: boolean, book: boolean }
  *   | { type: "error", id: number, message: string }} PlayerReply */
 
 const SLICE_MS = 30;
@@ -70,10 +75,28 @@ class ComputerPlayer {
 		this.pondering = null;
 		this.visible = true;
 		this.scheduled = false; // whether a slice is due
+		/** @type {PlayerRequest[] | null} */
+		this.waiting = null; // the messages that came while the book was loading
 	}
 
 	/** @param {PlayerRequest} request */
 	receive(request) {
+		if (this.waiting !== null) {
+			this.waiting.push(request);
+			return;
+		}
+		if ("level" in request && this.searcher.book === null
+			&& (typeof request.level == "string" ? LEVELS[request.level] : request.level)?.book) {
+			this.waiting = [request];
+			// (A book that won't load: play without one)
+			loadBook().catch(() => ({ depth: 0, positions: new Map() })).then(book => {
+				this.searcher.book = book;
+				const waiting = /** @type {PlayerRequest[]} */ (this.waiting);
+				this.waiting = null;
+				for (const r of waiting) { this.receive(r); }
+			});
+			return;
+		}
 		if (request.type == "stop") {
 			this.current = null;
 			this.pondering = null;
@@ -211,7 +234,8 @@ class ComputerPlayer {
 		}
 		this.current = null;
 		this.post({ type: "chosen", id: current.id, move: choice?.move ?? null, score: choice?.score ?? 0,
-			depth: choice?.depth ?? 0, nodes: choice?.nodes ?? 0, ms: choice?.ms ?? 0, pondered: current.pondered });
+			depth: choice?.depth ?? 0, nodes: choice?.nodes ?? 0, ms: choice?.ms ?? 0, pondered: current.pondered,
+			book: choice?.book ?? false });
 	}
 
 	/** @param {NonNullable<ComputerPlayer["pondering"]>} pondering */

@@ -56,7 +56,7 @@ import { ComputerSession } from "./computer-session.js";
  * @typedef {"move0" | "clear" | "highlightPotentialMoves" | "showPartialMove" | "dragging" | "showCompleteMove"
  *   | "invalidMoveIntoCheck" | "selectPCKing" | "selectPCAttackers" | "gameOver"
  *   | "waitJoin" | "waitOpponent" | "sendingMove" | "multiplayerOver" | "waitComputer"} UiState
- * @typedef {{ depth: number, score: number, ms: number, pondered: boolean }} SearchFigures
+ * @typedef {{ depth: number, score: number, ms: number, pondered: boolean, book: boolean }} SearchFigures
  * @typedef {{ color: "w" | "b", level: string, search?: SearchFigures }} ComputerView
  * @typedef {ReturnType<SocketSession["info"]> & { message: string }} MultiplayerView
  */
@@ -1227,7 +1227,7 @@ function computerEvent(s, event) {
 	}
 	// Its move (already adopted by the session's onChange) slides into place
 	if (ui.computer && event.depth > 0) { // (not its pass on move 0, which needs no search)
-		ui.computer.search = { depth: event.depth, score: event.score, ms: event.ms, pondered: event.pondered };
+		ui.computer.search = { depth: event.depth, score: event.score, ms: event.ms, pondered: event.pondered, book: event.book };
 	}
 	ui.record = parseRecord(game.history);
 	beforeLastPly = null;

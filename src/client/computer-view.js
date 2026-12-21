@@ -10,7 +10,7 @@ import { dom } from "./dom.js";
 import { MATE } from "../engine/ai/search.js";
 
 const COLOR_NAMES = { w: "White", b: "Black" };
-const LEVEL_NAMES = { easy: "Easy", medium: "Medium", hard: "Hard" };
+const LEVEL_NAMES = { easy: "Easy", medium: "Medium", hard: "Hard", expert: "Expert" };
 
 // view: see render.js. view.computer is null unless playing the computer, else controller.js ui.computer.
 function drawComputer(view) {
@@ -30,11 +30,13 @@ function drawComputer(view) {
 const plural = (n, word) => n + " " + word + (n == 1 ? "" : "s");
 
 // What the search for the computer's last move found, for the player: how far ahead it looked, how long it took
-// (and whether it had started on your turn: pondering), and how it rates the position for you. Its score is in
-// centipawns for itself; MATE - n is a mate it sees in n plies (n: from its move, so its own mates are odd).
-/** @param {{ depth: number, score: number, ms: number, pondered: boolean }} search */
-function searchText({ depth, score, ms, pondered }) {
-	const looked = "Its last move: looked " + plural(depth, "move") + " ahead in " + (ms / 1000).toFixed(1) + " s"
+// (and whether it had started on your turn: pondering), or that it came from its opening book, and how it rates
+// the position for you. Its score is in centipawns for itself; MATE - n is a mate it sees in n plies (n: from its
+// move, so its own mates are odd).
+/** @param {{ depth: number, score: number, ms: number, pondered: boolean, book?: boolean }} search */
+function searchText({ depth, score, ms, pondered, book = false }) {
+	const looked = book ? "Its last move: from its opening book. "
+		: "Its last move: looked " + plural(depth, "move") + " ahead in " + (ms / 1000).toFixed(1) + " s"
 		+ (pondered ? ", having started on your turn" : "") + ". ";
 	if (Math.abs(score) >= MATE - 1000) {
 		const moves = Math.ceil((MATE - Math.abs(score)) / 2);

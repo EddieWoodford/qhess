@@ -5,6 +5,25 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## Expert level: an opening book (2026-12-22)
+- LEVELS.expert = Hard + `book: true`, 5 s a move. Computer tab radio "Expert"; the figures say "Its last move: from
+  its opening book" (Choice / "chosen" / "moved" / SearchFigures carry `book`).
+- src/engine/ai/book.js: `canonicalKey(state)` = min positionKey of it and `mirrorFiles(state)` (files a<->h, piece
+  list index mirrored, Bb/Bw bits swapped): the start is left-right symmetric, so a position and its mirror share
+  one entry. Checked: same evaluation, same turns, same search choice and score (game 3, 7 positions; and a test).
+  `readBook(data)` carries scores back up (a turn into a book position = minus that position's best);
+  `bookChoice` plays any book turn within BOOK_MARGIN (30) of the best, found by matching legalTurns' canonical
+  keys; `loadBook()` dynamic-imports book-data.js via `new URL(…, import.meta.url)` (so the deploy stamps it).
+  player.js loads it on the first message whose level wants it; messages meanwhile wait in order.
+- search.js Level `exact` (default 1, all with randomness): the best `exact` root turns get exact scores (each
+  later one is searched against the exact-th best so far).
+- tools/build-book.js `node tools/build-book.js N [--workers 2 --depth 4 --exact 6 --max-ply 12]`: searches N more
+  positions (fresh Searcher each, quiescence 4), likeliest first from the position after Black's pass (chance =
+  product of softmax(score / 50) along the likeliest path; both sides alike), writing book-data.js after each
+  (stop and rerun to grow it). A non-empty book keeps its depth/exact.
+- tests/node/book.test.js: mirror, exact, readBook, bookChoice, the book's first 40 positions' turns legal, Expert
+  answers from the book via ComputerPlayer.
+
 ## Hard threw pieces away: material fixed (2026-12-21)
 - User's game (Hard White): 1w. a2xa7(QR) 1b. b8xa7, 2w. g2xb7(QB)... Cause: material was the sum of each on-board
   piece's average identity value. Collapsing a piece to QR "gained" ~4.5 pawns, and losing it cost only an average
