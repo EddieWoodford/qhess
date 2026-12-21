@@ -647,6 +647,7 @@ input:checked + .tabTitle {
 
 /* Which panel each tab reveals */
 #tabHistory:checked ~ #gameMetaTab,
+#tabComputer:checked ~ #computerTab,
 #tabMultiplayer:checked ~ #multiplayerTab,
 #tabInfo:checked ~ #infoTab,
 #tabSettings:checked ~ #settingsTab {

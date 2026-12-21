@@ -35,6 +35,17 @@ const dom = {
 	whiteCaptured: $("whitecaptured"),
 	blackCaptured: $("blackcaptured"),
 
+	// Computer tab (computer-view.js)
+	cp: {
+		start: $("cpStart"),
+		game: $("cpGame"),
+		color: $("cpColor"),
+		level: $("cpLevel"),
+		status: $("cpStatus"),
+		play: /** @type {HTMLButtonElement} */ ($("cpPlay")),
+		tabTitle: $("cpTabTitle"),
+	},
+
 	// Multiplayer tab (multiplayer-view.js), and the line above the prompt in a multiplayer game
 	mpBadge: $("mpBadge"),
 	mp: {

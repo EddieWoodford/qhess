@@ -148,6 +148,19 @@ onClick("settingsReset", () => resetSettings());
 // Rules dialog (modals.js opens it from the Info tab)
 onClick("rulesClose", () => hideModal("rules"));
 
+// Computer tab
+onClick("cpPlay", () => {
+	tour.stop();
+	const value = name => /** @type {HTMLInputElement | null} */ (document.querySelector("input[name=" + name + "]:checked"))?.value;
+	game.startComputer({ color: value("cpColor") ?? "random", level: value("cpLevel") ?? "medium" });
+});
+onClick("cpLeave", () => {
+	showChoice({ text: "Stop playing the computer? This game will be lost, unless you have exported it.", yes: "Stop", no: "Keep playing" },
+		stop => {
+			if (stop) { game.leaveComputer(); }
+		});
+});
+
 // Multiplayer tab
 onClick("mpCreate", () => {
 	tour.stop();

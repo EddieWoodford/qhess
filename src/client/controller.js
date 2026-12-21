@@ -24,11 +24,17 @@
 //   "waitOpponent"             the opponent's turn
 //   "sendingMove"              the player's move is on its way to the server
 //   "multiplayerOver"          the game has ended (the opponent left, or it couldn't be joined)
+// and against the computer:
+//   "waitComputer"             the computer's turn: it is thinking
 //
 // Multiplayer: the session is a SocketSession (socket-session.js) instead of a LocalSession, and ui.multiplayer
 // says what the Multiplayer tab and status bar show. Moves arrive from the server at any time, so its onChange
 // redraws the page itself. Stepping back through the history then uses its own LocalSession (viewSession), so
 // the real game is never rewound; stepping forward to the end returns to it.
+//
+// Against the computer: the session is a ComputerSession (computer-session.js), and ui.computer says what the
+// Computer tab and status bar show. As in multiplayer, its moves arrive later (its "moved" event redraws), and
+// stepping through the history uses viewSession; Resume from here carries the computer game on from there.
 
 import { isequal, ismember } from "../engine/utils.js";
 import { createInitialState, cloneState, oppColor } from "../engine/state.js";
@@ -43,18 +49,21 @@ import { dom } from "./dom.js";
 import { showChoice } from "./modals.js";
 import { LocalSession } from "./session.js";
 import { SocketSession, savedSeat } from "./socket-session.js";
+import { ComputerSession } from "./computer-session.js";
 
 /**
  * @typedef {import("../engine/state.js").GameState} GameState
  * @typedef {"move0" | "clear" | "highlightPotentialMoves" | "showPartialMove" | "dragging" | "showCompleteMove"
  *   | "invalidMoveIntoCheck" | "selectPCKing" | "selectPCAttackers" | "gameOver"
- *   | "waitJoin" | "waitOpponent" | "sendingMove" | "multiplayerOver"} UiState
+ *   | "waitJoin" | "waitOpponent" | "sendingMove" | "multiplayerOver" | "waitComputer"} UiState
+ * @typedef {{ color: "w" | "b", level: string }} ComputerView
  * @typedef {ReturnType<SocketSession["info"]> & { message: string }} MultiplayerView
  */
 
-let session;            // the official game: a LocalSession, or a SocketSession in a multiplayer game
+let session;            // the official game: a LocalSession, a SocketSession in a multiplayer game, or a
+                        // ComputerSession against the computer
 /** @type {LocalSession | null} */
-let viewSession = null; // multiplayer only: a LocalSession for stepping through the history (see boardSession)
+let viewSession = null; // multiplayer and computer only: a LocalSession for stepping through the history (see boardSession)
 /** @type {GameState} */
 let committed; // the session's game state at the start of the current turn: see src/engine/state.js
 /** @type {GameState} */
@@ -87,6 +96,9 @@ const ui = {
 	// ({ phase, code, color, opponent, connection, pending, endedReason }) and message (why it ended, or "").
 	/** @type {MultiplayerView | null} */
 	multiplayer: null,
+	// null unless playing the computer. Then your own colour and its level (search.js LEVELS name).
+	/** @type {ComputerView | null} */
+	computer: null,
 	// The Settings tab's Potential Check switch. Off: no Add PC, and Black's move 0 is passed by itself.
 	// A multiplayer game always uses the rule (see pcRule), as both players must play by the same rules.
 	potentialCheck: true,
@@ -99,8 +111,9 @@ const ui = {
 	tour: false,
 };
 
-// The steps when the player can't do anything (see the list at the top): a multiplayer game's waits, and the end
-const WAITING_STATES = ["waitJoin", "waitOpponent", "sendingMove", "multiplayerOver", "gameOver"];
+// The steps when the player can't do anything (see the list at the top): a multiplayer game's waits, the
+// computer's turn, and the end
+const WAITING_STATES = ["waitJoin", "waitOpponent", "sendingMove", "multiplayerOver", "waitComputer", "gameOver"];
 
 // 8 x 8 array of SquareView objects (the board's buttons and their highlight flags). Made once, by init().
 let squares;
@@ -184,16 +197,20 @@ function useSession(s) {
 		if (session !== s) { return; } // an old session
 		if (isMultiplayer()) {
 			liveChanged(state);
+		} else if (isComputer() && ui.replay > -1) {
+			// Stepping through the history: leave the board alone, but let the record grow
+			ui.record = parseRecord(state.history);
+			draw();
 		} else {
-			adopt(state);
+			adopt(state); // (the computer's own move is then drawn by computerEvent)
 		}
 	});
 }
 
 // The session the board is replaying moves into: the official one, except while stepping through a
-// multiplayer game's history, which mustn't rewind the real game
+// multiplayer or computer game's history, which mustn't rewind the real game
 function boardSession() {
-	if (isMultiplayer() && ui.replay > -1) {
+	if (isLive() && ui.replay > -1) {
 		if (!viewSession) {
 			viewSession = new LocalSession();
 			viewSession.onChange(adopt);
@@ -207,10 +224,20 @@ function isMultiplayer() {
 	return ui.multiplayer !== null;
 }
 
-// Whether the player can declare potential checks: the Settings switch, except that a multiplayer game always can.
+function isComputer() {
+	return ui.computer !== null;
+}
+
+// Whether the other side is played elsewhere (by a friend or the computer): its moves arrive by themselves
+function isLive() {
+	return isMultiplayer() || isComputer();
+}
+
+// Whether the player can declare potential checks: the Settings switch, except that a multiplayer game, or one
+// against the computer (which plays by the full rules), always can.
 // (A potential check already declared still has to be answered either way: the engine's rules don't change.)
 function pcRule() {
-	return ui.potentialCheck || isMultiplayer() || ui.tour;
+	return ui.potentialCheck || isLive() || ui.tour;
 }
 
 // The hint level the board uses now: the Settings tab's, except that a multiplayer game uses the one its creator
@@ -253,7 +280,7 @@ function setPotentialCheckRule(on) {
 	ui.potentialCheck = on;
 	if (!squares) { return; } // the page is still starting: init() starts the game with the rule as set
 	if (ui.tour) { draw(); return; } // the demo play-through always has the rule: it takes effect after it
-	if (on && !isMultiplayer() && ui.replay == -1 && committed.history.trim() == "0b.") {
+	if (on && !isLive() && ui.replay == -1 && committed.history.trim() == "0b.") {
 		// Nothing has happened beyond the skipped move 0: start again at move 0, so Black can use it
 		newGame();
 	} else {
@@ -299,6 +326,11 @@ function sideButton1Click() {
 		// In a multiplayer game, 'Resume from here' asks the opponent to rewind the game to the position shown
 		const result = session.requestRewind(2 * ui.replay);
 		if (!result.ok) { debugPrint(result.error); }
+	} else if (ui.replay > -1 && isComputer()) {
+		// 'Resume from here': the computer game carries on from the position shown (the later moves are dropped)
+		const plies = 2 * ui.replay;
+		ui.replay = -1;
+		loadComputerGame(ui.record.slice(0, plies));
 	} else if (ui.replay > -1) {
 		// When in replay mode, sideButton1 is 'Resume Game From Here': the moves up to the one shown become the game
 		const plies = 2 * ui.replay;
@@ -329,7 +361,7 @@ function sideButton2Click() {
 		session.answerHintLevel(false); // 'Decline' the opponent's hint level change
 		return;
 	}
-	if (ui.replay > -1 && isMultiplayer()) {
+	if (ui.replay > -1 && isLive()) {
 		exitReplay(); // 'Back to game'
 		return;
 	}
@@ -815,6 +847,12 @@ function restoreGameHistory(historyText,nMoves) {
 		debugPrint("A multiplayer game can't be replaced");
 		return;
 	}
+	if (isComputer() && ui.replay == -1) {
+		// Against the computer (Import): carry on from these moves
+		const lines = historyText != null ? parseRecord(historyText) : ui.record.slice();
+		loadComputerGame(lines.slice(0, nMoves ?? lines.length));
+		return;
+	}
 	let historyLines;
 	if (historyText != null) {
 		historyLines = parseRecord(historyText);
@@ -928,14 +966,23 @@ function stepBackMove() {
 	}
 	ui.replay = ui.replay - 0.5;
 	ui.replay = Math.max(ui.replay,0.5);
+	if (isComputer() && ui.replay > 0.5 && toMoveAfter(2 * ui.replay) != ui.computer?.color) {
+		// Against the computer, back to the player's own last turn: where Resume from here takes a move back
+		ui.replay = ui.replay - 0.5;
+	}
 	restoreGameHistory(null, 2*ui.replay);
+}
+
+// The side to move after the first `plies` plies of a game (the first is Black's move 0)
+function toMoveAfter(plies) {
+	return plies % 2 == 1 ? "w" : "b";
 }
 
 function stepForwardMove() {
 	if (ui.replay < ui.record.length/2) {
 		let moveText = ui.record[2*ui.replay];
 		ui.replay = ui.replay + 0.5;
-		if (isMultiplayer() && ui.replay >= ui.record.length/2) {
+		if (isLive() && ui.replay >= ui.record.length/2) {
 			// Stepped forward to the latest move: back to the game
 			exitReplay();
 			return;
@@ -945,7 +992,7 @@ function stepForwardMove() {
 }
 
 function stepForwardAll() {
-	if (isMultiplayer()) {
+	if (isLive()) {
 		exitReplay();
 		return;
 	}
@@ -959,7 +1006,7 @@ function jumpToPly(i) {
 	if (ui.tour) {return}
 	if (i < 0 || i >= ui.record.length) {return}
 	if (ui.replay == -1 && i == ui.record.length - 1) {return}
-	if (isMultiplayer() && i == ui.record.length - 1) {
+	if (isLive() && i == ui.record.length - 1) {
 		exitReplay();
 		return;
 	}
@@ -973,7 +1020,7 @@ function showPosition(plies) {
 	restoreGameHistory(null, plies);
 }
 
-// Multiplayer: stop stepping through the history and show the game as it is now
+// Multiplayer or computer: stop stepping through the history and show the game as it is now
 function exitReplay() {
 	ui.replay = -1;
 	adopt(session.getState());
@@ -993,6 +1040,11 @@ function startMultiplayer(request, options = {}) {
 		if (ui.multiplayer.phase == "playing" || ui.multiplayer.phase == "connecting") { return; }
 		session.leave();
 	}
+	if (isComputer()) {
+		session.leave();
+		ui.computer = null;
+	}
+	clearSavedComputerGame(); // (a multiplayer game replaces it)
 	if (request.create) {
 		request = { ...request, hintLevel: ui.hintLevel }; // the creator's level is the game's
 	}
@@ -1091,9 +1143,10 @@ function dropConnection() {
 	session.ws?.close();
 }
 
-// Highlight the last move played in the multiplayer game
+// Highlight the last move played in the multiplayer (or computer) game
 function showLastMove() {
-	const last = session.moves?.at(-1);
+	const line = ui.record.at(-1);
+	const last = session.moves?.at(-1) ?? (line ? parseMoveText(line) : null);
 	ui.lastStart = last?.from ?? [];
 	ui.lastEnd = last?.to ?? [];
 }
@@ -1102,13 +1155,92 @@ function showLastMove() {
 // null if they can move
 function multiplayerWait() {
 	const mp = ui.multiplayer;
-	if (mp === null || ui.replay > -1) { return null; }
+	if (ui.replay > -1) { return null; }
+	if (ui.computer !== null) { return game.turnColor != ui.computer.color ? "waitComputer" : null; }
+	if (mp === null) { return null; }
 	if (mp.phase == "ended" || mp.phase == "left") { return "multiplayerOver"; }
 	if (mp.phase != "playing") { return "waitJoin"; }
 	if (mp.pending) { return "sendingMove"; }
 	if (mp.opponent == "waiting") { return "waitJoin"; }
 	if (game.turnColor != mp.color) { return "waitOpponent"; }
 	return null;
+}
+
+////////////////////////////////
+// Against the computer
+////////////////////////////////
+
+// Start a game against the computer: options { color: your side ("w", "b" or "random"), level (search.js
+// LEVELS) }, carrying on from these plies (none: a new game). Not during a multiplayer game.
+/** @param {{ color: string, level: string }} options @param {string[]} [lines] */
+function startComputer({ color, level }, lines = []) {
+	if (isMultiplayer()) { return false; }
+	const mine = /** @type {"w" | "b"} */ (color == "random" ? (Math.random() < 0.5 ? "w" : "b") : color);
+	if (isComputer()) { session.leave(); }
+	const s = new ComputerSession({ color: oppColor(mine), level });
+	ui.computer = { color: mine, level };
+	ui.replay = -1;
+	viewSession = null;
+	s.onEvent(event => computerEvent(s, event));
+	useSession(s);
+	setFlippedBoard(mine == "b"); // your own side at the bottom
+	loadComputerGame(lines);
+	return true;
+}
+
+// The computer game carries on from these plies (it starts again from the first)
+/** @param {string[]} lines */
+function loadComputerGame(lines) {
+	viewSession = null;
+	beforeLastPly = null;
+	toldStaged = null;
+	const result = session.load(lines); // (its onChange starts a fresh turn)
+	if (!result.ok) { debugPrint(result.error); }
+	ui.record = parseRecord(game.history);
+	showLastMove();
+	dom.stagedMove.textContent = "";
+	setState("clear");
+}
+
+// Stop playing the computer (forgetting the game), and go back to the single-player game
+function leaveComputer() {
+	if (!isComputer()) { return; }
+	session.leave();
+	ui.computer = null;
+	clearSavedComputerGame();
+	backToSinglePlayer();
+}
+
+// The computer started thinking, moved, or couldn't
+/** @param {ComputerSession} s @param {import("./computer-session.js").ComputerEvent} event */
+function computerEvent(s, event) {
+	if (session !== s || !squares) { return; }
+	if (event.type == "error") {
+		debugPrint("The computer couldn't move: " + event.message);
+	}
+	if (event.type != "moved" || ui.replay > -1) {
+		draw();
+		return;
+	}
+	// Its move (already adopted by the session's onChange) slides into place
+	ui.record = parseRecord(game.history);
+	beforeLastPly = null;
+	ui.lastStart = event.move.from ?? [];
+	ui.lastEnd = event.move.to ?? [];
+	clearFindPotentialCheckPieces();
+	setState("clear", true);
+}
+
+// Against the computer: the turn the player has staged (JSON), as last told to the computer, so it ponders the
+// answer to it first
+/** @type {string | null} */
+let toldStaged = null;
+function tellStaged() {
+	if (!isComputer()) { return; }
+	const staged = ui.replay == -1 && ui.state == "showCompleteMove" ? JSON.stringify(turnMove) : null;
+	if (staged === toldStaged) { return; }
+	toldStaged = staged;
+	session.stage(staged === null ? null : JSON.parse(staged));
 }
 
 ////////////////////////////////
@@ -1154,6 +1286,7 @@ function setState(stateIn, animate = false) {
 			}
 		}
 	}
+	tellStaged();
 	draw(animate);
 }
 
@@ -1188,6 +1321,7 @@ function draw(animate = false) {
 		replayNumber: ui.replay,
 		record: ui.record,
 		multiplayer: ui.multiplayer,
+		computer: ui.computer && { ...ui.computer, thinking: session.thinking },
 		pcRule: pcRule(),
 		pcSetting: ui.potentialCheck,
 		tour: ui.tour,
@@ -1208,16 +1342,19 @@ function draw(animate = false) {
 // it. A multiplayer game isn't saved here: it has its own way back in after a reload (socket-session.js savedSeat),
 // and leaving it returns to the saved game.
 const GAME_STORAGE_KEY = "qhess.game";
+const COMPUTER_STORAGE_KEY = "qhess.computer"; // JSON: { color, level, record }
 /** @type {string | null} */
 let savedRecord = null; // the record as last saved, so it is only written when it changes
 
 function saveRecord() {
 	if (isMultiplayer() || ui.tour) { return; }
-	const text = ui.record.join("\n");
-	if (text === savedRecord) { return; }
-	savedRecord = text;
+	// A game against the computer is kept apart, so that stopping it goes back to the single-player game
+	const key = isComputer() ? COMPUTER_STORAGE_KEY : GAME_STORAGE_KEY;
+	const text = isComputer() ? JSON.stringify({ ...ui.computer, record: ui.record }) : ui.record.join("\n");
+	if (key + text === savedRecord) { return; }
+	savedRecord = key + text;
 	try {
-		sessionStorage.setItem(GAME_STORAGE_KEY, text);
+		sessionStorage.setItem(key, text);
 	} catch {
 		// The browser won't keep it (e.g. storage is blocked): the game lasts until the page is closed
 	}
@@ -1256,6 +1393,25 @@ function loadSavedRecord() {
 	}
 }
 
+// The saved game against the computer ({ color, level, record }), or null
+function loadSavedComputerGame() {
+	try {
+		const saved = JSON.parse(sessionStorage.getItem(COMPUTER_STORAGE_KEY) ?? "null");
+		return saved && (saved.color == "w" || saved.color == "b") && typeof saved.level == "string" && Array.isArray(saved.record) ? saved : null;
+	} catch {
+		return null;
+	}
+}
+
+function clearSavedComputerGame() {
+	try {
+		sessionStorage.removeItem(COMPUTER_STORAGE_KEY);
+	} catch {
+		// (nothing was kept)
+	}
+	savedRecord = null;
+}
+
 // Start the saved single-player game where it was left, or a new game if there isn't one
 function resumeSavedGame() {
 	const text = loadSavedRecord();
@@ -1268,7 +1424,7 @@ function resumeSavedGame() {
 
 // The demo play-through (tour.js) starts or stops driving the board. Not in a multiplayer game.
 function setTour(on) {
-	if (on && isMultiplayer()) { return false; }
+	if (on && isLive()) { return false; }
 	ui.tour = on;
 	ui.replay = -1;
 	return true;
@@ -1311,12 +1467,20 @@ function init(joinCode = null) {
 		startMultiplayer({ join: joinCode });
 	} else if (seat) {
 		startMultiplayer({ resume: seat });
+	} else {
+		const computer = loadSavedComputerGame();
+		if (computer) { startComputer(computer, computer.record); }
 	}
 	markReady();
 }
 
 // Start a new game for the player: the Reset Game button, and when there's no saved game (see resumeSavedGame)
 function newGame() {
+	if (isComputer()) {
+		// The real game, even if stepping through the history
+		ui.replay = -1;
+		viewSession = null;
+	}
 	setup();
 	skipMove0();
 }
@@ -1365,6 +1529,9 @@ export {
 	leaveMultiplayer,
 	backToSinglePlayer,
 	isMultiplayer,
+	isComputer,
+	startComputer,
+	leaveComputer,
 	loadSavedRecord,
 	setTour,
 	currentTurn,

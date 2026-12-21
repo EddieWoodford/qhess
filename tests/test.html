@@ -89,6 +89,7 @@ const SETTINGS_CHECKS = {
 	"demo: no Surrender between its moves": checkDemoNoSurrender,
 	"hint level: what each level shows before Submit": checkHintLevels,
 	"hint level: a multiplayer game plays at its creator's, changed if the opponent agrees": checkMultiplayerHintLevel,
+	"computer: plays its side, steps back to your turn, resumes, reloads, stops": checkComputerGame,
 };
 
 ////////////////////////////////
@@ -132,6 +133,7 @@ function loadGame(frameId = "game", keepSeat = false, keepGame = false) {
 		// start with a new game, unless the test is reloading on purpose (keepGame)
 		if (!keepGame) {
 			sessionStorage.removeItem("qhess.game");
+			sessionStorage.removeItem("qhess.computer");
 		}
 		frame.src = "../index.html?t=" + Date.now();
 	});
@@ -983,6 +985,69 @@ async function checkNoPotentialCheck(ctx) {
 	g.newGame();
 	expect("Switched on, a new game should start at move 0, is at " + g.ui.state, g.ui.state == "move0");
 	expect("Switched on, Add PC should show at move 0", visible("sideButton1"));
+	return problems;
+}
+
+// A game against the computer, through the Computer tab and the page's buttons: as White at Easy, the computer
+// passes its move 0 and answers each move; the board is locked on its turn; stepping back goes to the player's
+// own turn, and Resume from here carries on from it; reloading keeps the game; playing as Black flips the board;
+// Stop goes back to the single-player game
+async function checkComputerGame(ctx) {
+	const problems = [];
+	const expect = (what, ok) => { if (!ok) { problems.push(what); } };
+	const doc = () => ctx.win.document;
+	const g = () => ctx.game;
+	const click = id => doc().getElementById(id).click();
+	const square = (r, c) => doc().getElementById("square" + r + c);
+	const play = (from, to) => { square(...from).click(); square(...to).click(); square(...to).click(); };
+	const yourTurn = what => until(what, () => g().ui.state == "clear" && !g().game.result);
+	const check = (input, value) => { doc().querySelector("input[name=" + input + "][value=" + value + "]").click(); };
+
+	check("cpColor", "w");
+	check("cpLevel", "easy");
+	click("cpPlay");
+	expect("Playing the computer, ui.computer should be White at Easy, is " + JSON.stringify(g().ui.computer),
+		g().ui.computer?.color == "w" && g().ui.computer.level == "easy");
+	await yourTurn("the computer to pass its move 0");
+	expect("The computer should have passed Black's move 0: " + g().ui.record, g().ui.record.join() == "0b.");
+	expect("The Potential Check switch should be locked on", doc().getElementById("settingPotentialCheck").disabled);
+
+	play([6, 4], [4, 4]); // e2-e4
+	expect("After your move the computer's turn should lock the board, is at " + g().ui.state, g().ui.state == "waitComputer");
+	square(1, 4).click(); // its pieces can't be picked
+	expect("A click on the computer's turn should do nothing, is at " + g().ui.state, g().ui.state == "waitComputer");
+	await yourTurn("the computer's answer");
+	expect("The computer should have answered: " + g().ui.record.join(" / "), g().ui.record.length == 3);
+	expect("Its move should be the last move shown", g().ui.lastStart.length == 2 && g().ui.lastEnd.length == 2);
+
+	// One step back goes past the computer's move to your own last turn; Resume from here plays from it
+	click("back1");
+	expect("Stepping back should show your own last turn (after 1 ply), shows replay " + g().ui.replay, g().ui.replay == 0.5);
+	click("sideButton1"); // Resume from here
+	expect("Resumed, the game should be at White's move 1: " + g().ui.record, g().ui.replay == -1 && g().ui.record.join() == "0b.");
+	play([6, 3], [4, 3]); // d2-d4
+	await yourTurn("the computer's answer to d4");
+	const record = g().ui.record.join("\n");
+	expect("d4 should have been played: " + g().ui.record.join(" / "), g().ui.record.length == 3 && g().ui.record[1].includes("d2d4"));
+
+	ctx = await loadGame("game", false, true);
+	expect("After reloading, the computer game should go on: " + JSON.stringify(g().ui.computer) + ", " + g().ui.record.join(" / "),
+		g().ui.computer?.color == "w" && g().ui.record.join("\n") == record);
+
+	// As Black: your side at the bottom, and the computer plays White after your move 0
+	check("cpColor", "b");
+	click("cpPlay");
+	expect("As Black, the board should be flipped", doc().querySelector(".flipped") !== null);
+	expect("As Black, you play move 0: at " + g().ui.state, g().ui.state == "move0");
+	click("sideButton2"); // Pass to white
+	await yourTurn("the computer's White move 1");
+	expect("The computer should have played White's move 1: " + g().ui.record.join(" / "), g().ui.record.length == 2);
+
+	click("cpLeave");
+	click("choiceYes");
+	expect("Stopped, ui.computer should be null", g().ui.computer === null);
+	expect("Stopped, the board shouldn't be flipped", doc().querySelector(".flipped") === null);
+	expect("Stopped, the single-player game should be new: " + g().ui.record, g().ui.record.length == 0);
 	return problems;
 }
 

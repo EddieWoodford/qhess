@@ -6,6 +6,7 @@
 //   status-view.js   the status bar under the board: prompt, staged move and the two side buttons
 //   history-view.js  the History tab
 //   panels-view.js   the captured pieces (in the History tab)
+//   computer-view.js  the Computer tab
 //   multiplayer-view.js  the Multiplayer tab
 // and dom.js finds the page's elements for them.
 
@@ -14,6 +15,7 @@ import { drawStatus, HINT_NAMES } from "./status-view.js";
 import { drawHistory } from "./history-view.js";
 import { drawPanels } from "./panels-view.js";
 import { drawMultiplayer } from "./multiplayer-view.js";
+import { drawComputer } from "./computer-view.js";
 import { dom } from "./dom.js";
 
 // Redraw everything. view = {
@@ -32,6 +34,8 @@ import { dom } from "./dom.js";
 //   record:      the game record for the History tab, one ply per line (array of strings)
 //   multiplayer: null in single player; in a multiplayer game, its code, your colour and the connections
 //                (controller.js ui.multiplayer)
+//   computer:    null unless playing the computer; else your colour, its level and whether it is thinking
+//                (controller.js ui.computer)
 //   pcRule:      whether the player can declare potential checks (controller.js pcRule)
 //   pcSetting:   the Settings tab's Potential Check switch (controller.js ui.potentialCheck)
 //   tour:        the demo play-through is driving the board (tour.js): the side buttons can't be pressed
@@ -50,18 +54,20 @@ function render(view) {
 	drawBoard(view);
 	drawPanels(view);
 	drawMultiplayer(view);
+	drawComputer(view);
 	drawSettings(view);
 }
 
-// The Settings tab's Potential Check switch: a multiplayer game always uses the rule, so the switch shows it on
-// and can't be changed until the game is over. It shows the player's own choice again afterwards.
+// The Settings tab's Potential Check switch: a multiplayer game, or one against the computer, always uses the rule,
+// so the switch shows it on and can't be changed until the game is over. It shows the player's own choice again afterwards.
 // The Hint Level buttons likewise show a multiplayer game's level (or the demo's).
 // The Black's view switch: a multiplayer game shows the player's own side at the bottom, so it can't be changed either.
 function drawSettings(view) {
 	const input = dom.settings.potentialCheck;
-	input.disabled = view.multiplayer !== null;
-	input.checked = view.multiplayer !== null ? true : view.pcSetting;
-	dom.settings.blackView.disabled = view.multiplayer !== null;
+	const opponent = view.multiplayer !== null || view.computer !== null;
+	input.disabled = opponent;
+	input.checked = opponent ? true : view.pcSetting;
+	dom.settings.blackView.disabled = opponent;
 	// Hint Level: the level in use, which in a multiplayer game is the game's (and the demo's is every hint).
 	// Otherwise the player's own (settings.js has already shown it). The demo's can't be changed, nor a multiplayer
 	// game's while not connected to it; while connected a button asks the opponent (controller.js requestHintLevel),

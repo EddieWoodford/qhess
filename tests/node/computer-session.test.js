@@ -7,8 +7,8 @@ import { ComputerSession, inPagePlayer } from "../../src/client/computer-session
 import { ComputerPlayer, PONDER_TURNS } from "../../src/engine/ai/player.js";
 import { createInitialState } from "../../src/engine/state.js";
 import { applyMove } from "../../src/engine/game.js";
-import { legalTurns, blankMove } from "../../src/engine/turns.js";
 import { getHistoryLines } from "../../src/engine/notation.js";
+import { legalTurns, blankMove } from "../../src/engine/turns.js";
 import { move } from "./helpers.js";
 
 // Resolves once the session's state satisfies `done` (checked now, and on every change), or fails after a while
@@ -227,5 +227,21 @@ test("the session ponders on the player's turn and passes on the staged turn", a
 	assert.deepEqual(sent, ["choose", "ponder"]);
 	s.stage(move("e7", "e5"));
 	assert.equal(sent.at(-1), "staged");
+	s.leave();
+});
+
+test("load: the game carries on from the plies given, the computer moving if it's its turn", async () => {
+	const s = new ComputerSession({ color: "b", level: "easy", startPlayer: inPagePlayer });
+	const moves = [];
+	s.onEvent(e => { if (e.type == "moved") { moves.push(e.move); } });
+	const lines = getHistoryLines(historyAfter(["e2", "e4"]));
+	assert.deepEqual(s.load(lines), { ok: true });
+	await waitFor(s, st => plies(st) == 3, "Black's answer");
+	assert.equal(moves.length, 1);
+	assert.deepEqual(getHistoryLines(s.getState().history).slice(0, 2), lines);
+	// A ply that can't be played: the game stops before it
+	const result = s.load(["0b.", "1w. (KQBNRP)e4e5(QRP)"]); // (e4 is empty)
+	assert.equal(result.ok, false);
+	assert.equal(plies(s.getState()), 1);
 	s.leave();
 });

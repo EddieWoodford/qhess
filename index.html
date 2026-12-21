@@ -175,8 +175,8 @@
 
             <h3>7. Learning mode</h3>
             <p>The <b>Potential Check</b> switch in the Settings tab can be turned off while learning. You then
-                can't declare potential checks, and Black's move 0 is skipped. Multiplayer games always use
-                potential check.</p>
+                can't declare potential checks, and Black's move 0 is skipped. Games against the computer or a
+                friend always use potential check.</p>
 
             <h3>8. Reading the move history</h3>
             <p>Each line of the History tab is one move, for example:</p>
@@ -279,6 +279,10 @@
                     <label class="tabTitle" for="tabHistory" title="History">
                         <span class="tab-icon" aria-hidden="true">📝</span><span class="tab-name">History</span></label>
 
+                    <input class="hidden" id="tabComputer" type="radio" name="tabs">
+                    <label class="tabTitle" for="tabComputer" id="cpTabTitle" title="Computer">
+                        <span class="tab-icon" aria-hidden="true">🤖</span><span class="tab-name">Computer</span></label>
+
                     <input class="hidden" id="tabMultiplayer" type="radio" name="tabs">
                     <label class="tabTitle" for="tabMultiplayer" id="mpTabTitle" title="Multiplayer">
                         <span class="tab-icon" aria-hidden="true">🌐</span><span class="tab-name">Multiplayer</span></label>
@@ -319,6 +323,43 @@
                                     title="Save this game: copies the moves as text you can keep anywhere. To carry on later, Import them.">Export</button>
                             <button class="historyButton" id="importButton"
                                     title="Load a game: paste in moves saved with Export, or edit this game's moves, then load them.">Import</button>
+                        </div>
+                    </div>
+
+                    <!-- computer tab - play against the computer (src/client/computer-view.js) -->
+                    <div class="tab-panel" id="computerTab">
+                        <!-- not playing the computer -->
+                        <div class="mp-section" id="cpStart">
+                            <p class="mp-note">Play against the computer on this screen.</p>
+                            <h3>Your colour</h3>
+                            <div class="mp-colors" role="radiogroup" aria-label="Your colour">
+                                <label><input type="radio" name="cpColor" value="w"> White</label>
+                                <label><input type="radio" name="cpColor" value="b"> Black</label>
+                                <label><input type="radio" name="cpColor" value="random" checked> Random</label>
+                            </div>
+                            <h3>Level</h3>
+                            <div class="mp-colors" role="radiogroup" aria-label="Level">
+                                <label title="Looks one move ahead, and plays some poor moves"><input type="radio" name="cpLevel" value="easy"> Easy</label>
+                                <label title="Looks two moves ahead"><input type="radio" name="cpLevel" value="medium" checked> Medium</label>
+                                <label title="Thinks for up to three seconds a move"><input type="radio" name="cpLevel" value="hard"> Hard</label>
+                            </div>
+                            <div class="button-row">
+                                <button class="historyButton" id="cpPlay">Play the computer</button>
+                            </div>
+                        </div>
+
+                        <!-- playing the computer -->
+                        <div class="mp-section" id="cpGame" hidden>
+                            <dl class="mp-facts">
+                                <dt>You play</dt><dd id="cpColor"></dd>
+                                <dt>Level</dt><dd id="cpLevel"></dd>
+                                <dt>Computer</dt><dd id="cpStatus"></dd>
+                            </dl>
+                            <p class="mp-note">To take moves back, step back in the History tab and Resume from here.
+                                Reset Game starts a new game against the computer.</p>
+                            <div class="button-row">
+                                <button class="historyButton" id="cpLeave">Stop playing the computer</button>
+                            </div>
                         </div>
                     </div>
 
@@ -406,8 +447,8 @@
                         <label class="setting">
                             <span class="setting-text">
                                 <span class="setting-name">Black's view</span>
-                                <span class="setting-note">Black at the bottom of the board. A multiplayer game
-                                    sets this to your own side, and it can't be changed.</span>
+                                <span class="setting-note">Black at the bottom of the board. A game against the
+                                    computer or a friend sets this to your own side, and it can't be changed.</span>
                             </span>
                             <input class="switch" id="settingBlackView" type="checkbox" role="switch">
                         </label>
@@ -415,7 +456,7 @@
                             <span class="setting-text">
                                 <span class="setting-name">Potential Check</span>
                                 <span class="setting-note">Off is easier while learning: no Add PC, and Black's
-                                    move 0 is skipped. Multiplayer games always use it.</span>
+                                    move 0 is skipped. Games against the computer or a friend always use it.</span>
                             </span>
                             <input class="switch" id="settingPotentialCheck" type="checkbox" role="switch">
                         </label>

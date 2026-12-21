@@ -7,6 +7,7 @@ import { oppColor, getPieces } from "../engine/state.js";
 import { findChecks, findPotentialKings } from "../engine/check.js";
 import { pcMoveText } from "../engine/game.js";
 import { coords2text } from "../engine/utils.js";
+import { COLOR_NAMES, LEVEL_NAMES } from "./computer-view.js";
 import { dom, setVisible } from "./dom.js";
 
 // What the status bar shows at each step of the turn (the controller.js STATE).
@@ -89,6 +90,12 @@ const STEPS = {
 	},
 	waitOpponent: {
 		prompt: ctx => ctx.multiplayer?.opponent == "disconnected" ? "Opponent disconnected, waiting for them to come back" : "Waiting for your opponent",
+		button1: null,
+		button2: null,
+	},
+	// Against the computer, while it thinks
+	waitComputer: {
+		prompt: "The computer is thinking…",
 		button1: null,
 		button2: null,
 	},
@@ -214,6 +221,8 @@ function drawStatus(view) {
 	let heading = promptHeading(game, ctx.checks);
 	if (view.multiplayer?.color && view.replayNumber == -1) {
 		heading += game.turnColor == view.multiplayer.color ? " (you)" : " (opponent)";
+	} else if (view.computer && view.replayNumber == -1) {
+		heading += game.turnColor == view.computer.color ? " (you)" : " (computer)";
 	}
 	const prompt = document.createElement("span");
 	prompt.className = "prompt-who";
@@ -226,7 +235,7 @@ function drawStatus(view) {
 	ctx.tour = view.tour;
 	dom.prompt.replaceChildren(prompt, " — " + value((requestStep ?? step).prompt));
 
-	drawMultiplayerBadge(view.multiplayer);
+	drawMultiplayerBadge(view.multiplayer, view.computer);
 
 	const buttons = requestStep ?? (view.replayNumber > -1 ? (view.multiplayer ? REPLAY_MULTIPLAYER : REPLAY) : step);
 	setButton(dom.sideButton1, value(buttons.button1));
@@ -266,10 +275,16 @@ function drawGameOver(view) {
 	dom.gameOverDetail.textContent = won ? (game.turnColor == "w" ? "Black" : "White") + " wins" : "Stalemate";
 }
 
-// The line above the prompt in a multiplayer game: the code, your colour, and how the connections are
-function drawMultiplayerBadge(mp) {
+// The line above the prompt in a multiplayer game: the code, your colour, and how the connections are. Against the
+// computer: its level and your colour.
+function drawMultiplayerBadge(mp, cp) {
 	const badge = dom.mpBadge;
-	badge.hidden = !mp;
+	badge.hidden = !mp && !cp;
+	if (cp) {
+		badge.textContent = "Computer · " + (LEVEL_NAMES[cp.level] ?? cp.level) + " · you are " + COLOR_NAMES[cp.color];
+		badge.classList.remove("mp-badge-problem");
+		return;
+	}
 	if (!mp) { return; }
 	const parts = ["Multiplayer"];
 	if (mp.code) { parts.push(mp.code); }

@@ -5,6 +5,30 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## Computer opponent, phase 4: in the page (2026-12-21)
+- Computer tab (index.html #computerTab, src/client/computer-view.js; between History and Multiplayer): colour
+  (White / Black / Random) and level (Easy / Medium / Hard) radios, "Play the computer" (disabled in a multiplayer
+  game); while playing, your colour, the level, thinking / waiting, and "Stop playing the computer" (asks first).
+- controller.js: `ui.computer = { color (yours), level } | null`; session = ComputerSession (computer's colour =
+  oppColor(yours)). `isLive()` = multiplayer or computer: replay uses viewSession, Back to game / stepping to the
+  end = exitReplay. New UiState "waitComputer" (in WAITING_STATES; multiplayerWait returns it on the computer's
+  turn). The session's onChange adopts (in replay it only grows the record); `computerEvent` "moved" draws its move
+  sliding in with the last-move arrow. pcRule is always on (the computer plays the full rules), Black's view and the
+  Potential Check switch are locked (render.js drawSettings); playing Black flips the board.
+- Taking back: step back (back1) skips to the player's own previous turn (`toMoveAfter(plies)`), and Resume from
+  here = `loadComputerGame(record.slice(0, plies))` -> `ComputerSession.load(lines)` (new: resets, replays, then
+  the computer thinks / ponders). Import and Reset (newGame leaves replay first) work on the computer game.
+- Staging: `tellStaged()` (in setState) sends the staged turn (JSON of turnMove in showCompleteMove, else null) to
+  session.stage when it changes, so pondering starts with it.
+- Saving: sessionStorage "qhess.computer" = { color, level, record }, apart from "qhess.game" (Stop returns to the
+  single-player game). init() resumes it unless a multiplayer seat / join link wins; starting multiplayer clears it.
+  The demo can't start during a computer game (setTour).
+- Status bar: "White (you)" / "(computer)", "The computer is thinking…"; the badge line says "Computer · Medium ·
+  you are White".
+- Tests: browser "computer: plays its side, steps back to your turn, resumes, reloads, stops" (tests/test.html,
+  through the tab's buttons; loadGame clears qhess.computer); Node `load` test. Checked by hand in the preview.
+- Left (phase 5 / ideas): show the search figures (depth, score) somewhere; Hard in the opening only reaches depth 3.
+
 ## Computer opponent, phase 3b: pondering (2026-12-21)
 - player.js messages added: `{ type: "ponder", history, level }` (the opponent's turn: ponder), `{ type: "staged",
   move | null }`, `{ type: "visible", visible }`; "stop" also ends pondering; "chosen" has `pondered`. Levels may be
