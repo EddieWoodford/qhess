@@ -135,6 +135,13 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   (zero from 6 up: an early material deficit, all 16 possible kings, mustn't look like a gain; first tried with
   the sign the wrong way round). From game 1's end it now mates in 18 moves. Game 2's end wasn't really won (a
   pawn about to promote, which evaluate doesn't see): even with the code before or after.
+- Promotions (2026-12-21): evaluate gives a piece that could be a pawn ADVANCE_BONUS [0,5,10,25,50,100] by ranks
+  advanced, times its share of pawn identities (pawnShare: by count, not Sinkhorn); quiescence also plays out
+  promotions onto empty far-rank squares (turns.js `promotionsOnly`, `onePromotionAway`; onto a piece they're
+  captures), only generated when a piece of the side to move is one step away. No measurable cost. Game 2's end:
+  Hard now scores the coming promotion (+2.85 -> +1.95) but it can't be stopped from there.
+  Note: `move.promotion` is only true when the generator asked (a piece that might not be a pawn); a known pawn
+  promotes with it false.
 - Late move reductions: depth >= 3, after the first 3 turns, quiet and not in check: null-window search a ply
   shallower first, full search only if it beats alpha.
 - Lazy turns a ply from the end: turns.js `eachLegalTurn(state, options, skip)` is the generator (legalTurns =

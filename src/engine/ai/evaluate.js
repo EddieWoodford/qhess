@@ -19,6 +19,8 @@
 //   has to find the king (with potential checks: see search.js isLate), and gains by each one it rules out. (Not
 //   from more than HUNT_CAP: falling behind early, with every piece a possible king, mustn't look like a gain.)
 // - The centre: a little for pieces nearer the middle (not for a piece known to be the king, nor a known pawn).
+// - Pawns going forward: for a piece that could be a pawn, ADVANCE_BONUS by how far it has come (most on the rank
+//   before promoting), times the share of its identities that are pawns.
 
 import { getPieces, oppColor } from "../state.js";
 /** @typedef {import("../state.js").GameState} GameState */
@@ -44,6 +46,8 @@ const HUNT_BONUS = 60;
 const HUNT_CAP = 6;
 // For each step nearer the middle of the board (0 to 3 steps)
 const CENTRE_BONUS = 4;
+// For a pawn this many ranks from where pawns start (5: one step from promoting)
+const ADVANCE_BONUS = [0, 5, 10, 25, 50, 100];
 
 // The worth of a piece that could be any of `bits` (as Piece.activeBits): the average over them. Worked out once
 // for each pattern.
@@ -114,6 +118,14 @@ function lostValue(pieces) {
 	return lost;
 }
 
+// The share of the identities in `bits` that are pawns
+/** @param {number} bits */
+function pawnShare(bits) {
+	let pawns = 0, all = 0;
+	for (; bits; bits &= bits - 1) { all++; if ((bits & -bits) & PAWN_BITS) { pawns++; } }
+	return pawns / all;
+}
+
 // How much more material the side to move has than its opponent (what each has lost, as lostValue)
 /** @param {GameState} state */
 function materialLead(state) {
@@ -134,6 +146,10 @@ function sideScore(pieces, lost, losing) {
 			score += valueOfBits(bits) - valueOfBits(piece.optionBits); // what it is now, for the pawn it was
 		}
 		if (bits & KING_BIT) { possibleKings++; }
+		if ((bits & PAWN_BITS) != 0) {
+			const advanced = piece.color == "w" ? 6 - piece.r : piece.r - 1;
+			if (advanced > 0) { score += ADVANCE_BONUS[advanced] * pawnShare(bits); }
+		}
 		if (bits != KING_BIT && (bits & ~PAWN_BITS) != 0) {
 			// 0 on the edge, 3 on the four middle squares
 			score += CENTRE_BONUS * (7 - Math.max(Math.abs(2 * piece.r - 7), Math.abs(2 * piece.c - 7))) / 2;

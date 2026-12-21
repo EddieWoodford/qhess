@@ -8,6 +8,14 @@ import { applyMove, startMove, declareNotAKing, choosePCKing, addPCAttacker } fr
 import { getMoveDestinations } from "./castling.js";
 import { findPotentialKings, findPCAttackers } from "./check.js";
 import { positionKey } from "./position-hash.js";
+
+const PAWN_BITS = 0xFF;
+
+// Could `piece` (not captured) promote with its next move: it could be a pawn, on the rank before the far one?
+/** @param {import("./piece.js").Piece} piece */
+function onePromotionAway(piece) {
+	return (piece.activeBits() & PAWN_BITS) != 0 && piece.r == (piece.color == "w" ? 1 : 6);
+}
 /** @typedef {import("./state.js").GameState} GameState */
 /** @typedef {import("../shared/protocol.js").Move} Move */
 /** @typedef {{ move: Move, after: GameState, key: number }} Turn */
@@ -33,10 +41,13 @@ const ANSWER_FIELDS = { "En passant?": "enPassant", "Promote Pawn?": "promotion"
 // potential checks and no move 0; or a square ([r, c]): only the captures onto it. For a search's quiescence,
 // which plays out the recaptures on a square.
 // options.capturesFirst (default false): the captures (onto an opponent's piece) before the rest.
+// options.promotionsOnly (default false): only the moves onto an empty square of the far rank by pieces that could
+// be pawns (with and without promoting, as asked), with no potential checks and no move 0. For a search's
+// quiescence, alongside capturesOnly.
 // options.movers (default all): only the moves of the pieces on these squares (r * 8 + c), for a caller that knows
 // which can reach where. With capturesOnly a square, each of them must be able to move onto it (its destinations
 // aren't worked out again).
-/** @typedef {{ potentialChecks?: boolean | "all", results?: boolean, capturesOnly?: boolean | number[], capturesFirst?: boolean, movers?: Set<number> }} TurnOptions */
+/** @typedef {{ potentialChecks?: boolean | "all", results?: boolean, capturesOnly?: boolean | number[], capturesFirst?: boolean, promotionsOnly?: boolean, movers?: Set<number> }} TurnOptions */
 /** @param {GameState} state @param {TurnOptions} [options] @returns {Turn[]} */
 function legalTurns(state, options = {}) {
 	return [...eachLegalTurn(state, options)];
@@ -45,14 +56,15 @@ function legalTurns(state, options = {}) {
 // legalTurns one turn at a time, each worked out only when it is asked for: a search that stops at the first good
 // enough turn needn't play the rest. skip: positionKeys not to give (turns already tried).
 /** @param {GameState} state @param {TurnOptions} [options] @param {Set<number>} [skip] @returns {Generator<Turn>} */
-function* eachLegalTurn(state, { potentialChecks = true, results = true, capturesOnly = false, capturesFirst = false, movers } = {},
+function* eachLegalTurn(state, { potentialChecks = true, results = true, capturesOnly = false, capturesFirst = false,
+	promotionsOnly = false, movers } = {},
 	skip = new Set()) {
-	if (state.result || (capturesOnly && state.turnNumber == 0)) { return; }
-	if (capturesOnly) { potentialChecks = false; }
+	if (state.result || ((capturesOnly || promotionsOnly) && state.turnNumber == 0)) { return; }
+	if (capturesOnly || promotionsOnly) { potentialChecks = false; }
 	const seen = new Set(skip);
 	// Each pass lists the moves onto the squares it says: "captures", "quiet" (empty squares), "all", or one square
-	/** @type {("captures" | "quiet" | "all" | number[])[]} */
-	const passes = capturesOnly === true ? ["captures"] : capturesOnly ? [capturesOnly]
+	/** @type {("captures" | "quiet" | "all" | "promotions" | number[])[]} */
+	const passes = promotionsOnly ? ["promotions"] : capturesOnly === true ? ["captures"] : capturesOnly ? [capturesOnly]
 		: capturesFirst ? ["captures", "quiet"] : ["all"];
 	const inPotentialCheck = state.pcColor == state.turnColor && state.pcKing >= 0;
 	for (const pass of passes) {
@@ -95,15 +107,17 @@ function* eachLegalTurn(state, { potentialChecks = true, results = true, capture
 // { move, after }: from `state` (the turn's start), with "Not a King" already declared in `start` when `base` says
 // so. A move that asks questions (en passant, promotion, castle) comes once for each combination of answers that
 // is legal, as game.js canMoveLegally tries them.
-/** @param {GameState} state @param {GameState} start @param {Move} base @param {boolean} results @param {"captures" | "quiet" | "all" | number[]} pass @param {Set<number>} [movers] @returns {Generator<{ move: Move, after: GameState }>} */
+/** @param {GameState} state @param {GameState} start @param {Move} base @param {boolean} results @param {"captures" | "quiet" | "all" | "promotions" | number[]} pass @param {Set<number>} [movers] @returns {Generator<{ move: Move, after: GameState }>} */
 function* pieceMoves(state, start, base, results, pass, movers) {
 	for (const piece of getPieces(start, start.turnColor)) {
 		if (piece.captured > -1 || (movers && !movers.has(piece.r * 8 + piece.c))) { continue; }
+		const farRow = start.turnColor == "w" ? 0 : 7;
+		if (pass == "promotions" && !onePromotionAway(piece)) { continue; }
 		const from = piece.coords();
 		// (given the movers and one square, the caller has found that each can move there)
 		for (const to of movers && Array.isArray(pass) ? [pass] : getMoveDestinations(start, from)) {
 			const occupied = start.board[to[0]][to[1]] !== null;
-			if (pass == "captures" ? !occupied : pass == "quiet" ? occupied
+			if (pass == "promotions" ? occupied || to[0] != farRow : pass == "captures" ? !occupied : pass == "quiet" ? occupied
 				: pass != "all" && (!occupied || to[0] != pass[0] || to[1] != pass[1])) { continue; }
 			/** @type {Record<string, boolean>[]} */
 			const untried = [{}];
@@ -167,4 +181,4 @@ function potentialCheckMoves(state, move, allOnly) {
 	return moves;
 }
 
-export { legalTurns, eachLegalTurn, blankMove };
+export { legalTurns, eachLegalTurn, blankMove, onePromotionAway };

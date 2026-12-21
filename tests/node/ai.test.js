@@ -120,6 +120,16 @@ test("where the search ends, a piece left hanging is seen (not only recaptures)"
 	assert.deepEqual([choice?.move.from, choice?.move.to], [sq("c5"), sq("b4")]);
 });
 
+test("a pawn about to promote: worth more the further it has come, and promoting is seen where the search ends", () => {
+	const pawnOn = square => position("w", { w: { e1: "K", [square]: "P" }, b: { h8: "K", h6: "P" } });
+	assert.ok(evaluate(pawnOn("a7")) - evaluate(pawnOn("a2")) >= 80, "a7 over a2");
+	const searcher = new Searcher();
+	const gain = searcher.quiesce(pawnOn("a7"), -1e9, 1e9, 4) - evaluate(pawnOn("a7"));
+	assert.ok(gain > 200, "promoting gains " + gain);
+	const choice = new Searcher().chooseTurn(pawnOn("a7"), { depth: 1, randomness: 0, quiescence: 4 }, mulberry32(1));
+	assert.deepEqual([choice?.move.from, choice?.move.to], [sq("a7"), sq("a8")]); // (a known pawn: it promotes)
+});
+
 test("Hard doesn't open by capturing (each capture can be taken back)", () => {
 	const state = createInitialState();
 	applyMove(state, blankMove());

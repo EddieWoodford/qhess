@@ -8,7 +8,7 @@
 // listing them makes a position cost ~60 times as much. Then the computer's own turns include each attacker alone
 // and every attacker; the opponent's only every attacker. The computer always passes on Black's move 0.
 
-import { legalTurns, eachLegalTurn, blankMove } from "../turns.js";
+import { legalTurns, eachLegalTurn, blankMove, onePromotionAway } from "../turns.js";
 import { getPieces, oppColor, cloneState } from "../state.js";
 import { applyMove } from "../game.js";
 import { positionKey } from "../position-hash.js";
@@ -221,8 +221,8 @@ class Searcher {
 		}
 	}
 
-	// The score of `state` for its side to move once the captures are played out, up to `left` plies of them: the
-	// side to move may stand on the evaluation, or capture: the most valuable pieces first, each worked out only when
+	// The score of `state` for its side to move once the captures and promotions are played out, up to `left` plies
+	// of them: the side to move may stand on the evaluation, promote, or capture: the most valuable pieces first, each worked out only when
 	// it's reached, and none that couldn't lift the score to alpha even with DELTA_MARGIN to spare.
 	/** @param {GameState} state @param {number} alpha @param {number} beta @param {number} left @returns {number} */
 	quiesce(state, alpha, beta, left) {
@@ -236,12 +236,23 @@ class Searcher {
 		// played, victim by victim)
 		/** @type {Map<number, Set<number>>} */
 		const reached = new Map();
+		let promoting = false;
 		for (const piece of getPieces(state, state.turnColor)) {
 			if (piece.captured > -1) { continue; }
+			if (onePromotionAway(piece)) { promoting = true; }
 			for (const [r, c] of getMoveDestinations(state, piece.coords())) {
 				let movers = reached.get(r * 8 + c);
 				if (!movers) { reached.set(r * 8 + c, movers = new Set()); }
 				movers.add(piece.r * 8 + piece.c);
+			}
+		}
+		// Promotions (onto an empty square: onto a piece they're captures, below)
+		if (promoting) {
+			for (const turn of eachLegalTurn(state, { promotionsOnly: true, results: false })) {
+				const score = -this.quiesce(turn.after, -beta, -alpha, left - 1);
+				best = Math.max(best, score);
+				alpha = Math.max(alpha, best);
+				if (alpha >= beta) { return best; }
 			}
 		}
 		const victims = getPieces(state, oppColor(state.turnColor))
