@@ -5,6 +5,27 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## Computer opponent, phase 2: evaluation and search (2026-12-21)
+- `src/engine/ai/evaluate.js` `evaluate(state)`: centipawns for the side to move. Material = each on-board piece's
+  average identity value over its activeBits (P100 R500 N300 B300 Q900 K0; table by bits), + 25 per extra possible
+  king (up to 5), + 4 per step towards the centre (not known kings / known pawns). No move generation.
+- `src/engine/ai/search.js` `new Searcher().chooseTurn(state, level, rng)` -> `{ move, score, depth, nodes, ms }`
+  or null when over. Negamax alpha-beta, iterative deepening, table (positionKey -> depth/score/bound/best child
+  key), 2 killers per ply, ordering: table best, killers, then -evaluate(after). Turn lists cached for nodes with
+  >= 2 plies left (leaves would need GBs). Root shuffled by rng (ties vary); STOP thrown on the deadline (checked
+  every 64 nodes; first depth always completes). Mate = MATE - ply, found when legalTurns lists nothing.
+  LEVELS: easy depth 1 + randomness 150cp; medium depth 2; hard deepen to 8 for 3000 ms. Move 0: always passes.
+  `isLate(state)`: side to move's opponent has <= 3 possible kings or <= 6 pieces on the board; only then are PCs
+  searched (own side: legalTurns potentialChecks true; opponent: "all"). **Change from the plan**: the human's PCs
+  are also only searched late, as early ones cost ~60x (0.5 s a position, 824 turns instead of 111).
+- legalTurns: `potentialChecks: "all"` (every attacker only), and each Turn has `key` (its positionKey).
+- tests/node/ai.test.js: evaluation, move 0, mates (incl. 06_checkmate's PC mate), free rook, queen not hung,
+  legal and no early PCs v random play, same rng same turn. helpers.js `position(turnColor, placed)` (from
+  result.test.js) builds fully known positions.
+- tools/ai-match.js `node tools/ai-match.js A B games`: Medium beat Easy 6-0 (Medium ~150-340 ms a turn). Hard
+  (depth 3 in 3 s, ~30k nodes) v Medium 1-1: **Hard isn't yet better.** Likely the odd depth with no quiescence
+  (it ends on its own capture, never seeing the recapture). Next: quiescence (captures only) and better pruning.
+
 ## Engine speed-ups for the search: no result, bitmasks, positionKey (2026-12-21)
 - `applyMove(state, move, { result: false })` / endTurn `{ result: false }` / `legalTurns(state, { results: false })`:
   skip gameResult (anyLegalMove) after the turn; state.result stays null and a mate is written "+". The search
