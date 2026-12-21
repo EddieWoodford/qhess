@@ -140,6 +140,8 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   promotions onto empty far-rank squares (turns.js `promotionsOnly`, `onePromotionAway`; onto a piece they're
   captures), only generated when a piece of the side to move is one step away. No measurable cost. Game 2's end:
   Hard now scores the coming promotion (+2.85 -> +1.95) but it can't be stopped from there.
+  Matches after all this (2026-12-21, Hard at 1.5 s a move, 2 random opening plies, colours swapped per pair):
+  v old Hard (682b08c + tie fix) 10-0, v current Medium 10-0, every game by checkmate (17-63 moves).
   Note: `move.promotion` is only true when the generator asked (a piece that might not be a pawn); a known pawn
   promotes with it false.
 - Late move reductions: depth >= 3, after the first 3 turns, quiet and not in check: null-window search a ply
