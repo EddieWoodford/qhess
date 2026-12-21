@@ -163,6 +163,11 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   no capture, so depth 4 + quiescence scored a4a5 best (-14). Now depth 4 sees -364; costs nothing while no king
   is known (the opening). v the Hard before it (1.5 s, 8 games, 2 at a time): 5-3 (4-0 as White; of the losses
   one began -6 from the random opening plies, two were on points at 300 plies).
+- "Hard loses as Black" (2026-12-22): no. The engine is colour-symmetric (a game position and its colour mirror:
+  same evaluation, turn count, choice and score to depth 3). White won 10 of 12 new-v-previous games, but those
+  were 6 openings each played twice, and the 2 random opening plies decide a lot. Self-play at 1.5 s from fresh
+  openings: after 2 random plies W 3, B 3, 2 drawn; after 3 random plies (Black moves first) B 7, W 1. Medium
+  self-play (2 random plies): B 20, W 9. So match results lean on the openings: few openings mislead.
 - Late move reductions: depth >= 3, after the first 3 turns, quiet and not in check: null-window search a ply
   shallower first, full search only if it beats alpha.
 - Lazy turns a ply from the end: turns.js `eachLegalTurn(state, options, skip)` is the generator (legalTurns =
