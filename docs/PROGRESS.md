@@ -153,6 +153,10 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   user's f7xa2 (QB lost to b1xa2). Cost per position up (~130 us at depth 1-2), so opening depth is still 2-3.
   v the previous Hard (1.5 s, 4 games): 3-1 (one on points at 300 plies; the loss started -6 from the random
   opening plies, and the same opening with colours swapped was a win).
+  Forced blunders (2026-12-22, Hard v Hard, 3 games, 2 blunders each: the turn losing least of those >= 300 cp
+  worse by quiescence alone): every material blunder was taken at once (queen, knights, a pawn); one "blunder"
+  was castling (revealing the king, no material) and wasn't punished. Seen in passing: a ~550 cp swing within 2
+  plies, unforced (game 3, a pawn chain capture on c3 past the horizon).
 - Late move reductions: depth >= 3, after the first 3 turns, quiet and not in check: null-window search a ply
   shallower first, full search only if it beats alpha.
 - Lazy turns a ply from the end: turns.js `eachLegalTurn(state, options, skip)` is the generator (legalTurns =
