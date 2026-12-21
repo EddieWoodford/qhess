@@ -13,6 +13,10 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   + for promoted pieces valueOfBits(promotedBits) - valueOfBits(optionBits). What a piece on the board is doesn't
   count, except a KNOWN_WEIGHT (0.25) share of (valueOfBits(activeBits) - unknown piece's ~244): a known strong
   piece can act as one. After a2xa7 b8xa7 White is -362 (was +58); Hard now opens with a knight move.
+- Captured material is valued together (evaluate.js lostValue): Sinkhorn-scaled piece x identity table, cached by
+  the side's option pattern. Averaging each captured piece on its own overcounted by up to ~6 pawns in a match game
+  (two "QR"/"QB" captures each counted half a queen). Checked against an exact count (DP over pieces x used-identity
+  sets, ~2 ms a side: too slow for the search): Sinkhorn within 0.7 pawns, usually 0.2.
 - Bug (old and new): SearchJob.finish picked at random among turns scoring the same as the best, but without
   randomness only the best's score is exact (later root turns get a null window: "no better" comes back as alpha).
   So Hard/Medium could play a turn that hangs a piece (c2c5 in a match game, at "1100" = really ~-440). Now with

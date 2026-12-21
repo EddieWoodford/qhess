@@ -6,7 +6,7 @@ import { createInitialState, cloneState, getPieces } from "../../src/engine/stat
 import { applyMove } from "../../src/engine/game.js";
 import { parseMoveText, getHistoryLines } from "../../src/engine/notation.js";
 import { legalTurns, blankMove } from "../../src/engine/turns.js";
-import { evaluate } from "../../src/engine/ai/evaluate.js";
+import { evaluate, lostValue } from "../../src/engine/ai/evaluate.js";
 import { Searcher, SearchJob, isLate, MATE, LEVELS } from "../../src/engine/ai/search.js";
 import { exampleGame, moveFromLine, position, at, sq } from "./helpers.js";
 
@@ -49,6 +49,19 @@ test("evaluation: the start is even, and the score is the side to move's", () =>
 	assert.ok(evaluate(whiteUp) >= 500 - 50);
 	const blackToMove = position("b", { w: { e1: "K", a1: "R" }, b: { e8: "K" } });
 	assert.equal(evaluate(blackToMove), -evaluate(whiteUp));
+});
+
+test("evaluation: captured pieces are valued together, as they can't both have been the queen", () => {
+	const bit = name => 1 << { R1: 8, R2: 9, Bb: 12, Q: 14 }[name];
+	// A could have been Q or the dark bishop, B Q or a rook, the other 14 anything: of the 5 ways A and B can be
+	// different, worth 1400, 1400, 1200, 800 and 800, the average is 1120 (each on its own averages 600 + 633)
+	const pieces = [
+		{ captured: 3, optionBits: bit("Q") | bit("Bb") },
+		{ captured: 4, optionBits: bit("Q") | bit("R1") | bit("R2") },
+		...Array.from({ length: 14 }, () => ({ captured: -1, optionBits: 0xFFFF })),
+	];
+	const lost = lostValue(/** @type {any} */ (pieces));
+	assert.ok(Math.abs(lost - 1120) < 40, "lost " + lost + " (an estimate: see lostValue)");
 });
 
 test("evaluation: finding out a piece is a queen gains only a little; losing a known queen or rook costs its worth", () => {

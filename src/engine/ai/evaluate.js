@@ -4,12 +4,14 @@
 // point of view of the side to move. Pure functions of the game state; no page code. Fast, as the search calls it
 // for every position it stops at: no move generation.
 //
-// - Material: each army always adds up to a full one, so a side has the full army, less what has been captured
-//   (each captured piece worth the average of the identities it could have been: losing a piece known to be a queen
-//   or rook costs ~7 pawns, an unknown one ~2.4), plus what its promotions gained. Where an identity sits doesn't
-//   change it: a piece that turns out to be the queen hasn't gained anything (an earlier version averaged each piece
-//   on the board instead, so pinning a piece down as a queen looked like winning material, and Hard threw queens
-//   and rooks away for pawns).
+// - Material: each army always adds up to a full one, so a side has the full army, less what has been captured, plus
+//   what its promotions gained. What has been captured is worth what the captured pieces could have been, together:
+//   over every way of giving the side's 16 pieces different identities from what each could be, equally likely, the
+//   average worth of the captured ones (lostValue). Two captured pieces that could each have been the queen can't
+//   both have been (averaging each on its own counted two halves of a queen). Where an identity sits on the board
+//   doesn't change it: a piece that turns out to be the queen hasn't gained anything (an earlier version averaged
+//   each piece on the board instead, so pinning a piece down as a queen looked like winning material, and Hard threw
+//   queens and rooks away for pawns).
 // - Knowing a piece is strong: a share (KNOWN_WEIGHT) of how much more (or less) its average identity is worth than
 //   an unknown piece's, as a known queen can act as one now. Without it Hard played worse in matches.
 // - Hiding the king: while several pieces could be the king, the opponent can't simply check it.
@@ -54,16 +56,63 @@ function valueOfBits(bits) {
 
 const UNKNOWN_VALUE = valueOfBits(0xFFFF);
 
+// How likely each piece is to be each identity, over every way of giving the pieces different identities from their
+// options, equally likely: worked out by Sinkhorn scaling (the table of piece x identity possibilities scaled, rows
+// then columns, until each sums to 1), a close and quick estimate of the exact count (within ~0.7 pawns of it on
+// a whole game's positions, usually ~0.2).
+const SINKHORN_ROUNDS = 10;
+const table = new Float64Array(256);
+
+// The worth of what a side has lost: its captured pieces' identities, together (see Material above). Kept for
+// each pattern of the side's options, as the search meets the same ones again and again.
+/** @type {Map<string, number>} */
+const lostCache = new Map();
+const LOST_CACHE_SIZE = 100000;
+/** @param {Piece[]} pieces */
+function lostValue(pieces) {
+	if (!pieces.some(piece => piece.captured > -1)) { return 0; }
+	let key = "";
+	for (const piece of pieces) {
+		key += (piece.captured > -1 ? "x" : ",") + piece.optionBits;
+	}
+	let lost = lostCache.get(key);
+	if (lost !== undefined) { return lost; }
+	const n = pieces.length;
+	for (let i = 0; i < n; i++) {
+		const bits = pieces[i].optionBits;
+		for (let j = 0; j < 16; j++) { table[i * 16 + j] = (bits >> j) & 1; }
+	}
+	for (let round = 0; round < SINKHORN_ROUNDS; round++) {
+		for (let i = 0; i < n; i++) {
+			let sum = 0;
+			for (let j = 0; j < 16; j++) { sum += table[i * 16 + j]; }
+			if (sum > 0) { for (let j = 0; j < 16; j++) { table[i * 16 + j] /= sum; } }
+		}
+		for (let j = 0; j < 16; j++) {
+			let sum = 0;
+			for (let i = 0; i < n; i++) { sum += table[i * 16 + j]; }
+			if (sum > 0) { for (let i = 0; i < n; i++) { table[i * 16 + j] /= sum; } }
+		}
+	}
+	lost = 0;
+	for (let i = 0; i < n; i++) {
+		if (pieces[i].captured == -1) { continue; }
+		let sum = 0, worth = 0;
+		for (let j = 0; j < 16; j++) { sum += table[i * 16 + j]; worth += table[i * 16 + j] * IDENTITY_VALUES[j]; }
+		if (sum > 0) { lost += worth / sum; }
+	}
+	if (lostCache.size >= LOST_CACHE_SIZE) { lostCache.clear(); }
+	lostCache.set(key, lost);
+	return lost;
+}
+
 // The score of one side's pieces on their own (its material counted from a full army, which both sides have)
 /** @param {Piece[]} pieces */
 function sideScore(pieces) {
 	let score = 0;
 	let possibleKings = 0;
 	for (const piece of pieces) {
-		if (piece.captured > -1) {
-			score -= valueOfBits(piece.optionBits); // (a promoted pawn's: the pawn; its promotion is lost with it)
-			continue;
-		}
+		if (piece.captured > -1) { continue; } // (counted together: lostValue)
 		const bits = piece.activeBits();
 		score += KNOWN_WEIGHT * (valueOfBits(bits) - UNKNOWN_VALUE);
 		if (piece.promoted) {
@@ -76,7 +125,7 @@ function sideScore(pieces) {
 		}
 	}
 	score += HIDING_BONUS * (Math.min(possibleKings, HIDING_CAP) - 1);
-	return score;
+	return score - lostValue(pieces);
 }
 
 // The position's score for the side to move: positive is good for it
@@ -85,4 +134,4 @@ function evaluate(state) {
 	return sideScore(getPieces(state, state.turnColor)) - sideScore(getPieces(state, oppColor(state.turnColor)));
 }
 
-export { evaluate, valueOfBits, IDENTITY_VALUES };
+export { evaluate, valueOfBits, lostValue, IDENTITY_VALUES };
