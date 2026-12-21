@@ -46,7 +46,7 @@ function historyAsLines(history) {
 // A move as applyMove takes it, from "e2" style squares (null for no move: Black's move 0)
 function move(from, to, extra = {}) {
 	return { notAKing: null, from: from ? sq(from) : null, to: to ? sq(to) : null,
-		enPassant: false, promotion: false, castle: false, pcKing: null, pcAttackers: [], ...extra };
+		enPassant: false, promotion: false, castle: false, pcKing: null, pcAttackers: [], resign: false, ...extra };
 }
 
 // The position after Black's move 0 (a pass) and then the given plies, alternately White and Black.

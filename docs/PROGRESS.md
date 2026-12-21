@@ -5,6 +5,31 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## Computer opponent, phase 3: Web Worker and ComputerSession (2026-12-21)
+- search.js `SearchJob(searcher, state, level, rng)`: `step(sliceMs)` returns the Choice, null (no turn) or
+  undefined (more to do). Keeps each depth's finished root turns (`partial`), so a pause loses only the root turn in
+  progress; each step always finishes one root turn first (else a slice shorter than one turn livelocked). Timed
+  levels count pauses as time. `chooseTurn` = step(Infinity) until done; `startSearch` resets per-search state.
+- `src/engine/ai/player.js` `ComputerPlayer(post, defer)`: the messages. In: `{ type: "choose", id, history, level }`
+  (replaces any search), `{ type: "stop" }`. Out: `{ type: "chosen", id, move | null, score, depth, nodes, ms }`,
+  `{ type: "error", id, message }`. Keeps the game as lines + state, playing only new plies when the history carries
+  on from the last, else from the start. Searches in 30 ms slices (SLICE_MS) via `defer`.
+- `src/engine/ai/worker.js`: the module worker around it; defer is a MessageChannel post (setTimeout is clamped).
+- `src/client/computer-session.js` `ComputerSession({ color, level, startPlayer? })`: the session interface plus
+  `color` (the computer's), `level`, `thinking`, `onEvent` (thinking / moved / error), `leave()`. Thinks on
+  construction, after the player's accepted moves and after reset; refuses the player's moves (and surrender) on the
+  computer's turn; ignores replies to an older question (ids). Starts `new Worker(new URL("../engine/ai/worker.js",
+  import.meta.url), { type: "module" })`, or `inPagePlayer()` (same messages, setTimeout slices) where there's no
+  Worker (Node) or the worker reports an error. Not yet used by the controller (phase 4).
+- tests/node/computer-session.test.js (in-page player): move 0 pass, refusals, reset drops a stale answer, a game v
+  random moves, ComputerPlayer ids/catch-up/stop/errors. ai.test.js: sliced search = whole search. Checked by hand in
+  the preview browser: a real Worker answers (Medium 69 ms) and a 10 ms page timer fired 306/306 times during Hard's
+  3 s. helpers.js `move()` now includes `resign: false`.
+- **Open (deploy)**: GitHub Pages versions scripts with an import map, which module workers don't reliably use, so
+  the worker's imports load unversioned: for ~10 min after a deploy it could run with old cached engine files. The
+  scripts have an import cycle (state -> piece -> moves -> state), so per-file hashes of rewritten imports can't work;
+  the likely fix is one site-wide version appended to every relative import. Asked the user.
+
 ## Computer opponent: Hard made stronger (2026-12-21)
 - Quiescence (Level `quiescence`, Hard 4): when the search ends on a capture, `quiesce` plays out only the
   recaptures *on that square* (stand pat or recapture), via `legalTurns(state, { capturesOnly: square })`. Following

@@ -88,6 +88,8 @@ function shuffled(list, rng) {
 	return out;
 }
 
+/** @typedef {{ move: Move, score: number, depth: number, nodes: number, ms: number }} Choice */
+
 // A search that remembers what it has found between turns (the table of positions, and the turns of positions
 // near the root), for one side: make one per computer opponent.
 class Searcher {
@@ -109,17 +111,20 @@ class Searcher {
 	// The turn to play for the side to move at `level` (a LEVELS name or a Level), as
 	// { move, score, depth, nodes, ms }: score in centipawns for the computer (MATE - n: it mates in n plies),
 	// depth the plies searched. null if the game is over. rng: random numbers in [0, 1), for tie-breaks and Easy.
-	/** @param {GameState} state @param {string | Level} level @returns {{ move: Move, score: number, depth: number, nodes: number, ms: number } | null} */
+	// All at once: see SearchJob to search a slice at a time.
+	/** @param {GameState} state @param {string | Level} level @returns {Choice | null} */
 	chooseTurn(state, level, rng = Math.random) {
-		const start = performance.now();
-		const { depth: maxDepth, timeMs, randomness, quiescence = 0 } = typeof level == "string" ? LEVELS[level] : level;
-		this.quiescence = quiescence;
-		if (state.result) { return null; }
-		if (state.turnNumber == 0) {
-			return { move: blankMove(), score: 0, depth: 0, nodes: 0, ms: 0 }; // always pass on move 0
-		}
+		const job = new SearchJob(this, state, level, rng);
+		let choice;
+		while ((choice = job.step(Infinity)) === undefined) { /* until done */ }
+		return choice;
+	}
+
+	// Get ready to search for `state`'s side to move: what it remembers depends on whose side it's on (who declares
+	// potential checks how)
+	/** @param {GameState} state */
+	startSearch(state) {
 		if (this.color != state.turnColor) {
-			// Its turn lists depend on whose side it's on (who declares potential checks how)
 			this.table.clear();
 			this.turnLists.clear();
 			this.color = state.turnColor;
@@ -127,45 +132,6 @@ class Searcher {
 		this.nodes = 0;
 		this.deadline = null;
 		this.killers = [];
-		const turns = shuffled(this.turnsOf(state, positionKey(state), Infinity), rng);
-		if (turns.length == 0) { return null; }
-
-		/** @type {{ turn: Turn, score: number }[]} */
-		let scored = turns.map(turn => ({ turn, score: 0 }));
-		let depth = 0;
-		for (let d = 1; d <= maxDepth; d++) {
-			// The first depth always finishes, so there is always a turn to play
-			this.deadline = timeMs !== undefined && d > 1 ? start + timeMs : null;
-			try {
-				scored = this.searchRoot(state, scored.map(s => s.turn), d, randomness > 0);
-				depth = d;
-			} catch (err) {
-				if (err !== STOP) { throw err; }
-				break;
-			}
-			if (Math.abs(scored[0].score) >= MATE - maxDepth) { break; } // a mate is found: no need to look deeper
-			if (this.deadline !== null && performance.now() > this.deadline) { break; }
-		}
-		const best = scored[0].score;
-		const candidates = scored.filter(s => s.score >= best - randomness);
-		const chosen = candidates[Math.floor(rng() * candidates.length)];
-		return { move: chosen.turn.move, score: chosen.score, depth, nodes: this.nodes, ms: performance.now() - start };
-	}
-
-	// Score every root turn to `depth` plies, best first (ties in the order given). exact: every score exact
-	// (a full window for each), else only the best's: the rest are just known not to be better.
-	/** @param {GameState} state @param {Turn[]} turns @param {number} depth @param {boolean} exact */
-	searchRoot(state, turns, depth, exact) {
-		let alpha = -INFINITY;
-		const scored = [];
-		for (const turn of turns) {
-			const score = -this.negamax(turn.after, turn.key, depth - 1, -INFINITY, exact ? INFINITY : -alpha, 1,
-				capturedSquare(state, turn));
-			scored.push({ turn, score });
-			alpha = Math.max(alpha, score);
-		}
-		// Stable: of equal scores, the earlier (the previous depth's better, or the shuffled order) stays first
-		return scored.sort((a, b) => b.score - a.score);
 	}
 
 	// The score of `state` (whose positionKey is `key`) for its side to move, searched `depth` plies deeper,
@@ -309,4 +275,100 @@ class Searcher {
 	}
 }
 
-export { Searcher, LEVELS, MATE, isLate };
+// The search for one turn (Searcher.chooseTurn's), done a slice at a time with step(): a Web Worker can read its
+// messages between slices. Each depth's root turns are scored one by one and kept, so a pause loses at most the
+// one in progress (and the Searcher's table keeps most of that). The result is the same as all at once, except
+// that a timed level counts the pauses as time.
+class SearchJob {
+	/** @param {Searcher} searcher @param {GameState} state @param {string | Level} level @param {() => number} rng */
+	constructor(searcher, state, level, rng = Math.random) {
+		const { depth, timeMs, randomness, quiescence = 0 } = typeof level == "string" ? LEVELS[level] : level;
+		this.searcher = searcher;
+		this.state = state;
+		this.maxDepth = depth;
+		this.timeMs = timeMs;
+		this.randomness = randomness;
+		this.quiescence = quiescence;
+		this.rng = rng;
+		this.start = performance.now();
+		this.depth = 0; // the deepest finished
+		/** @type {Choice | null | undefined} */
+		this.choice = undefined; // once finished
+		/** @type {{ turn: Turn, score: number }[]} */
+		this.scored = []; // the last finished depth's, best first
+		/** @type {{ turn: Turn, score: number }[]} */
+		this.partial = []; // the depth in progress', so far
+		if (state.result) {
+			this.choice = null;
+		} else if (state.turnNumber == 0) {
+			this.choice = { move: blankMove(), score: 0, depth: 0, nodes: 0, ms: 0 }; // always pass on move 0
+		} else {
+			searcher.startSearch(state);
+			const turns = shuffled(searcher.turnsOf(state, positionKey(state), Infinity), rng);
+			this.scored = turns.map(turn => ({ turn, score: 0 }));
+			if (turns.length == 0) { this.choice = null; }
+		}
+	}
+
+	// Search for up to sliceMs more. Returns the choice once finished (null if there is no turn), or undefined if
+	// there is more to do.
+	/** @param {number} sliceMs @returns {Choice | null | undefined} */
+	step(sliceMs) {
+		if (this.choice !== undefined) { return this.choice; }
+		const searcher = this.searcher;
+		searcher.quiescence = this.quiescence;
+		const sliceEnd = performance.now() + sliceMs;
+		while (this.depth < this.maxDepth) {
+			const d = this.depth + 1;
+			// The first depth always finishes, so there is always a turn to play
+			const timeUp = this.timeMs !== undefined && d > 1 ? this.start + this.timeMs : Infinity;
+			const until = Math.min(sliceEnd, timeUp);
+			try {
+				this.searchDepth(d, until == Infinity ? null : until);
+			} catch (err) {
+				if (err !== STOP) { throw err; }
+				if (performance.now() < timeUp) { return undefined; } // only the slice is over
+				break;
+			}
+			if (Math.abs(this.scored[0].score) >= MATE - this.maxDepth) { break; } // a mate: no need to look deeper
+			if (performance.now() > timeUp) { break; }
+		}
+		return this.finish();
+	}
+
+	// Score every root turn to depth `d`, carrying on from those already scored at it (in the previous depth's
+	// order, best first), stopping (STOP) at `deadline`. Always scores at least one turn first, so that each slice
+	// gets somewhere, however short. With randomness every score is exact (a full window each), else only the best's.
+	/** @param {number} d @param {number | null} deadline */
+	searchDepth(d, deadline) {
+		const order = this.scored.map(s => s.turn);
+		let alpha = this.partial.reduce((best, s) => Math.max(best, s.score), -INFINITY);
+		const first = this.partial.length;
+		for (let i = first; i < order.length; i++) {
+			const turn = order[i];
+			this.searcher.deadline = i == first ? null : deadline;
+			if (deadline !== null && i > first && performance.now() > deadline) { throw STOP; }
+			const score = -this.searcher.negamax(turn.after, turn.key, d - 1, -INFINITY,
+				this.randomness > 0 ? INFINITY : -alpha, 1, capturedSquare(this.state, turn));
+			this.partial.push({ turn, score });
+			alpha = Math.max(alpha, score);
+		}
+		// Stable: of equal scores, the earlier (the previous depth's better, or the shuffled order) stays first
+		this.scored = this.partial.sort((a, b) => b.score - a.score);
+		this.partial = [];
+		this.depth = d;
+	}
+
+	// The turn to play: the best, or with randomness any within that many centipawns of it
+	/** @returns {Choice} */
+	finish() {
+		const best = this.scored[0].score;
+		const candidates = this.scored.filter(s => s.score >= best - this.randomness);
+		const chosen = candidates[Math.floor(this.rng() * candidates.length)];
+		this.choice = { move: chosen.turn.move, score: chosen.score, depth: this.depth, nodes: this.searcher.nodes,
+			ms: performance.now() - this.start };
+		return this.choice;
+	}
+}
+
+export { Searcher, SearchJob, LEVELS, MATE, isLate };

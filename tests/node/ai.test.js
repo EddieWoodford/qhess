@@ -6,7 +6,7 @@ import { createInitialState, cloneState, getPieces } from "../../src/engine/stat
 import { applyMove } from "../../src/engine/game.js";
 import { legalTurns, blankMove } from "../../src/engine/turns.js";
 import { evaluate } from "../../src/engine/ai/evaluate.js";
-import { Searcher, isLate, MATE } from "../../src/engine/ai/search.js";
+import { Searcher, SearchJob, isLate, MATE } from "../../src/engine/ai/search.js";
 import { exampleGame, moveFromLine, position, at, sq } from "./helpers.js";
 
 // Small seeded random number generator (as random-games.test.js), so a game always repeats
@@ -137,5 +137,18 @@ test("the same random numbers give the same turn", () => {
 		const a = new Searcher().chooseTurn(state, level, mulberry32(5));
 		const b = new Searcher().chooseTurn(state, level, mulberry32(5));
 		assert.deepEqual(a?.move, b?.move, level);
+	}
+});
+
+test("a search done in short slices chooses as one done all at once", () => {
+	for (const plies of [1, 20, 60]) {
+		const state = exampleBefore("03_long_game.txt", plies);
+		const whole = new Searcher().chooseTurn(state, "medium", mulberry32(3));
+		const job = new SearchJob(new Searcher(), state, "medium", mulberry32(3));
+		let choice, slices = 0;
+		while ((choice = job.step(2)) === undefined) { slices++; }
+		assert.deepEqual(choice?.move, whole?.move, "after " + plies + " plies");
+		assert.equal(choice?.score, whole?.score);
+		if (plies == 1) { assert.ok(slices > 0, "the opening takes more than one slice"); }
 	}
 });
