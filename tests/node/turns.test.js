@@ -8,7 +8,7 @@ import { applyMove } from "../../src/engine/game.js";
 import { getMoveDestinations } from "../../src/engine/castling.js";
 import { findPotentialKings } from "../../src/engine/check.js";
 import { positionHash } from "../../src/engine/position-hash.js";
-import { legalTurns, blankMove } from "../../src/engine/turns.js";
+import { legalTurns, eachLegalTurn, blankMove } from "../../src/engine/turns.js";
 import { exampleGames, moveFromLine } from "./helpers.js";
 
 // Every position of every example game (before each ply), with its name
@@ -112,6 +112,34 @@ test("legalTurns with potential checks: the turns without, plus potential checks
 		}
 	}
 	assert.ok(declared > 0, "some potential checks were listed");
+});
+
+test("legalTurns capturesOnly: the captures among all the turns, or those onto one square", () => {
+	for (const { label, state } of examplePositions().filter((_, i) => i % 7 == 0)) {
+		const captures = all => all.filter(t => t.move.to && state.board[t.move.to[0]][t.move.to[1]] !== null);
+		const all = captures(legalTurns(state, { potentialChecks: false }));
+		const listed = legalTurns(state, { capturesOnly: true });
+		assert.deepEqual(listed.map(t => t.key).sort(), all.map(t => t.key).sort(), label);
+		for (const { move } of listed.slice(0, 3)) {
+			const onto = legalTurns(state, { capturesOnly: move.to ?? [] });
+			assert.deepEqual(onto.map(t => t.key).sort(),
+				all.filter(t => t.move.to?.join() == move.to?.join()).map(t => t.key).sort(), label + " onto " + move.to);
+		}
+	}
+});
+
+test("eachLegalTurn: the same turns, captures first when asked, leaving out those to skip", () => {
+	for (const { label, state } of examplePositions().filter((_, i) => i % 9 == 0)) {
+		const all = legalTurns(state, { potentialChecks: false });
+		const isCapture = t => t.move.to !== null && state.board[t.move.to[0]][t.move.to[1]] !== null;
+		const first = [...eachLegalTurn(state, { potentialChecks: false, capturesFirst: true })];
+		assert.deepEqual(first.map(t => t.key).sort(), all.map(t => t.key).sort(), label);
+		const firstQuiet = first.findIndex(t => !isCapture(t));
+		assert.ok(firstQuiet == -1 || first.slice(firstQuiet).every(t => !isCapture(t)), label + ": a capture after a quiet move");
+		const skip = new Set(all.slice(0, 2).map(t => t.key));
+		const rest = [...eachLegalTurn(state, { potentialChecks: false }, skip)];
+		assert.deepEqual(rest.map(t => t.key).sort(), all.slice(2).map(t => t.key).sort(), label + ": skip");
+	}
 });
 
 test("legalTurns: Black's move 0 passes or declares; none once the game is over", () => {

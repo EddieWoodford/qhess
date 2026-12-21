@@ -20,62 +20,87 @@ const blankMove = () => ({ notAKing: null, from: null, to: null, enPassant: fals
 const ANSWER_FIELDS = { "En passant?": "enPassant", "Promote Pawn?": "promotion", "Castle?": "castle" };
 
 // Every legal turn for the side to move, as { move, after, key }: the move as applyMove takes it, the state after
-// it, and that state's positionKey. Each turn reaches a different position (turns that reach the same one are listed once). Includes declaring
-// "Not a King" first when the side to move is in potential check, and Black's move 0 (a pass).
+// it, and that state's positionKey. Each turn reaches a different position (turns that reach the same one are
+// listed once). Includes declaring "Not a King" first when the side to move is in potential check, and Black's
+// move 0 (a pass). Never resigning. [] once the game is over.
 // options.potentialChecks (default true): also the turns that declare a potential check, on each possible king,
 // once with every attacker that can be added (in board order, skipping any an earlier one ruled out) and once
-// with each attacker alone. "all": only the one with every attacker. false: none. Never resigning. [] once the game is over.
+// with each attacker alone. "all": only the one with every attacker. false: none.
 // options.results (default true): false leaves out of each `after` whether the game is then over (result stays
 // null, a mate is written "+"; see game.js endTurn), which is much faster. For a search: a position after which
 // legalTurns lists nothing is the end of the game (gameResult says which).
-/** @param {GameState} state @param {{ potentialChecks?: boolean | "all", results?: boolean }} [options] @returns {Turn[]} */
-function legalTurns(state, { potentialChecks = true, results = true } = {}) {
-	if (state.result) { return []; }
-	/** @type {Turn[]} */
-	const turns = [];
-	const seen = new Set();
-	const keep = (move, after) => {
-		const key = positionKey(after);
-		if (seen.has(key)) { return; }
-		seen.add(key);
-		turns.push({ move, after, key });
-	};
+// options.capturesOnly (default false): only the moves onto an opponent's piece (not en passant), with no
+// potential checks and no move 0; or a square ([r, c]): only the captures onto it. For a search's quiescence,
+// which plays out the recaptures on a square.
+// options.capturesFirst (default false): the captures (onto an opponent's piece) before the rest.
+/** @typedef {{ potentialChecks?: boolean | "all", results?: boolean, capturesOnly?: boolean | number[], capturesFirst?: boolean }} TurnOptions */
+/** @param {GameState} state @param {TurnOptions} [options] @returns {Turn[]} */
+function legalTurns(state, options = {}) {
+	return [...eachLegalTurn(state, options)];
+}
+
+// legalTurns one turn at a time, each worked out only when it is asked for: a search that stops at the first good
+// enough turn needn't play the rest. skip: positionKeys not to give (turns already tried).
+/** @param {GameState} state @param {TurnOptions} [options] @param {Set<number>} [skip] @returns {Generator<Turn>} */
+function* eachLegalTurn(state, { potentialChecks = true, results = true, capturesOnly = false, capturesFirst = false } = {},
+	skip = new Set()) {
+	if (state.result || (capturesOnly && state.turnNumber == 0)) { return; }
+	if (capturesOnly) { potentialChecks = false; }
+	const seen = new Set(skip);
+	// Each pass lists the moves onto the squares it says: "captures", "quiet" (empty squares), "all", or one square
+	/** @type {("captures" | "quiet" | "all" | number[])[]} */
+	const passes = capturesOnly === true ? ["captures"] : capturesOnly ? [capturesOnly]
+		: capturesFirst ? ["captures", "quiet"] : ["all"];
 	const inPotentialCheck = state.pcColor == state.turnColor && state.pcKing >= 0;
-	for (const declare of inPotentialCheck ? [false, true] : [false]) {
-		const start = cloneState(state);
-		/** @type {Move} */
-		const base = blankMove();
-		if (declare) {
-			const result = declareNotAKing(start);
-			if (!result.ok) { continue; }
-			base.notAKing = result.square ?? null;
-		}
-		const moves = state.turnNumber == 0 ? [{ move: base, after: null }] : pieceMoves(state, start, base, results);
-		for (const { move, after } of moves) {
-			const played = after ?? cloneState(state);
-			if (after === null && !applyMove(played, move, { result: results }).ok) { continue; }
-			keep(move, played);
-			if (potentialChecks) {
-				for (const withPC of potentialCheckMoves(state, move, potentialChecks == "all")) {
-					const pcAfter = cloneState(state);
-					if (applyMove(pcAfter, withPC, { result: results }).ok) { keep(withPC, pcAfter); }
+	for (const pass of passes) {
+		for (const declare of inPotentialCheck ? [false, true] : [false]) {
+			const start = cloneState(state);
+			/** @type {Move} */
+			const base = blankMove();
+			if (declare) {
+				const result = declareNotAKing(start);
+				if (!result.ok) { continue; }
+				base.notAKing = result.square ?? null;
+			}
+			const moves = state.turnNumber == 0 ? (pass == passes[0] ? [{ move: base, after: null }] : [])
+				: pieceMoves(state, start, base, results, pass);
+			for (const { move, after } of moves) {
+				const played = after ?? cloneState(state);
+				if (after === null && !applyMove(played, move, { result: results }).ok) { continue; }
+				const key = positionKey(played);
+				if (!seen.has(key)) {
+					seen.add(key);
+					yield { move, after: played, key };
+				}
+				if (potentialChecks) {
+					for (const withPC of potentialCheckMoves(state, move, potentialChecks == "all")) {
+						const pcAfter = cloneState(state);
+						if (!applyMove(pcAfter, withPC, { result: results }).ok) { continue; }
+						const pcKey = positionKey(pcAfter);
+						if (!seen.has(pcKey)) {
+							seen.add(pcKey);
+							yield { move: withPC, after: pcAfter, key: pcKey };
+						}
+					}
 				}
 			}
 		}
 	}
-	return turns;
 }
 
-// Every legal move of the side to move's pieces, as { move, after }: from `state` (the turn's start), with "Not a
-// King" already declared in `start` when `base` says so. A move that asks questions (en passant, promotion,
-// castle) comes once for each combination of answers that is legal, as game.js canMoveLegally tries them.
-/** @param {GameState} state @param {GameState} start @param {Move} base @returns {{ move: Move, after: GameState }[]} */
-function pieceMoves(state, start, base, results) {
-	const moves = [];
+// Every legal move of the side to move's pieces onto the squares `pass` says (see eachLegalTurn), as
+// { move, after }: from `state` (the turn's start), with "Not a King" already declared in `start` when `base` says
+// so. A move that asks questions (en passant, promotion, castle) comes once for each combination of answers that
+// is legal, as game.js canMoveLegally tries them.
+/** @param {GameState} state @param {GameState} start @param {Move} base @param {boolean} results @param {"captures" | "quiet" | "all" | number[]} pass @returns {Generator<{ move: Move, after: GameState }>} */
+function* pieceMoves(state, start, base, results, pass) {
 	for (const piece of getPieces(start, start.turnColor)) {
 		if (piece.captured > -1) { continue; }
 		const from = piece.coords();
 		for (const to of getMoveDestinations(start, from)) {
+			const occupied = start.board[to[0]][to[1]] !== null;
+			if (pass == "captures" ? !occupied : pass == "quiet" ? occupied
+				: pass != "all" && (!occupied || to[0] != pass[0] || to[1] != pass[1])) { continue; }
 			/** @type {Record<string, boolean>[]} */
 			const untried = [{}];
 			while (untried.length > 0) {
@@ -96,11 +121,10 @@ function pieceMoves(state, start, base, results) {
 				for (const [question, answer] of Object.entries(answers)) {
 					move[ANSWER_FIELDS[question]] = answer;
 				}
-				moves.push({ move, after });
+				yield { move, after };
 			}
 		}
 	}
-	return moves;
 }
 
 // The move with a potential check added: for each possible king, every attacker that can be added, and (unless
@@ -139,4 +163,4 @@ function potentialCheckMoves(state, move, allOnly) {
 	return moves;
 }
 
-export { legalTurns, blankMove };
+export { legalTurns, eachLegalTurn, blankMove };

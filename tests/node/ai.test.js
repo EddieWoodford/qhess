@@ -96,6 +96,15 @@ test("Medium doesn't leave its queen to be taken", () => {
 	}
 });
 
+test("quiescence: a capture is scored with its recapture", () => {
+	// The queen can take a pawn on d5 (guarded by the pawn on e6) or a free one on h5; one ply alone can't tell
+	const state = position("w", { w: { d1: "Q", h1: "K" }, b: { a8: "K", d5: "P", e6: "P", h5: "P" } });
+	for (let seed = 1; seed <= 5; seed++) {
+		const { choice } = played(state, { depth: 1, randomness: 0, quiescence: 2 }, mulberry32(seed));
+		assert.deepEqual(choice.move.to, sq("h5"), "seed " + seed);
+	}
+});
+
 test("late in the game: few possible kings, or few pieces", () => {
 	assert.equal(isLate(createInitialState()), false);
 	assert.equal(isLate(position("w", { w: { d4: "Q", h1: "K" }, b: { a8: "K" } })), true);

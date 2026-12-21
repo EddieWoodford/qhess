@@ -5,6 +5,22 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## Computer opponent: Hard made stronger (2026-12-21)
+- Quiescence (Level `quiescence`, Hard 4): when the search ends on a capture, `quiesce` plays out only the
+  recaptures *on that square* (stand pat or recapture), via `legalTurns(state, { capturesOnly: square })`. Following
+  every capture instead exploded early (everything can capture): Hard fell to depth 1-2.
+- Late move reductions: depth >= 3, after the first 3 turns, quiet and not in check: null-window search a ply
+  shallower first, full search only if it beats alpha.
+- Lazy turns a ply from the end: turns.js `eachLegalTurn(state, options, skip)` is the generator (legalTurns =
+  its array); `capturesFirst: true` lists captures before quiet moves; `skip` keys aren't given. Searcher
+  `lazyTurns`: the table's best turn (entries now keep `best: { key, move }`) and the ply's killers (also
+  `{ key, move }`) played directly with applyMove, then eachLegalTurn captures first. Nodes with >= 2 plies left still
+  use cached full lists ordered by evaluation. `potentialChecks(state)` is the late-game PC rule.
+- Result (tools/ai-match.js hard medium 4): Hard won 4-0, all mates in 29-60 plies (before these: 1-1, then 3-1
+  with quiescence only). Medium now takes 10-20 ms a turn (lazy turns), Hard ~2.6-2.8 s.
+- Depth reached: the opening stays at 3 (depth 4 there is ~470k nodes, 26 s: captures between uncollapsed pieces);
+  by ply 12 depth 4 is 1.7 s, by ply 60 0.13 s. An opening book (precomputed offline) is the idea for the opening.
+
 ## Computer opponent, phase 2: evaluation and search (2026-12-21)
 - `src/engine/ai/evaluate.js` `evaluate(state)`: centipawns for the side to move. Material = each on-board piece's
   average identity value over its activeBits (P100 R500 N300 B300 Q900 K0; table by bits), + 25 per extra possible
