@@ -5,6 +5,10 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## Capture markers translucent (2026-12-21)
+- `.destinationCapture::before/::after` opacity 0.5 (style.css 7.3, and the theme generator's preview copy), so the
+  piece a capture would take shows through its marker line. The ring stays solid.
+
 ## Potential check: the player picks the attackers again (2026-11-27)
 - Why: adding every possible attacker in piece order wasn't neutral. One attacker's collapse can rule another out
   (e.g. after `...2b. (KQRP)a6a5(KQRP)`, 3w. c2g6 <f7+>: a2 (diagonal, QB) and f2 (file, QR) can't both attack), so

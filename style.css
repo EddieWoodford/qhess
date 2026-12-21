@@ -1416,7 +1416,7 @@ input.switch:focus-visible {
                       either diagonal; the same both ways, so Black's view
                       needs no turning)
    A move that takes a piece also has .destinationCapture: its marker and a
-   ring in --piece-capture-col (the marker covers the piece). The marker is
+   ring in --piece-capture-col (the marker, half transparent, crosses the piece). The marker is
    drawn twice, cut out of the square by an SVG mask: ::before a dark edge,
    so it shows on any square or piece, ::after the marker in its colour.
    ORDER MATTERS: these come after 7.2 so the capture ring wins over the
@@ -1508,6 +1508,12 @@ input.switch:focus-visible {
 .destination::after {
     mask-image: var(--marker);
     background-color: var(--marker-col);
+}
+
+/* A capture's marker crosses the piece it takes: translucent, so the piece shows through */
+.destinationCapture::before,
+.destinationCapture::after {
+    opacity: 0.5;
 }
 
 
