@@ -1422,30 +1422,30 @@ input.switch:focus-visible {
    ORDER MATTERS: these come after 7.2 so the capture ring wins over the
    state rings. */
 :root {
-    --marker-line-up: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' shape-rendering='crispEdges'><path d='M50 0 L50 100' stroke='black' stroke-width='5' stroke-linecap='square'/></svg>");
-    --marker-line-up-edge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' shape-rendering='crispEdges'><path d='M50 0 L50 100' stroke='black' stroke-width='9' stroke-linecap='square'/></svg>");
-    --marker-line-across: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' shape-rendering='crispEdges'><path d='M0 50 L100 50' stroke='black' stroke-width='5' stroke-linecap='square'/></svg>");
-    --marker-line-across-edge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' shape-rendering='crispEdges'><path d='M0 50 L100 50' stroke='black' stroke-width='9' stroke-linecap='square'/></svg>");
-    --marker-line-ne: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' shape-rendering='crispEdges'><path d='M0 100 L100 0' stroke='black' stroke-width='5' stroke-linecap='square'/></svg>");
-    --marker-line-ne-edge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' shape-rendering='crispEdges'><path d='M0 100 L100 0' stroke='black' stroke-width='9' stroke-linecap='square'/></svg>");
-    --marker-line-nw: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' shape-rendering='crispEdges'><path d='M0 0 L100 100' stroke='black' stroke-width='5' stroke-linecap='square'/></svg>");
-    --marker-line-nw-edge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' shape-rendering='crispEdges'><path d='M0 0 L100 100' stroke='black' stroke-width='9' stroke-linecap='square'/></svg>");
-    --marker-arc1: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='-50' cy='250' r='223.6' fill='none' stroke='black' stroke-width='5'/></svg>");
-    --marker-arc1-edge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='-50' cy='250' r='223.6' fill='none' stroke='black' stroke-width='9'/></svg>");
-    --marker-arc3: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='-150' cy='150' r='223.6' fill='none' stroke='black' stroke-width='5'/></svg>");
-    --marker-arc3-edge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='-150' cy='150' r='223.6' fill='none' stroke='black' stroke-width='9'/></svg>");
-    --marker-arc5: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='-150' cy='-50' r='223.6' fill='none' stroke='black' stroke-width='5'/></svg>");
-    --marker-arc5-edge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='-150' cy='-50' r='223.6' fill='none' stroke='black' stroke-width='9'/></svg>");
-    --marker-arc7: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='-50' cy='-150' r='223.6' fill='none' stroke='black' stroke-width='5'/></svg>");
-    --marker-arc7-edge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='-50' cy='-150' r='223.6' fill='none' stroke='black' stroke-width='9'/></svg>");
-    --marker-arc9: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='150' cy='-150' r='223.6' fill='none' stroke='black' stroke-width='5'/></svg>");
-    --marker-arc9-edge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='150' cy='-150' r='223.6' fill='none' stroke='black' stroke-width='9'/></svg>");
-    --marker-arc11: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='250' cy='-50' r='223.6' fill='none' stroke='black' stroke-width='5'/></svg>");
-    --marker-arc11-edge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='250' cy='-50' r='223.6' fill='none' stroke='black' stroke-width='9'/></svg>");
-    --marker-arc13: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='250' cy='150' r='223.6' fill='none' stroke='black' stroke-width='5'/></svg>");
-    --marker-arc13-edge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='250' cy='150' r='223.6' fill='none' stroke='black' stroke-width='9'/></svg>");
-    --marker-arc15: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='150' cy='250' r='223.6' fill='none' stroke='black' stroke-width='5'/></svg>");
-    --marker-arc15-edge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='150' cy='250' r='223.6' fill='none' stroke='black' stroke-width='9'/></svg>");
+    --marker-line-up: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' shape-rendering='crispEdges'><path d='M50 0 L50 100' stroke='black' stroke-width='2.5' stroke-linecap='square'/></svg>");
+    --marker-line-up-edge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' shape-rendering='crispEdges'><path d='M50 0 L50 100' stroke='black' stroke-width='4.5' stroke-linecap='square'/></svg>");
+    --marker-line-across: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' shape-rendering='crispEdges'><path d='M0 50 L100 50' stroke='black' stroke-width='2.5' stroke-linecap='square'/></svg>");
+    --marker-line-across-edge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' shape-rendering='crispEdges'><path d='M0 50 L100 50' stroke='black' stroke-width='4.5' stroke-linecap='square'/></svg>");
+    --marker-line-ne: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' shape-rendering='crispEdges'><path d='M0 100 L100 0' stroke='black' stroke-width='2.5' stroke-linecap='square'/></svg>");
+    --marker-line-ne-edge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' shape-rendering='crispEdges'><path d='M0 100 L100 0' stroke='black' stroke-width='4.5' stroke-linecap='square'/></svg>");
+    --marker-line-nw: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' shape-rendering='crispEdges'><path d='M0 0 L100 100' stroke='black' stroke-width='2.5' stroke-linecap='square'/></svg>");
+    --marker-line-nw-edge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' shape-rendering='crispEdges'><path d='M0 0 L100 100' stroke='black' stroke-width='4.5' stroke-linecap='square'/></svg>");
+    --marker-arc1: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='-50' cy='250' r='223.6' fill='none' stroke='black' stroke-width='2.5'/></svg>");
+    --marker-arc1-edge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='-50' cy='250' r='223.6' fill='none' stroke='black' stroke-width='4.5'/></svg>");
+    --marker-arc3: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='-150' cy='150' r='223.6' fill='none' stroke='black' stroke-width='2.5'/></svg>");
+    --marker-arc3-edge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='-150' cy='150' r='223.6' fill='none' stroke='black' stroke-width='4.5'/></svg>");
+    --marker-arc5: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='-150' cy='-50' r='223.6' fill='none' stroke='black' stroke-width='2.5'/></svg>");
+    --marker-arc5-edge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='-150' cy='-50' r='223.6' fill='none' stroke='black' stroke-width='4.5'/></svg>");
+    --marker-arc7: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='-50' cy='-150' r='223.6' fill='none' stroke='black' stroke-width='2.5'/></svg>");
+    --marker-arc7-edge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='-50' cy='-150' r='223.6' fill='none' stroke='black' stroke-width='4.5'/></svg>");
+    --marker-arc9: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='150' cy='-150' r='223.6' fill='none' stroke='black' stroke-width='2.5'/></svg>");
+    --marker-arc9-edge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='150' cy='-150' r='223.6' fill='none' stroke='black' stroke-width='4.5'/></svg>");
+    --marker-arc11: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='250' cy='-50' r='223.6' fill='none' stroke='black' stroke-width='2.5'/></svg>");
+    --marker-arc11-edge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='250' cy='-50' r='223.6' fill='none' stroke='black' stroke-width='4.5'/></svg>");
+    --marker-arc13: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='250' cy='150' r='223.6' fill='none' stroke='black' stroke-width='2.5'/></svg>");
+    --marker-arc13-edge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='250' cy='150' r='223.6' fill='none' stroke='black' stroke-width='4.5'/></svg>");
+    --marker-arc15: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='150' cy='250' r='223.6' fill='none' stroke='black' stroke-width='2.5'/></svg>");
+    --marker-arc15-edge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='150' cy='250' r='223.6' fill='none' stroke='black' stroke-width='4.5'/></svg>");
 }
 
 .destination {

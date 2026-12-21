@@ -16,6 +16,10 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 - Checked: a scratch server restarted as a new process on the same port reloaded the page; the bat loop with a
   stand-in. The real r key in a console window was not tried by Claude (no way to send it a key).
 
+## Move lines half as wide (2026-12-21)
+- Every move marker (lines and knight arcs, style.css 7.3 and the theme generator's copy): stroke 2.5 (was 5) of a
+  100 square, its dark edge 4.5 (was 9).
+
 ## Capture markers translucent (2026-12-21)
 - `.destinationCapture::before/::after` opacity 0.5 (style.css 7.3, and the theme generator's preview copy), so the
   piece a capture would take shows through its marker line. The ring stays solid.
