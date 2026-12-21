@@ -27,7 +27,12 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   you are White".
 - Tests: browser "computer: plays its side, steps back to your turn, resumes, reloads, stops" (tests/test.html,
   through the tab's buttons; loadGame clears qhess.computer); Node `load` test. Checked by hand in the preview.
-- Left (phase 5 / ideas): show the search figures (depth, score) somewhere; Hard in the opening only reaches depth 3.
+- Search figures: computerEvent keeps `ui.computer.search = { depth, score, ms, pondered }` (not for the move-0
+  pass, depth 0; cleared by a new game / load; not saved). computer-view.js `searchText` shows it under the facts
+  (#cpSearch): "Its last move: looked N moves ahead in X s[, having started on your turn]. It rates the position
+  +0.7 pawns for you" (score negated, /100; |pawns| < 0.5 "about even"), or a mate ("checkmate ... in N moves",
+  N = ceil(plies / 2) from MATE - score). Browser test checks it shows, and is empty in a new game.
+- Left (ideas): Hard in the opening only reaches depth 2-3.
 
 ## Computer opponent, phase 3b: pondering (2026-12-21)
 - player.js messages added: `{ type: "ponder", history, level }` (the opponent's turn: ponder), `{ type: "staged",

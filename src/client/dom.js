@@ -42,6 +42,7 @@ const dom = {
 		color: $("cpColor"),
 		level: $("cpLevel"),
 		status: $("cpStatus"),
+		search: $("cpSearch"), // what its last search found
 		play: /** @type {HTMLButtonElement} */ ($("cpPlay")),
 		tabTitle: $("cpTabTitle"),
 	},

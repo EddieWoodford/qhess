@@ -1019,6 +1019,9 @@ async function checkComputerGame(ctx) {
 	await yourTurn("the computer's answer");
 	expect("The computer should have answered: " + g().ui.record.join(" / "), g().ui.record.length == 3);
 	expect("Its move should be the last move shown", g().ui.lastStart.length == 2 && g().ui.lastEnd.length == 2);
+	const figures = doc().getElementById("cpSearch").textContent;
+	expect("The Computer tab should say what its search found, says '" + figures + "'",
+		/looked \d+ moves? ahead in \d+\.\d s/.test(figures) && /rates the position|checkmate/.test(figures));
 
 	// One step back goes past the computer's move to your own last turn; Resume from here plays from it
 	click("back1");
@@ -1039,6 +1042,8 @@ async function checkComputerGame(ctx) {
 	click("cpPlay");
 	expect("As Black, the board should be flipped", doc().querySelector(".flipped") !== null);
 	expect("As Black, you play move 0: at " + g().ui.state, g().ui.state == "move0");
+	expect("A new game shouldn't show the last game's search: '" + doc().getElementById("cpSearch").textContent + "'",
+		doc().getElementById("cpSearch").textContent == "");
 	click("sideButton2"); // Pass to white
 	await yourTurn("the computer's White move 1");
 	expect("The computer should have played White's move 1: " + g().ui.record.join(" / "), g().ui.record.length == 2);

@@ -56,7 +56,8 @@ import { ComputerSession } from "./computer-session.js";
  * @typedef {"move0" | "clear" | "highlightPotentialMoves" | "showPartialMove" | "dragging" | "showCompleteMove"
  *   | "invalidMoveIntoCheck" | "selectPCKing" | "selectPCAttackers" | "gameOver"
  *   | "waitJoin" | "waitOpponent" | "sendingMove" | "multiplayerOver" | "waitComputer"} UiState
- * @typedef {{ color: "w" | "b", level: string }} ComputerView
+ * @typedef {{ depth: number, score: number, ms: number, pondered: boolean }} SearchFigures
+ * @typedef {{ color: "w" | "b", level: string, search?: SearchFigures }} ComputerView
  * @typedef {ReturnType<SocketSession["info"]> & { message: string }} MultiplayerView
  */
 
@@ -96,7 +97,8 @@ const ui = {
 	// ({ phase, code, color, opponent, connection, pending, endedReason }) and message (why it ended, or "").
 	/** @type {MultiplayerView | null} */
 	multiplayer: null,
-	// null unless playing the computer. Then your own colour and its level (search.js LEVELS name).
+	// null unless playing the computer. Then your own colour, its level (search.js LEVELS name), and the figures of
+	// the search for its last move (computer-session.js "moved"; none until it has moved in this game).
 	/** @type {ComputerView | null} */
 	computer: null,
 	// The Settings tab's Potential Check switch. Off: no Add PC, and Black's move 0 is passed by itself.
@@ -1192,6 +1194,7 @@ function startComputer({ color, level }, lines = []) {
 /** @param {string[]} lines */
 function loadComputerGame(lines) {
 	viewSession = null;
+	if (ui.computer) { delete ui.computer.search; }
 	beforeLastPly = null;
 	toldStaged = null;
 	const result = session.load(lines); // (its onChange starts a fresh turn)
@@ -1223,6 +1226,9 @@ function computerEvent(s, event) {
 		return;
 	}
 	// Its move (already adopted by the session's onChange) slides into place
+	if (ui.computer && event.depth > 0) { // (not its pass on move 0, which needs no search)
+		ui.computer.search = { depth: event.depth, score: event.score, ms: event.ms, pondered: event.pondered };
+	}
 	ui.record = parseRecord(game.history);
 	beforeLastPly = null;
 	ui.lastStart = event.move.from ?? [];
@@ -1350,7 +1356,7 @@ function saveRecord() {
 	if (isMultiplayer() || ui.tour) { return; }
 	// A game against the computer is kept apart, so that stopping it goes back to the single-player game
 	const key = isComputer() ? COMPUTER_STORAGE_KEY : GAME_STORAGE_KEY;
-	const text = isComputer() ? JSON.stringify({ ...ui.computer, record: ui.record }) : ui.record.join("\n");
+	const text = isComputer() ? JSON.stringify({ color: ui.computer?.color, level: ui.computer?.level, record: ui.record }) : ui.record.join("\n");
 	if (key + text === savedRecord) { return; }
 	savedRecord = key + text;
 	try {
@@ -1480,6 +1486,7 @@ function newGame() {
 		// The real game, even if stepping through the history
 		ui.replay = -1;
 		viewSession = null;
+		if (ui.computer) { delete ui.computer.search; }
 	}
 	setup();
 	skipMove0();
