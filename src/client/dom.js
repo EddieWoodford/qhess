@@ -42,9 +42,12 @@ const dom = {
 		color: $("cpColor"),
 		level: $("cpLevel"),
 		status: $("cpStatus"),
-		search: $("cpSearch"), // what its last search found
 		play: /** @type {HTMLButtonElement} */ ($("cpPlay")),
 		tabTitle: $("cpTabTitle"),
+		// Under the board:
+		board: $("cpBoard"),
+		bar: $("cpBar"),       // who is ahead
+		search: $("cpSearch"), // what its last search found
 	},
 
 	// Multiplayer tab (multiplayer-view.js), and the line above the prompt in a multiplayer game

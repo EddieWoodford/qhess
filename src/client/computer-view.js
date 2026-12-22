@@ -2,12 +2,13 @@
 
 // The Computer tab. It shows one of two sections:
 //   #cpStart  not playing the computer: choose your colour and the level, and start
-//   #cpGame   playing it: your colour, the level, whether it is thinking, and what the search for its last move
-//             found (searchText); a button to stop
-// The buttons are wired up in main.js.
+//   #cpGame   playing it: your colour, the level, and whether it is thinking; a button to stop
+// The buttons are wired up in main.js. And under the board while playing it, #cpBoard: a bar showing who is ahead
+// (whiteLead), and what the search for its last move found (searchText).
 
-import { dom } from "./dom.js";
+import { dom, setVisible } from "./dom.js";
 import { MATE } from "../engine/ai/search.js";
+import { evaluate } from "../engine/ai/evaluate.js";
 
 const COLOR_NAMES = { w: "White", b: "Black" };
 const LEVEL_NAMES = { easy: "Easy", medium: "Medium", hard: "Hard", expert: "Expert" };
@@ -20,11 +21,39 @@ function drawComputer(view) {
 	els.game.hidden = cp === null;
 	els.tabTitle.classList.toggle("mp-live", cp !== null);
 	els.play.disabled = view.multiplayer !== null; // (leave the multiplayer game first)
+	els.board.hidden = cp === null || view.tour;
 	if (cp === null) { return; }
 	els.color.textContent = COLOR_NAMES[cp.color];
 	els.level.textContent = LEVEL_NAMES[cp.level] ?? cp.level;
 	els.status.textContent = cp.thinking ? "thinking…" : view.game.result ? "the game is over" : "waiting for your move";
+	// Its figures are about the game as it is now: not while stepping through the history, nor once it's over
+	const live = view.replayNumber == -1 && !view.game.result;
 	els.search.textContent = cp.search ? searchText(cp.search) : "";
+	setVisible(els.search, live);
+	const lead = whiteLead(view, live);
+	const sure = Math.abs(lead) >= MATE - 1000;
+	// The bar's white share: half when even, 68% when White is 3 pawns ahead, and all of it only for a mate
+	const share = sure ? (lead > 0 ? 100 : 0) : Math.min(97, Math.max(3, 100 / (1 + Math.exp(-lead / 400))));
+	els.bar.style.setProperty("--white-share", share.toFixed(1) + "%");
+	const ahead = (lead > 0 ? "White" : "Black") + (view.game.result ? " has won" : sure ? " can checkmate"
+		: " is ahead by " + (Math.abs(lead) / 100).toFixed(1) + " pawns");
+	els.bar.title = Math.abs(lead) < 50 ? "About even" : ahead;
+	els.bar.setAttribute("aria-label", els.bar.title);
+}
+
+// How far ahead White is, in centipawns (MATE: it has won, or will). As the computer's last search rates the game;
+// where there's none (it hasn't moved yet, the page was reloaded, or stepping through the history), a quick
+// evaluation of the position, before the move being made.
+function whiteLead(view, live) {
+	const { game, computer: cp } = view;
+	if (game.result) {
+		return game.result == "stalemate" ? 0 : game.turnColor == "w" ? -MATE : MATE; // (the side to move lost)
+	}
+	if (live && cp.search) {
+		return cp.color == "b" ? cp.search.score : -cp.search.score; // (cp.color: yours; the score: for the computer)
+	}
+	const state = live ? view.before ?? game : game;
+	return state.turnColor == "w" ? evaluate(state) : -evaluate(state);
 }
 
 const plural = (n, word) => n + " " + word + (n == 1 ? "" : "s");
@@ -35,9 +64,9 @@ const plural = (n, word) => n + " " + word + (n == 1 ? "" : "s");
 // move, so its own mates are odd).
 /** @param {{ depth: number, score: number, ms: number, pondered: boolean, book?: boolean }} search */
 function searchText({ depth, score, ms, pondered, book = false }) {
-	const looked = book ? "Its last move: from its opening book. "
-		: "Its last move: looked " + plural(depth, "move") + " ahead in " + (ms / 1000).toFixed(1) + " s"
-		+ (pondered ? ", having started on your turn" : "") + ". ";
+	const looked = book ? "Computer: played from its opening book. "
+		: "Computer: looked " + plural(depth, "move") + " ahead in " + (ms / 1000).toFixed(1) + " s"
+		+ (pondered ? " (and on your turn)" : "") + ". ";
 	if (Math.abs(score) >= MATE - 1000) {
 		const moves = Math.ceil((MATE - Math.abs(score)) / 2);
 		return looked + (score > 0 ? "It sees checkmate for itself in " : "It sees that you can checkmate it in ") + plural(moves, "move") + ".";

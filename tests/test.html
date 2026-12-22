@@ -90,6 +90,7 @@ const SETTINGS_CHECKS = {
 	"hint level: what each level shows before Submit": checkHintLevels,
 	"hint level: a multiplayer game plays at its creator's, changed if the opponent agrees": checkMultiplayerHintLevel,
 	"computer: plays its side, steps back to your turn, resumes, reloads, stops": checkComputerGame,
+	"side panel: the close button shows on every tab, and closes it": checkPanelClose,
 };
 
 ////////////////////////////////
@@ -988,6 +989,31 @@ async function checkNoPotentialCheck(ctx) {
 	return problems;
 }
 
+// The side panel's ✕ is the way back to the game on a phone (where the panel covers the board): no tab may cover it
+async function checkPanelClose({ win }) {
+	const problems = [];
+	const doc = win.document;
+	const close = doc.getElementById("panelClose");
+	doc.getElementById("panelButton").click();
+	await until("the panel to open", () => {
+		const { right, width } = close.getBoundingClientRect();
+		const panel = doc.getElementById("sidePanel").getBoundingClientRect();
+		return width > 0 && panel.width > width && right <= panel.right && right - width >= panel.left;
+	});
+	for (const tab of doc.querySelectorAll("input[name=tabs]")) {
+		tab.click();
+		const { left, top, width, height } = close.getBoundingClientRect();
+		if (doc.elementFromPoint(left + width / 2, top + height / 2) !== close) {
+			problems.push("On " + tab.id + " something covers the close button");
+		}
+		const label = doc.querySelector("label[for=" + tab.id + "]").getBoundingClientRect();
+		if (label.right > left + 1) { problems.push("The label of " + tab.id + " runs under the close button"); }
+	}
+	close.click();
+	if (doc.body.classList.contains("panel-open")) { problems.push("The close button didn't close the panel"); }
+	return problems;
+}
+
 // A game against the computer, through the Computer tab and the page's buttons: as White at Easy, the computer
 // passes its move 0 and answers each move; the board is locked on its turn; stepping back goes to the player's
 // own turn, and Resume from here carries on from it; reloading keeps the game; playing as Black flips the board;
@@ -1020,8 +1046,12 @@ async function checkComputerGame(ctx) {
 	expect("The computer should have answered: " + g().ui.record.join(" / "), g().ui.record.length == 3);
 	expect("Its move should be the last move shown", g().ui.lastStart.length == 2 && g().ui.lastEnd.length == 2);
 	const figures = doc().getElementById("cpSearch").textContent;
-	expect("The Computer tab should say what its search found, says '" + figures + "'",
-		/looked \d+ moves? ahead in \d+\.\d s/.test(figures) && /rates the position|checkmate/.test(figures));
+	expect("Under the board it should say what its search found, says '" + figures + "'",
+		doc().getElementById("cpSearch").offsetHeight > 0 && /looked \d+ moves? ahead in \d+\.\d s/.test(figures) && /rates the position|checkmate/.test(figures));
+
+	const bar = doc().getElementById("cpBar");
+	expect("The bar under the board should show who is ahead, shows '" + bar.title + "' " + bar.style.getPropertyValue("--white-share"),
+		bar.offsetHeight > 0 && /^(About even|(White|Black) (is ahead|can))/.test(bar.title) && parseFloat(bar.style.getPropertyValue("--white-share")) > 0);
 
 	// One step back goes past the computer's move to your own last turn; Resume from here plays from it
 	click("back1");
@@ -1051,6 +1081,7 @@ async function checkComputerGame(ctx) {
 	click("cpLeave");
 	click("choiceYes");
 	expect("Stopped, ui.computer should be null", g().ui.computer === null);
+	expect("Stopped, the bar should go", doc().getElementById("cpBar").offsetHeight == 0);
 	expect("Stopped, the board shouldn't be flipped", doc().querySelector(".flipped") === null);
 	expect("Stopped, the single-player game should be new: " + g().ui.record, g().ui.record.length == 0);
 	return problems;

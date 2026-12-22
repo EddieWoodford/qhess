@@ -5,9 +5,17 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## Against the computer: the bar and text under the board; the panel's close button (2026-12-23)
+- #cpBoard, first in the status bar (computer-view.js): #cpBar, White's share from the left (`whiteLead`, centipawns:
+  the computer's last search score; without one, or stepping through the history, `evaluate`; share = logistic, 68%
+  at 3 pawns; full only for a mate), and #cpSearch, the search's figures (moved from the Computer tab; hidden while
+  stepping back and once the game is over).
+- The panel's ✕ was there but under the Settings tab: style.css `--tabs` was still 4 after the Computer tab made 5.
+  Browser test "side panel: the close button shows on every tab".
+
 ## Expert level: an opening book (2026-12-22)
-- LEVELS.expert = Hard + `book: true`, 5 s a move. Computer tab radio "Expert"; the figures say "Its last move: from
-  its opening book" (Choice / "chosen" / "moved" / SearchFigures carry `book`).
+- LEVELS.expert = Hard + `book: true`, 5 s a move. Computer tab radio "Expert"; the figures say "Computer: played
+  from its opening book" (Choice / "chosen" / "moved" / SearchFigures carry `book`).
 - src/engine/ai/book.js: `canonicalKey(state)` = min positionKey of it and `mirrorFiles(state)` (files a<->h, piece
   list index mirrored, Bb/Bw bits swapped): the start is left-right symmetric, so a position and its mirror share
   one entry. Checked: same evaluation, same turns, same search choice and score (game 3, 7 positions; and a test).

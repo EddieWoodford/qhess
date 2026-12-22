@@ -241,6 +241,12 @@
             <!-- STATUS BAR: whose turn it is, what to do next, the move being made, and the buttons for it
                  (src/client/status-view.js) -->
             <div class="status-bar">
+                <!-- against the computer only: who is ahead (white from the left, black from the right), and what
+                     the search for the computer's last move found (src/client/computer-view.js) -->
+                <div class="cp-board" id="cpBoard" hidden>
+                    <div class="cp-bar" id="cpBar" role="img"></div>
+                    <div class="cp-search" id="cpSearch"></div>
+                </div>
                 <div class="status-text">
                     <!-- multiplayer only: the game code, your colour and the connections -->
                     <div class="mp-badge" id="mpBadge" hidden></div>
@@ -356,7 +362,6 @@
                                 <dt>Level</dt><dd id="cpLevel"></dd>
                                 <dt>Computer</dt><dd id="cpStatus"></dd>
                             </dl>
-                            <p class="mp-note" id="cpSearch"></p>
                             <p class="mp-note">To take moves back, step back in the History tab and Resume from here.
                                 Reset Game starts a new game against the computer.</p>
                             <div class="button-row">

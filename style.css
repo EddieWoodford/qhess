@@ -430,6 +430,50 @@ body {
     line-height: 1.3;
 }
 
+/* Against the computer: who is ahead, and what its last search found, in a row
+   of their own above the text and buttons (computer-view.js) */
+.cp-board {
+    flex: 1 0 100%;
+    min-width: 0;
+}
+
+/* White's share fills from the left, Black's is the rest. The line marks even. */
+.cp-bar {
+    position: relative;
+    box-sizing: border-box;
+    height: 0.8em;
+    border: 1px solid var(--border-main);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    background-color: #222;
+}
+
+.cp-bar::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: var(--white-share, 50%);
+    background-color: #f4f4f4;
+    transition: width 0.4s ease;
+}
+
+.cp-bar::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 calc(50% - 1px);
+    width: 2px;
+    background-color: var(--accent);
+}
+
+.cp-search {
+    min-height: 1.3em;   /* room for its line (two on tall screens, 8), as .prompt */
+    margin-top: 0.25em;
+    font-size: 0.85em;
+    line-height: 1.3;
+    text-align: left;
+    color: var(--text-muted);
+}
+
 .prompt {
     min-height: 2.6em;   /* room for 2 lines, so the bar doesn't change height as the wording changes */
     font-size: 0.95em;
@@ -545,8 +589,10 @@ body {
 
 .panel-close {
     position: absolute;
+    z-index: 1;           /* never under a tab: on a phone it's the way back to the game */
     top: 0.75em;
     right: 0.75em;
+    color: var(--text-strong);
 }
 
 /* ---------- 6.3 Tabs ----------
@@ -558,7 +604,7 @@ body {
    To add a tab: add the radio, label and panel in index.html, raise --tabs
    below, and add the radio and panel to "Which panel each tab reveals". */
 .panels {
-    --tabs: 4;  /* the number of tabs */
+    --tabs: 5;  /* the number of tabs */
     flex: 1 1 auto;
     min-height: 0;
     display: grid;
@@ -2002,6 +2048,9 @@ input.switch:focus-visible {
     .play-area {
         grid-template-rows: minmax(0, calc(100dvw - 2 * var(--gap))) auto;
         align-content: center;
+    }
+    .cp-search {
+        min-height: 2.6em;
     }
     /* The dimmed backdrop fades in while the panel slides in from the left */
     .side-panel {
