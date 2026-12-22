@@ -220,9 +220,15 @@ async function main() {
 	console.log("book: " + Object.keys(data.positions).length + " positions; " + wanted + " more, depth " + depth
 		+ ", exact " + exact + ", " + workers + " workers");
 	let started = 0, finished = 0;
+	/** @type {(() => void)[]} */
+	let waiting = []; // workers with nothing to do until another's result opens up more positions
 	const work = async worker => {
 		while (true) {
 			const node = finished < wanted ? next() : null;
+			if (node === null && finished < wanted && busy.size > 0) {
+				await new Promise(resolve => waiting.push(() => resolve(undefined)));
+				continue;
+			}
 			if (node === null || (node.ours && started >= wanted)) { break; }
 			const id = node.key + (node.ours ? "+" : "-");
 			busy.add(id);
@@ -241,6 +247,8 @@ async function main() {
 				data.positions[text(node.key)] = kept.map(t => text(t.key) + ":" + t.score).join(",");
 				ourTurns.set(node.key, kept);
 			}
+			waiting.forEach(wake => wake());
+			waiting = [];
 			if (!node.ours) { continue; }
 			finished++;
 			write();

@@ -26,6 +26,8 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   replies the book answers: readBook scores a turn no better than the worst of them.
   Don't removeAllListeners() on a Worker: its own go too, and it never answers again.
 - The first book: 240 positions, depth 4, exact 6 (~115 an hour with 2 workers; pauses if the PC sleeps).
+- On this PC (4 cores) use `--workers 6`: ~75% faster than 2 in a timing test; 8 adds only ~7% more. Workers with
+  nothing to do wait for another's result (before, all but two quit at startup).
 - v Hard, both 1.5 s, 20 games from the start: 13-5, 2 drawn, but **not evidence that the book helps**: Expert played
   only 0-2 book turns a game. In the 7 games with none (Expert = Hard then) it went 5-1-1; with 1-2, 8-4-1.
   Coverage is the problem: each position keeps 6 replies of ~125, and only 4 of the 65 first moves. As White,
