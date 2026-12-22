@@ -12,8 +12,9 @@
 //   doesn't change it: a piece that turns out to be the queen hasn't gained anything (an earlier version averaged
 //   each piece on the board instead, so pinning a piece down as a queen looked like winning material, and Hard threw
 //   queens and rooks away for pawns).
-// - Knowing a piece is strong: a share (KNOWN_WEIGHT) of how much more (or less) its average identity is worth than
-//   an unknown piece's, as a known queen can act as one now. Without it Hard played worse in matches.
+// - Knowing a piece is strong: a share (knownWeight) of how much more (or less) its average identity is worth than
+//   an unknown piece's. Late on it's a gain: a known queen can act as one now. Early on it's a loss: an unknown piece
+//   can move like a queen anyway, and a known one is worth chasing with any of the opponent's unknown pieces.
 // - Hiding the king: while several pieces could be the king, the opponent can't simply check it. For a side at least
 //   WINNING behind in material, each possible king fewer than HUNT_CAP costs HUNT_BONUS: the side ahead, to win,
 //   has to find the king (with potential checks: see search.js isLate), and gains by each one it rules out. (Not
@@ -33,8 +34,21 @@ const KING_BIT = 1 << 15;
 const PAWN_BITS = 0xFF;
 
 // What it's worth to know a piece is strong (or weak), as a share of how far its average value is from an unknown
-// piece's: a known queen or rook can act as one now. Only a share, as no material is gained by finding it out.
-const KNOWN_WEIGHT = 0.25;
+// piece's: only a share, as no material is gained by finding it out. From KNOWN_EARLY, while all the opponent's
+// pieces are unsettled (could be a pawn or the queen), to KNOWN_LATE once at most SETTLED of them are.
+const KNOWN_EARLY = -0.1;
+const KNOWN_LATE = 0.25;
+const SETTLED = 6;
+const QUEEN_BIT = 1 << 14;
+/** @param {Piece[]} opponents */
+function knownWeight(opponents) {
+	let unsettled = 0;
+	for (const piece of opponents) {
+		const bits = piece.optionBits;
+		if (piece.captured == -1 && !piece.promoted && (bits & PAWN_BITS) && (bits & QUEEN_BIT)) { unsettled++; }
+	}
+	return KNOWN_LATE + (KNOWN_EARLY - KNOWN_LATE) * Math.max(0, unsettled - SETTLED) / (16 - SETTLED);
+}
 
 // For each extra piece that could be the king (up to HIDING_CAP of them)
 const HIDING_BONUS = 25;
@@ -133,15 +147,15 @@ function materialLead(state) {
 }
 
 // The score of one side's pieces on their own (its material counted from a full army, which both sides have).
-// lost: its lostValue; losing: it's at least WINNING behind.
-/** @param {Piece[]} pieces @param {number} lost @param {boolean} losing */
-function sideScore(pieces, lost, losing) {
+// lost: its lostValue; losing: it's at least WINNING behind; known: its knownWeight.
+/** @param {Piece[]} pieces @param {number} lost @param {boolean} losing @param {number} known */
+function sideScore(pieces, lost, losing, known) {
 	let score = 0;
 	let possibleKings = 0;
 	for (const piece of pieces) {
 		if (piece.captured > -1) { continue; } // (counted together: lostValue)
 		const bits = piece.activeBits();
-		score += KNOWN_WEIGHT * (valueOfBits(bits) - UNKNOWN_VALUE);
+		score += known * (valueOfBits(bits) - UNKNOWN_VALUE);
 		if (piece.promoted) {
 			score += valueOfBits(bits) - valueOfBits(piece.optionBits); // what it is now, for the pawn it was
 		}
@@ -165,8 +179,8 @@ function sideScore(pieces, lost, losing) {
 function evaluate(state) {
 	const mine = getPieces(state, state.turnColor), theirs = getPieces(state, oppColor(state.turnColor));
 	const myLost = lostValue(mine), theirLost = lostValue(theirs);
-	return sideScore(mine, myLost, myLost - theirLost >= WINNING)
-		- sideScore(theirs, theirLost, theirLost - myLost >= WINNING);
+	return sideScore(mine, myLost, myLost - theirLost >= WINNING, knownWeight(theirs))
+		- sideScore(theirs, theirLost, theirLost - myLost >= WINNING, knownWeight(mine));
 }
 
 export { evaluate, valueOfBits, lostValue, materialLead, WINNING, IDENTITY_VALUES };

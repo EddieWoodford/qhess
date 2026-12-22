@@ -5,6 +5,16 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## Strong pieces stay hidden early (2026-12-23)
+- The user's idea. evaluate.js `knownWeight(opponents)` replaces KNOWN_WEIGHT (0.25): from KNOWN_EARLY (-0.1, a
+  penalty) with all 16 of the opponent's pieces unsettled (could be a pawn or the queen) to KNOWN_LATE (0.25) at
+  <= SETTLED (6). All levels.
+- v the version before (12000 nodes a turn, no book, 6 random openings from both sides): 5-5, 2 drawn (of the 12, 3
+  unfinished at 200 plies, judged on material). So no measured gain in strength, kept for the style: strong pieces
+  revealed (no P or N left) by ply 10: 24 v 33 in all, by ply 20: 37 v 45. Other values not tried.
+- **The book still has the old scoring**: of its 130 replies to White's first moves, 54 leave a piece only K/Q/R/B.
+  Rebuilding it (from empty; tools/build-book.js) is left to the user to decide.
+
 ## Who's-ahead bar steadied (2026-12-23)
 - search.js Choice `rating` (`steadyRating`: average of the last two finished depths' best scores; a mate as it is)
   is what the bar and #cpSearch show; `score` still decides the play. Why: one position of a user game read +2.9 /
