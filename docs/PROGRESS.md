@@ -5,6 +5,11 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## Deploy tried twice (2026-12-23)
+- Two CI runs (2026-11-26, 2026-12-22) passed every test, then deploy-pages failed with "No artifacts named
+  github-pages", half a second after the upload succeeded: GitHub's lag, not the code. pages.yml now waits 20 s and
+  deploys once more if the first try fails.
+
 ## Strong pieces stay hidden early (2026-12-23)
 - The user's idea. evaluate.js `knownWeight(opponents)` replaces KNOWN_WEIGHT (0.25): from KNOWN_EARLY (-0.1, a
   penalty) with all 16 of the opponent's pieces unsettled (could be a pawn or the queen) to KNOWN_LATE (0.25) at
