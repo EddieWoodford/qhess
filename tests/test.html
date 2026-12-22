@@ -1054,7 +1054,7 @@ async function checkComputerGame(ctx) {
 		bar.offsetHeight > 0 && /^(About even|(White|Black) (is ahead|can))/.test(bar.title) && parseFloat(bar.style.getPropertyValue("--white-share")) > 0);
 
 	click("settingShowRating");
-	expect("Switched off, the bar and text should go", doc().getElementById("cpBoard").offsetHeight == 0);
+	expect("Switched off, the bar and text should go", bar.offsetHeight + doc().getElementById("cpSearch").offsetHeight == 0);
 	click("settingShowRating");
 	expect("Switched on again, the bar should show", doc().getElementById("cpBar").offsetHeight > 0);
 

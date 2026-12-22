@@ -5,10 +5,12 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
-## Against the computer: the bar and text under the board; the panel's close button (2026-12-23)
-- #cpBoard, first in the status bar (computer-view.js): #cpBar, White's share from the left (`whiteLead`, centipawns:
+## Against the computer: the bar and text by the board; the panel's close button (2026-12-23)
+- computer-view.js: #cpBar, beside the board in #gameArea so as not to shrink it: upright on its left (your side at
+  the bottom), or flat below it (White left) on tall screens; style.css 7.1 `--board-size`, `--bar-space`. White's
+  share (`whiteLead`, centipawns:
   the computer's last search score; without one, or stepping through the history, `evaluate`; share = logistic, 68%
-  at 3 pawns; full only for a mate), and #cpSearch, the search's figures (moved from the Computer tab; hidden while
+  at 3 pawns; full only for a mate), and #cpSearch, in the status bar, the search's figures (moved from the Computer tab; hidden while
   stepping back and once the game is over). The Computer tab's switch (settings.js `showRating`, on by default,
   remembered) hides both: body.hide-rating.
 - The panel's ✕ was there but under the Settings tab: style.css `--tabs` was still 4 after the Computer tab made 5.

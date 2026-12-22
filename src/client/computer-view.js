@@ -3,8 +3,8 @@
 // The Computer tab. It shows one of two sections:
 //   #cpStart  not playing the computer: choose your colour and the level, and start
 //   #cpGame   playing it: your colour, the level, and whether it is thinking; a button to stop
-// The buttons are wired up in main.js. And under the board while playing it, #cpBoard: a bar showing who is ahead
-// (whiteLead), and what the search for its last move found (searchText).
+// The buttons are wired up in main.js. And while playing it, #cpBar, beside the board: who is ahead (whiteLead);
+// and #cpSearch, under it: what the search for its last move found (searchText).
 
 import { dom, setVisible } from "./dom.js";
 import { MATE } from "../engine/ai/search.js";
@@ -21,7 +21,7 @@ function drawComputer(view) {
 	els.game.hidden = cp === null;
 	els.tabTitle.classList.toggle("mp-live", cp !== null);
 	els.play.disabled = view.multiplayer !== null; // (leave the multiplayer game first)
-	els.board.hidden = cp === null || view.tour;
+	els.bar.hidden = els.search.hidden = cp === null || view.tour;
 	if (cp === null) { return; }
 	els.color.textContent = COLOR_NAMES[cp.color];
 	els.level.textContent = LEVEL_NAMES[cp.level] ?? cp.level;
