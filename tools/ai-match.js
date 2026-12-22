@@ -8,6 +8,7 @@ import { createInitialState } from "../src/engine/state.js";
 import { applyMove } from "../src/engine/game.js";
 import { Searcher, LEVELS } from "../src/engine/ai/search.js";
 import { evaluate } from "../src/engine/ai/evaluate.js";
+import { loadBook } from "../src/engine/ai/book.js";
 
 const [levelA = "medium", levelB = "easy", gamesText = "4", nodesText] = process.argv.slice(2);
 // A level as searched: a timed one on the positions budget instead, if one is given
@@ -15,6 +16,7 @@ const levelOf = name => nodesText && LEVELS[name].timeMs !== undefined
 	? { ...LEVELS[name], timeMs: undefined, nodes: Number(nodesText) } : name;
 const MAX_PLIES = 160;
 const ADJUDICATE = 300;
+const book = await loadBook(); // (for levels that play from it: expert)
 
 let seed = 1;
 const rng = () => {
@@ -29,6 +31,7 @@ for (let game = 0; game < Number(gamesText); game++) {
 	const white = game % 2 == 0 ? levelA : levelB;
 	const black = game % 2 == 0 ? levelB : levelA;
 	const players = { w: { level: levelOf(white), searcher: new Searcher(), ms: 0 }, b: { level: levelOf(black), searcher: new Searcher(), ms: 0 } };
+	players.w.searcher.book = players.b.searcher.book = book;
 	const state = createInitialState();
 	let ply = 0;
 	for (; ply < MAX_PLIES && state.result === null; ply++) {
