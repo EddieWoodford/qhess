@@ -21,6 +21,13 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   positions (fresh Searcher each, quiescence 4), likeliest first from the position after Black's pass (chance =
   product of softmax(score / 50) along the likeliest path; both sides alike), writing book-data.js after each
   (stop and rerun to grow it). A non-empty book keeps its depth/exact.
+- The book now: 240 positions, depth 4, exact 6 (~115 an hour with 2 workers; pauses if the PC sleeps).
+- v Hard, both 1.5 s, 20 games from the start: 13-5, 2 drawn, but **not evidence that the book helps**: Expert played
+  only 0-2 book turns a game. In the 7 games with none (Expert = Hard then) it went 5-1-1; with 1-2, 8-4-1.
+  Coverage is the problem: each position keeps 6 replies of ~125, and only 4 of the 65 first moves. As White,
+  Expert's one first move within BOOK_MARGIN is e2e4; Hard answers a7c5, not among the six (at depth 4 it's worse
+  for Black: White +70). As White, Hard often opens c2e4, not in the book either (about even). Idea, not agreed:
+  few turns for the computer's own side, many more replies (Hard's own choices included) for the opponent.
 - tests/node/book.test.js: mirror, exact, readBook, bookChoice, the book's first 40 positions' turns legal, Expert
   answers from the book via ComputerPlayer.
 
