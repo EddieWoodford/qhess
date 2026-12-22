@@ -76,6 +76,10 @@ test("readBook: a turn into a position the book has scores as the best turn from
 	assert.deepEqual(book.positions.get(1), [{ key: 2, score: -30 }, { key: 3, score: 5 }]);
 	assert.deepEqual(book.positions.get(2), [{ key: 4, score: 30 }]);
 	assert.equal(book.depth, 4);
+	// The opponent's replies the book answers count too, though the position they're made from isn't in the book:
+	// after A -> C they can reply to E, worth only -80 to A's side
+	const answered = readBook({ depth: 4, exact: 2, positions: { [k(1)]: k(3) + ":5", [k(5)]: k(6) + ":-80" }, replies: { [k(3)]: k(5) } });
+	assert.deepEqual(answered.positions.get(1), [{ key: 3, score: -80 }]);
 });
 
 test("bookChoice: plays the book's turn (either mirror image), else null", () => {
@@ -120,9 +124,13 @@ test("the book: every turn in it is a legal turn from its position (the first po
 		for (const turn of turns) {
 			const legal = byKey.get(turn.key);
 			assert.ok(legal, "a book turn is legal (else the book was built with other rules or keys: rebuild it)");
-			queue.push(legal.after);
+			queue.push(legal.after); // (in the book only if it also plays the other side from here)
+			if (queue.length < 200) {
+				queue.push(...legalTurns(legal.after, { potentialChecks: false, results: false }).map(t => t.after));
+			}
 		}
 	}
+	assert.equal(done.size, 40);
 });
 
 test("Expert: loads the book and answers from it at once", async () => {

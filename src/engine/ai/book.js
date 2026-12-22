@@ -7,10 +7,13 @@
 // The book is in book-data.js (loaded only when a level needs it: loadBook). For each position it has (by
 // canonicalKey), the best few turns from it, each as the canonicalKey of the position after it and its score in
 // centipawns for the side making it:
-//   export default { depth, exact, positions: { "<key in base 36>": "<key after>:<score>,<key after>:<score>…" } }
+//   export default { depth, exact, positions: { "<key in base 36>": "<key after>:<score>,<key after>:<score>…" },
+//     replies: { "<key>": "<key after>,<key after>…" } }
 // depth: the plies each position was searched to; exact: how many of its best turns were scored (search.js
 // Level exact). The scores are carried back up the book when it is read (readBook): a turn into a position the
 // book also has scores as the best turn from there does, so the first moves are in effect searched deeper still.
+// replies: for a position where the opponent of the side the book plays for is to move, the positions after their
+// turns that the book has (an answer to). A turn into it scores no better than the worst of those.
 //
 // Positions are stored once for a position and its mirror image (files a-h flipped): at the start every piece
 // could be anything, so the two play the same, and the book covers both.
@@ -21,7 +24,7 @@ import { positionKey } from "../position-hash.js";
 /** @typedef {import("../state.js").GameState} GameState */
 /** @typedef {import("./search.js").Choice} Choice */
 /** @typedef {{ depth: number, positions: Map<number, { key: number, score: number }[]> }} Book */
-/** @typedef {{ depth: number, exact: number, positions: Record<string, string> }} BookData */
+/** @typedef {{ depth: number, exact: number, positions: Record<string, string>, replies?: Record<string, string> }} BookData */
 
 // The computer plays any of a position's book turns scoring within this many centipawns of the best, at random
 const BOOK_MARGIN = 30;
@@ -70,14 +73,20 @@ function readBook(data) {
 			return { key: parseInt(after, 36), score: Number(score) };
 		}));
 	}
+	const replies = new Map(Object.entries(data.replies ?? {})
+		.map(([key, after]) => [parseInt(key, 36), after.split(",").map(k => parseInt(k, 36))]));
 	// The score of a book position for its side to move: its best turn's, with the turns into book positions scored
 	// from there. (A turn back into a position on the way there, which can't be scored yet, keeps its own score.)
 	/** @type {Map<number, number>} */
 	const value = new Map();
 	const visiting = new Set();
 	const turnScore = turn => {
-		if (!raw.has(turn.key) || visiting.has(turn.key)) { return turn.score; }
-		return -valueOf(turn.key);
+		if (visiting.has(turn.key)) { return turn.score; }
+		let score = raw.has(turn.key) ? -valueOf(turn.key) : turn.score;
+		for (const reply of replies.get(turn.key) ?? []) {
+			if (raw.has(reply) && !visiting.has(reply)) { score = Math.min(score, valueOf(reply)); }
+		}
+		return score;
 	};
 	const valueOf = key => {
 		let v = value.get(key);
