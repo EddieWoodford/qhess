@@ -132,7 +132,16 @@ function shuffled(list, rng) {
 	return out;
 }
 
-/** @typedef {{ move: Move, score: number, depth: number, nodes: number, ms: number, book?: boolean }} Choice */
+// rating: the score to show the player (steadyRating); without it, score
+/** @typedef {{ move: Move, score: number, rating?: number, depth: number, nodes: number, ms: number, book?: boolean }} Choice */
+
+// Scores swing with the depth, by a pawn or more, as whoever moves last in the line looks better off: so for showing
+// who is ahead, the average of the last two depths' best scores. A mate is no such swing: then the last one's.
+/** @param {number} score @param {number | null} before  the depth before's, if any */
+function steadyRating(score, before) {
+	const mate = s => Math.abs(s) >= MATE - 1000;
+	return before === null || mate(score) || mate(before) ? score : (score + before) / 2;
+}
 
 // A search that remembers what it has found between turns (the table of positions, and the turns of positions
 // near the root), for one side: make one per computer opponent.
@@ -384,6 +393,8 @@ class SearchJob {
 		this.nodes = 0; // positions this job searched (its Searcher's count is shared with other jobs)
 		this.nodesAtClock = 0; // this.nodes when the level's budget started (startClock)
 		this.depth = 0; // the deepest finished
+		/** @type {number | null} */
+		this.scoreBefore = null; // the best score of the depth before it
 		/** @type {Choice | null | undefined} */
 		this.choice = undefined; // once finished
 		/** @type {{ turn: Turn, score: number }[]} */
@@ -470,6 +481,7 @@ class SearchJob {
 			this.partial.push({ turn, score });
 		}
 		// Stable: of equal scores, the earlier (the previous depth's better, or the shuffled order) stays first
+		if (this.depth > 0) { this.scoreBefore = this.scored[0].score; }
 		this.scored = this.partial.sort((a, b) => b.score - a.score);
 		this.partial = [];
 		this.depth = d;
@@ -484,10 +496,10 @@ class SearchJob {
 		// every score is exact.
 		const candidates = this.randomness > 0 ? this.scored.filter(s => s.score >= best - this.randomness) : [this.scored[0]];
 		const chosen = candidates[Math.floor(this.rng() * candidates.length)];
-		this.choice = { move: chosen.turn.move, score: chosen.score, depth: this.depth, nodes: this.nodes,
+		this.choice = { move: chosen.turn.move, score: chosen.score, rating: steadyRating(chosen.score, this.scoreBefore), depth: this.depth, nodes: this.nodes,
 			ms: performance.now() - this.start };
 		return this.choice;
 	}
 }
 
-export { Searcher, SearchJob, LEVELS, MATE, isLate };
+export { Searcher, SearchJob, LEVELS, MATE, isLate, steadyRating };

@@ -5,6 +5,11 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## Who's-ahead bar steadied (2026-12-23)
+- search.js Choice `rating` (`steadyRating`: average of the last two finished depths' best scores; a mate as it is)
+  is what the bar and #cpSearch show; `score` still decides the play. Why: one position of a user game read +2.9 /
+  -0.1 / +2.1 at depths 2 / 3 / 4. player.js "chosen" has both; the session's "moved" event has only `rating`.
+
 ## Against the computer: the bar and text by the board; the panel's close button (2026-12-23)
 - computer-view.js: #cpBar, beside the board in #gameArea so as not to shrink it: upright on its left (your side at
   the bottom), or flat below it (White left) on tall screens; style.css 7.1 `--board-size`, `--bar-space`. White's

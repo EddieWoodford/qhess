@@ -15,7 +15,7 @@
 //   { type: "visible", visible }            whether the page is visible: pondering pauses while it isn't
 //   { type: "stop" }                        stop searching and pondering (no answer comes)
 // Messages out:
-//   { type: "chosen", id, move, score, depth, nodes, ms, pondered, book }
+//   { type: "chosen", id, move, score, rating, depth, nodes, ms, pondered, book }
 //                                           move: the turn (applyMove's shape), or null if none; pondered: whether
 //                                           it carried on from pondering; book: whether it came from the opening
 //                                           book (book.js; depth is then the book's)
@@ -45,7 +45,7 @@ import { evaluate } from "./evaluate.js";
 /** @typedef {import("./search.js").Level} Level */
 /** @typedef {{ type: "choose", id: number, history: string, level: string | Level } | { type: "ponder", history: string, level: string | Level }
  *   | { type: "staged", move: Move | null } | { type: "visible", visible: boolean } | { type: "stop" }} PlayerRequest */
-/** @typedef {{ type: "chosen", id: number, move: Move | null, score: number, depth: number, nodes: number, ms: number, pondered: boolean, book: boolean }
+/** @typedef {{ type: "chosen", id: number, move: Move | null, score: number, rating: number, depth: number, nodes: number, ms: number, pondered: boolean, book: boolean }
  *   | { type: "error", id: number, message: string }} PlayerReply */
 
 const SLICE_MS = 30;
@@ -234,6 +234,7 @@ class ComputerPlayer {
 		}
 		this.current = null;
 		this.post({ type: "chosen", id: current.id, move: choice?.move ?? null, score: choice?.score ?? 0,
+			rating: choice?.rating ?? choice?.score ?? 0,
 			depth: choice?.depth ?? 0, nodes: choice?.nodes ?? 0, ms: choice?.ms ?? 0, pondered: current.pondered,
 			book: choice?.book ?? false });
 	}

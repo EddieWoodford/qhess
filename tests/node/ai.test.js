@@ -7,7 +7,7 @@ import { applyMove } from "../../src/engine/game.js";
 import { parseMoveText, getHistoryLines } from "../../src/engine/notation.js";
 import { legalTurns, blankMove } from "../../src/engine/turns.js";
 import { evaluate, lostValue } from "../../src/engine/ai/evaluate.js";
-import { Searcher, SearchJob, isLate, MATE, LEVELS } from "../../src/engine/ai/search.js";
+import { Searcher, SearchJob, isLate, steadyRating, MATE, LEVELS } from "../../src/engine/ai/search.js";
 import { exampleGame, moveFromLine, position, at, sq } from "./helpers.js";
 
 // Small seeded random number generator (as random-games.test.js), so a game always repeats
@@ -146,6 +146,18 @@ test("no turn once the game is over", () => {
 	const mated = exampleBefore("06_checkmate.txt", Infinity);
 	assert.equal(mated.result, "checkmate");
 	assert.equal(new Searcher().chooseTurn(mated, "medium"), null);
+});
+
+test("the rating shown is the average of the last two depths' scores, but a mate as it is", () => {
+	const state = exampleBefore("01_short_opening.txt", 5);
+	const score = depth => /** @type {number} */ (new Searcher().chooseTurn(state, { depth, randomness: 0, quiescence: 4 }, () => 0.5)?.score);
+	const choice = new Searcher().chooseTurn(state, { depth: 2, randomness: 0, quiescence: 4 }, () => 0.5);
+	assert.notEqual(score(1), score(2));
+	assert.equal(choice?.score, score(2));
+	assert.equal(choice?.rating, (score(1) + score(2)) / 2);
+	assert.equal(steadyRating(50, null), 50);
+	assert.equal(steadyRating(MATE - 3, 200), MATE - 3);
+	assert.equal(steadyRating(-200, 3 - MATE), -200);
 });
 
 test("Medium mates in one", () => {

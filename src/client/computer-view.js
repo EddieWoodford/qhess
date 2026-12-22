@@ -41,7 +41,8 @@ function drawComputer(view) {
 	els.bar.setAttribute("aria-label", els.bar.title);
 }
 
-// How far ahead White is, in centipawns (MATE: it has won, or will). As the computer's last search rates the game;
+// How far ahead White is, in centipawns (MATE: it has won, or will). As the computer's last search rates the game
+// (search.js steadyRating);
 // where there's none (it hasn't moved yet, the page was reloaded, or stepping through the history), a quick
 // evaluation of the position, before the move being made.
 function whiteLead(view, live) {
@@ -50,7 +51,7 @@ function whiteLead(view, live) {
 		return game.result == "stalemate" ? 0 : game.turnColor == "w" ? -MATE : MATE; // (the side to move lost)
 	}
 	if (live && cp.search) {
-		return cp.color == "b" ? cp.search.score : -cp.search.score; // (cp.color: yours; the score: for the computer)
+		return cp.color == "b" ? cp.search.rating : -cp.search.rating; // (cp.color: yours; the rating: for the computer)
 	}
 	const state = live ? view.before ?? game : game;
 	return state.turnColor == "w" ? evaluate(state) : -evaluate(state);
@@ -60,10 +61,10 @@ const plural = (n, word) => n + " " + word + (n == 1 ? "" : "s");
 
 // What the search for the computer's last move found, for the player: how far ahead it looked, how long it took
 // (and whether it had started on your turn: pondering), or that it came from its opening book, and how it rates
-// the position for you. Its score is in centipawns for itself; MATE - n is a mate it sees in n plies (n: from its
+// the position for you. Its rating is in centipawns for itself; MATE - n is a mate it sees in n plies (n: from its
 // move, so its own mates are odd).
-/** @param {{ depth: number, score: number, ms: number, pondered: boolean, book?: boolean }} search */
-function searchText({ depth, score, ms, pondered, book = false }) {
+/** @param {{ depth: number, rating: number, ms: number, pondered: boolean, book?: boolean }} search */
+function searchText({ depth, rating: score, ms, pondered, book = false }) {
 	const looked = book ? "Computer: played from its opening book. "
 		: "Computer: looked " + plural(depth, "move") + " ahead in " + (ms / 1000).toFixed(1) + " s"
 		+ (pondered ? " (and on your turn)" : "") + ". ";

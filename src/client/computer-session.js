@@ -22,7 +22,7 @@ import { ComputerPlayer } from "../engine/ai/player.js";
 /** @typedef {import("../engine/ai/player.js").PlayerRequest} PlayerRequest */
 /** @typedef {import("../engine/ai/player.js").PlayerReply} PlayerReply */
 /** @typedef {{ postMessage(request: PlayerRequest): void, onmessage: ((event: { data: PlayerReply }) => void) | null, terminate(): void }} PlayerPort */
-/** @typedef {{ type: "thinking" } | { type: "moved", move: Move, depth: number, score: number, ms: number, pondered: boolean, book: boolean } | { type: "error", message: string }} ComputerEvent */
+/** @typedef {{ type: "thinking" } | { type: "moved", move: Move, depth: number, rating: number, ms: number, pondered: boolean, book: boolean } | { type: "error", message: string }} ComputerEvent */
 
 // The computer opponent in a Web Worker, or (where there are no workers, or the worker can't start) in this page
 /** @returns {PlayerPort} */
@@ -201,7 +201,7 @@ class ComputerSession {
 			this.emit({ type: "error", message: "the computer's move couldn't be played: " + result.error });
 			return;
 		}
-		this.emit({ type: "moved", move: reply.move, depth: reply.depth, score: reply.score, ms: reply.ms, pondered: reply.pondered, book: reply.book });
+		this.emit({ type: "moved", move: reply.move, depth: reply.depth, rating: reply.rating, ms: reply.ms, pondered: reply.pondered, book: reply.book });
 		this.ponder();
 	}
 
