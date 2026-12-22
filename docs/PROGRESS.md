@@ -33,6 +33,11 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   Coverage is the problem: each position keeps 6 replies of ~125, and only 4 of the 65 first moves. As White,
   Expert's one first move within BOOK_MARGIN is e2e4; Hard answers a7c5, not among the six (at depth 4 it's worse
   for Black: White +70). As White, Hard often opens c2e4, not in the book either (about even). Hence the builder's change above.
+- The book now (2026-12-23): 1,044 positions. Rematch, same settings: Expert 14-5, 1 drawn (one of the wins, one of
+  the losses and the draw were unfinished at 300 plies, judged by evaluation). 3.6 book turns a game (1-6), up from
+  0.7. Games with 4+ book turns went 11-1-1, with 1-2 3-4: suggestive only (few games, openings repeat, and the 240
+  book's 13-5 came with hardly any book play). The builder favours Hard's replies, so expect less of it v people.
+  Not tested: the real times (Expert 5 s, Hard 3 s).
 - tests/node/book.test.js: mirror, exact, readBook, bookChoice, the book's first 40 positions' turns legal, Expert
   answers from the book via ComputerPlayer.
 
