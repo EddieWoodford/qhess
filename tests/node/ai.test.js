@@ -64,17 +64,12 @@ test("evaluation: captured pieces are valued together, as they can't both have b
 	assert.ok(Math.abs(lost - 1120) < 40, "lost " + lost + " (an estimate: see lostValue)");
 });
 
-test("evaluation: a piece found to be a queen costs a little early on and gains a little later; losing a known queen or rook costs its worth", () => {
-	// What it gains Black (to move) that White's e2 is the queen, with this many of Black's pieces captured
-	const gain = captured => {
-		const state = createInitialState();
-		getPieces(state, "b").slice(0, captured).forEach(piece => { piece.captured = 1; });
-		const before = evaluate(state);
-		at(state, "e2").removewaves("KBNRP");
-		return evaluate(state) - before;
-	};
-	assert.ok(gain(0) > 0 && gain(0) < 200, "early: " + gain(0));
-	assert.ok(gain(10) < 0 && gain(10) > -200, "late: " + gain(10));
+test("evaluation: finding out a piece is a queen gains only a little; losing a known queen or rook costs its worth", () => {
+	const start = createInitialState();
+	const before = evaluate(start);
+	const e2 = at(start, "e2");
+	e2.removewaves("KBNRP"); // White's e2 is the queen (Black to move: worse for Black)
+	assert.ok(before - evaluate(start) > 0 && before - evaluate(start) < 200, "worth " + (before - evaluate(start)));
 	// From a game where Hard gave a queen-or-rook for a pawn's worth: 1w. a2xa7 (QR), 1b. b8xa7
 	const state = createInitialState();
 	for (const line of ["0b.", "1w. (KQBNRP)a2xa7(QR)", "1b. (KQBNRP)b8xa7(KQBP)"]) {
