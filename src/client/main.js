@@ -37,6 +37,8 @@ setupSettings({
 	hintLevel: level => game.setHintLevel(level),
 	// The file letters and rank numbers around the board (style.css 7.4)
 	showCoords: on => setCoordsShown(on),
+	// Against the computer: the bar and text under the board (computer-view.js; style.css 6.1)
+	showRating: on => document.body.classList.toggle("hide-rating", !on),
 	// The board's colours and how the pieces are drawn (style.css 1.1), and the page around it light or dark
 	// (style.css 1, :root[data-theme="light"]). The page's mode is kept for index.html, to draw it before this runs.
 	theme: id => {

@@ -78,6 +78,7 @@ const dom = {
 		blackView: /** @type {HTMLInputElement} */ ($("settingBlackView")),
 		potentialCheck: /** @type {HTMLInputElement} */ ($("settingPotentialCheck")),
 		showCoords: $("settingShowCoords"),
+		showRating: $("settingShowRating"), // (in the Computer tab)
 		hintLevel: $("settingHintLevel"), // the Hint Level buttons (data-value: protocol.js HINT_LEVELS)
 		hintRequest: $("hintRequest"),    // ... and under them, an open request to change a multiplayer game's level
 		hintRequestText: $("hintRequestText"),

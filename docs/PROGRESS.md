@@ -9,7 +9,8 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 - #cpBoard, first in the status bar (computer-view.js): #cpBar, White's share from the left (`whiteLead`, centipawns:
   the computer's last search score; without one, or stepping through the history, `evaluate`; share = logistic, 68%
   at 3 pawns; full only for a mate), and #cpSearch, the search's figures (moved from the Computer tab; hidden while
-  stepping back and once the game is over).
+  stepping back and once the game is over). The Computer tab's switch (settings.js `showRating`, on by default,
+  remembered) hides both: body.hide-rating.
 - The panel's ✕ was there but under the Settings tab: style.css `--tabs` was still 4 after the Computer tab made 5.
   Browser test "side panel: the close button shows on every tab".
 

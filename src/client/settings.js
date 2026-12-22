@@ -29,6 +29,7 @@ const SETTINGS = {
 	blackView: { default: false, remember: false }, // multiplayer sets it to your own side, so it isn't kept
 	potentialCheck: { default: true, remember: true }, // render.js drawSettings locks it on in a multiplayer game
 	showCoords: { default: false, remember: true },
+	showRating: { default: true, remember: true }, // its switch is in the Computer tab
 	// How much the board shows before Submit. render.js drawSettings shows a multiplayer game's level instead.
 	hintLevel: { default: "captures", remember: true, choices: () => HINT_LEVELS },
 	// The themes are read from themes/ (themes.js loadThemes) before setupSettings runs

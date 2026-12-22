@@ -437,6 +437,11 @@ body {
     min-width: 0;
 }
 
+/* The Computer tab's switch turns it off */
+.hide-rating .cp-board {
+    display: none;
+}
+
 /* White's share fills from the left, Black's is the rest. The line marks even. */
 .cp-bar {
     position: relative;
@@ -1260,6 +1265,7 @@ p.mp-problem {
     display: flex;
     flex-direction: column;
     gap: 0.15em;
+    text-align: left;
 }
 
 .setting-name {

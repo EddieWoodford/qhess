@@ -1053,6 +1053,11 @@ async function checkComputerGame(ctx) {
 	expect("The bar under the board should show who is ahead, shows '" + bar.title + "' " + bar.style.getPropertyValue("--white-share"),
 		bar.offsetHeight > 0 && /^(About even|(White|Black) (is ahead|can))/.test(bar.title) && parseFloat(bar.style.getPropertyValue("--white-share")) > 0);
 
+	click("settingShowRating");
+	expect("Switched off, the bar and text should go", doc().getElementById("cpBoard").offsetHeight == 0);
+	click("settingShowRating");
+	expect("Switched on again, the bar should show", doc().getElementById("cpBar").offsetHeight > 0);
+
 	// One step back goes past the computer's move to your own last turn; Resume from here plays from it
 	click("back1");
 	expect("Stepping back should show your own last turn (after 1 ply), shows replay " + g().ui.replay, g().ui.replay == 0.5);
