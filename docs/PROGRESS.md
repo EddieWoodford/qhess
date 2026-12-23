@@ -10,15 +10,18 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   github-pages", half a second after the upload succeeded: GitHub's lag, not the code. pages.yml now waits 20 s and
   deploys once more if the first try fails.
 
-## Strong pieces stay hidden early (2026-12-23)
-- The user's idea. evaluate.js `knownWeight(opponents)` replaces KNOWN_WEIGHT (0.25): from KNOWN_EARLY (-0.1, a
-  penalty) with all 16 of the opponent's pieces unsettled (could be a pawn or the queen) to KNOWN_LATE (0.25) at
-  <= SETTLED (6). All levels.
-- v the version before (12000 nodes a turn, no book, 6 random openings from both sides): 5-5, 2 drawn (of the 12, 3
-  unfinished at 200 plies, judged on material). So no measured gain in strength, kept for the style: strong pieces
-  revealed (no P or N left) by ply 10: 24 v 33 in all, by ply 20: 37 v 45. Other values not tried.
-- **The book still has the old scoring**: of its 130 replies to White's first moves, 54 leave a piece only K/Q/R/B.
-  Rebuilding it (from empty; tools/build-book.js) is left to the user to decide.
+## Experiments: what revealing a strong piece early costs (2026-12-23, going on; the engine is unchanged)
+- The user's idea: Expert shouldn't reveal strong pieces early. An early penalty was tried in evaluate.js and put
+  back; whether to change the play is the user's decision, after self-play tests. Never with the book.
+- Tool: tools/reveal-tests.js (`cost`, `match`, `report`; see its top). Score %, 95% margin by pairs of games.
+- cost, 3000 positions a turn (50% = free): a piece at home seen to be Q/R 39.6 +-8.5 (96 games); one already out
+  seen to be Q/R/B 59.9 +-9.5 (76); a pawn lost 46.4 +-8.3 (96: no use as a scale).
+- match v the current evaluate.js, 3000 positions, 100 games each: freedom 68.5 +-7.9, stageBig 64.0 +-8.3, neutral
+  52.0 +-6.7, stage (the one tried and put back) 51.0 +-6.9, swarm 51.0 +-8.0.
+- The best two on new openings at 12000 positions, 60 games each: **freedom 80.0 +-9.2**, stageBig 59.2 +-10.9.
+- freedom: +10 for each type each uncaptured piece could still be, instead of the KNOWN_WEIGHT bonus. Its variations
+  (freedomValue: types by their value, the user's idea; Half; Double; All; Kept) are being played.
+- If evaluate.js changes, the book has the old scoring: a rebuild (5 to 9 hours) is the user's decision too.
 
 ## Who's-ahead bar steadied (2026-12-23)
 - search.js Choice `rating` (`steadyRating`: average of the last two finished depths' best scores; a mate as it is)
