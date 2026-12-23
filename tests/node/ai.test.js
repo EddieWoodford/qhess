@@ -64,12 +64,12 @@ test("evaluation: captured pieces are valued together, as they can't both have b
 	assert.ok(Math.abs(lost - 1120) < 40, "lost " + lost + " (an estimate: see lostValue)");
 });
 
-test("evaluation: finding out a piece is a queen gains only a little; losing a known queen or rook costs its worth", () => {
+test("evaluation: showing where the queen is costs freedom; losing a known queen or rook costs its worth", () => {
 	const start = createInitialState();
 	const before = evaluate(start);
 	const e2 = at(start, "e2");
-	e2.removewaves("KBNRP"); // White's e2 is the queen (Black to move: worse for Black)
-	assert.ok(before - evaluate(start) > 0 && before - evaluate(start) < 200, "worth " + (before - evaluate(start)));
+	e2.removewaves("KBNRP"); // White's e2 is the queen: five types fewer (Black to move: better for Black)
+	assert.equal(evaluate(start) - before, 100);
 	// From a game where Hard gave a queen-or-rook for a pawn's worth: 1w. a2xa7 (QR), 1b. b8xa7
 	const state = createInitialState();
 	for (const line of ["0b.", "1w. (KQBNRP)a2xa7(QR)", "1b. (KQBNRP)b8xa7(KQBP)"]) {

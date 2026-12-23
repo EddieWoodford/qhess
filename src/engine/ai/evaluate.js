@@ -12,8 +12,9 @@
 //   doesn't change it: a piece that turns out to be the queen hasn't gained anything (an earlier version averaged
 //   each piece on the board instead, so pinning a piece down as a queen looked like winning material, and Hard threw
 //   queens and rooks away for pawns).
-// - Knowing a piece is strong: a share (KNOWN_WEIGHT) of how much more (or less) its average identity is worth than
-//   an unknown piece's, as a known queen can act as one now. Without it Hard played worse in matches.
+// - Freedom: FREEDOM_BONUS for each type (pawn, rook, ...) each piece could still be. So revealing a piece costs a
+//   little, strong or weak, and showing where the queen is costs more, as no other piece can be it then. It beat a bonus for pieces known to be strong 77.5% to 22.5% over 162 games
+//   (tools/reveal-tests.js).
 // - Hiding the king: while several pieces could be the king, the opponent can't simply check it. For a side at least
 //   WINNING behind in material, each possible king fewer than HUNT_CAP costs HUNT_BONUS: the side ahead, to win,
 //   has to find the king (with potential checks: see search.js isLate), and gains by each one it rules out. (Not
@@ -32,9 +33,8 @@ const IDENTITY_VALUES = [100, 100, 100, 100, 100, 100, 100, 100, 500, 500, 300, 
 const KING_BIT = 1 << 15;
 const PAWN_BITS = 0xFF;
 
-// What it's worth to know a piece is strong (or weak), as a share of how far its average value is from an unknown
-// piece's: a known queen or rook can act as one now. Only a share, as no material is gained by finding it out.
-const KNOWN_WEIGHT = 0.25;
+// For each type a piece could still be
+const FREEDOM_BONUS = 20;
 
 // For each extra piece that could be the king (up to HIDING_CAP of them)
 const HIDING_BONUS = 25;
@@ -66,7 +66,12 @@ function valueOfBits(bits) {
 	return value;
 }
 
-const UNKNOWN_VALUE = valueOfBits(0xFFFF);
+// How many types (P, R, N, B, Q, K) a piece that could be any of `bits` could be
+/** @param {number} bits */
+function typesOf(bits) {
+	return +((bits & PAWN_BITS) != 0) + +((bits & 0x300) != 0) + +((bits & 0xC00) != 0) + +((bits & 0x3000) != 0)
+		+ +((bits & 0x4000) != 0) + +((bits & KING_BIT) != 0);
+}
 
 // How likely each piece is to be each identity, over every way of giving the pieces different identities from their
 // options, equally likely: worked out by Sinkhorn scaling (the table of piece x identity possibilities scaled, rows
@@ -141,7 +146,7 @@ function sideScore(pieces, lost, losing) {
 	for (const piece of pieces) {
 		if (piece.captured > -1) { continue; } // (counted together: lostValue)
 		const bits = piece.activeBits();
-		score += KNOWN_WEIGHT * (valueOfBits(bits) - UNKNOWN_VALUE);
+		score += FREEDOM_BONUS * typesOf(bits);
 		if (piece.promoted) {
 			score += valueOfBits(bits) - valueOfBits(piece.optionBits); // what it is now, for the pawn it was
 		}

@@ -10,22 +10,26 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   github-pages", half a second after the upload succeeded: GitHub's lag, not the code. pages.yml now waits 20 s and
   deploys once more if the first try fails.
 
-## Experiments: what revealing a strong piece early costs (2026-12-23, going on; the engine is unchanged)
-- The user's idea: Expert shouldn't reveal strong pieces early. An early penalty was tried in evaluate.js and put
-  back; whether to change the play is the user's decision, after self-play tests. Never with the book.
-- Tool: tools/reveal-tests.js (`cost`, `match`, `report`; see its top). Score %, 95% margin by pairs of games.
+## Freedom: the computer keeps its pieces' options open (2026-12-23)
+- evaluate.js: FREEDOM_BONUS (20) for each type each uncaptured piece could still be (`typesOf`) replaces KNOWN_WEIGHT
+  (a bonus for known strong pieces). All levels (they share evaluate.js), and the who's-ahead bar. Showing where the
+  queen is also takes Q from the other pieces: up to ~4 pawns in all.
+- From the user's idea that Expert shouldn't reveal strong pieces early, tested by self-play without the book:
+  tools/reveal-tests.js (`cost`, `match`, `report`; see its top). It pins the old scoring as the opponent (IDEAS.old)
+  so that saved games (tools/reveal-results/) can be added to. Score %, 95% margin by pairs of games.
 - cost, 3000 positions a turn (50% = free): a piece at home seen to be Q/R 39.6 +-8.5 (96 games); one already out
   seen to be Q/R/B 59.9 +-9.5 (76); a pawn lost 46.4 +-8.3 (96: no use as a scale).
-- match v the current evaluate.js, 3000 positions, 100 games each: freedom 68.5 +-7.9, stageBig 64.0 +-8.3, neutral
-  52.0 +-6.7, stage (the one tried and put back) 51.0 +-6.9, swarm 51.0 +-8.0.
-- The best two on new openings at 12000 positions, 60 games each: **freedom 80.0 +-9.2**, stageBig 59.2 +-10.9.
-- freedom: +10 for each type each uncaptured piece could still be, instead of the KNOWN_WEIGHT bonus. Its variations
-  (freedomValue: types by their value, the user's idea; Half; Double; All; Kept) were part played when the PC was
-  turned off. Every game is in tools/reveal-results/; to carry on (only the missing games are played):
-  `node tools/reveal-tests.js match tools/reveal-results/variants.jsonl 50 3000 0 1 freedomValue,freedomHalf,freedomDouble,freedomAll,freedomKept`
+- match v the old scoring, 3000 positions, ~162 games each: **freedomDouble (now in) 77.5 +-5.3**, Kept 73.1 +-6.1,
+  Value (types by their value, the user's idea) 71.9 +-5.8, freedom (10) 71.3 +-6.4, All 67.6 +-6.1, Half 66.7 +-6.9.
+  100 games: stageBig 64.0 +-8.3, neutral 52.0, stage 51.0, swarm 51.0 (+-7 to 8).
+- 12000 positions, 60 games: freedom (10) 80.0 +-9.2, stageBig 59.2 +-10.9.
+- Not settled: double's lead over 10 (+7.8 +-8.4 on the same openings); bigger sizes (Triple, Quad ~77%, but only ~23
+  games each); double at 12000 positions or near Expert's real 5 s a turn (not played).
+- To carry on (only the missing games are played), when the user asks; at most two at a time:
+  `node tools/reveal-tests.js match tools/reveal-results/sizes.jsonl 50 3000 0 1 freedomTriple,freedomQuad,freedomValueDouble`
   `node tools/reveal-tests.js match tools/reveal-results/variants2.jsonl 90 3000 50 1 freedom,freedomValue,freedomHalf,freedomDouble,freedomAll,freedomKept`
-  Then: the best one near Expert's real 5 s a turn, before the user decides.
-- If evaluate.js changes, the book has the old scoring: a rebuild (5 to 9 hours) is the user's decision too.
+- **The book still has the old scoring**: Expert's opening moves from it are as before. A rebuild (5 to 9 hours,
+  tools/build-book.js) is the user's decision.
 
 ## Who's-ahead bar steadied (2026-12-23)
 - search.js Choice `rating` (`steadyRating`: average of the last two finished depths' best scores; a mate as it is)
@@ -85,7 +89,7 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   piece (~2.4), as the survivors all keep every option (the AllDifferent filter can't say which one is gone).
 - Now (evaluate.js sideScore): full army (same for both, so 0) - sum over captured pieces of valueOfBits(optionBits)
   + for promoted pieces valueOfBits(promotedBits) - valueOfBits(optionBits). What a piece on the board is doesn't
-  count, except a KNOWN_WEIGHT (0.25) share of (valueOfBits(activeBits) - unknown piece's ~244): a known strong
+  count, except (until Freedom, above) a KNOWN_WEIGHT (0.25) share of (valueOfBits(activeBits) - unknown piece's ~244): a known strong
   piece can act as one. After a2xa7 b8xa7 White is -362 (was +58); Hard now opens with a knight move.
 - Captured material is valued together (evaluate.js lostValue): Sinkhorn-scaled piece x identity table, cached by
   the side's option pattern. Averaging each captured piece on its own overcounted by up to ~6 pawns in a match game
