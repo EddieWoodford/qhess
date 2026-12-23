@@ -279,6 +279,20 @@ test("against random play, the computer only plays legal turns, and declares pot
 	}
 });
 
+test("Random plays any legal turn, without a search", () => {
+	const state = exampleBefore("03_long_game.txt", 20);
+	const legal = legalTurns(state, { potentialChecks: new Searcher().potentialChecks(state) }).map(t => JSON.stringify(t.move));
+	const rng = mulberry32(1);
+	const played = new Set();
+	for (let i = 0; i < 60; i++) {
+		const choice = new Searcher().chooseTurn(state, "random", rng);
+		assert.equal(choice?.nodes, 0);
+		assert.ok(legal.includes(JSON.stringify(choice?.move)));
+		played.add(JSON.stringify(choice?.move));
+	}
+	assert.ok(played.size > 15, played.size + " different turns in 60");
+});
+
 test("the same random numbers give the same turn", () => {
 	const state = exampleBefore("03_long_game.txt", 20);
 	for (const level of ["easy", "medium"]) {

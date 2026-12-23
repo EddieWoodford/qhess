@@ -1226,7 +1226,7 @@ function computerEvent(s, event) {
 		return;
 	}
 	// Its move (already adopted by the session's onChange) slides into place
-	if (ui.computer && event.depth > 0) { // (not its pass on move 0, which needs no search)
+	if (ui.computer && event.move.from) { // (not its pass on move 0)
 		ui.computer.search = { depth: event.depth, rating: event.rating, ms: event.ms, pondered: event.pondered, book: event.book };
 	}
 	ui.record = parseRecord(game.history);

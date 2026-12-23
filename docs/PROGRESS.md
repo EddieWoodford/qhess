@@ -10,11 +10,21 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   github-pages", half a second after the upload succeeded: GitHub's lag, not the code. pages.yml now waits 20 s and
   deploys once more if the first try fails.
 
+## Random level, the level slider, one rating for every level (2026-12-23)
+- LEVELS.random: depth 0 (SearchJob then searches nothing), randomness Infinity: any legal turn, equally likely.
+- Computer tab: a slider (#cpLevelSlider, positions = computer-view.js LEVEL_NAMES order; its names can be clicked)
+  instead of radios; LEVEL_NOTES, dot points on what the level does, under it (keep them true to search.js LEVELS).
+  In #cpStart, so not shown during a game.
+- The bar and #cpSearch always use Expert's scoring (freedom), which the other levels mustn't know of: player.js
+  RATING, a search of its own (new Searcher, 4000 positions, 0.1 to 0.5 s) of the position after the turn chosen,
+  becomes the reply's `rating`. Also for Expert's book moves; else Expert's rating is its own search's. With no
+  search (stepping back, reloaded): evaluate(state, true).
+
 ## Freedom: Expert keeps its pieces' options open (2026-12-23)
 - evaluate.js: FREEDOM_BONUS (20) for each type each uncaptured piece could still be (`typesOf`) instead of
   KNOWN_WEIGHT (a bonus for known strong pieces). **Only Expert** (the user's wish): Level `freedom` (search.js LEVELS),
   passed on by SearchJob / Searcher.freedom to `evaluate(state, freedom)`; a Searcher forgets its scores when it
-  changes. The who's-ahead bar scores as the level played does. Showing where the queen is also takes Q from the
+  changes. Showing where the queen is also takes Q from the
   other pieces: up to ~4 pawns in all.
 - From the user's idea that Expert shouldn't reveal strong pieces early, tested by self-play without the book:
   tools/reveal-tests.js (`cost`, `match`, `report`; see its top). The opponent is evaluate.js without freedom,
@@ -119,7 +129,7 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 
 ## Computer opponent, phase 4: in the page (2026-12-21)
 - Computer tab (index.html #computerTab, src/client/computer-view.js; between History and Multiplayer): colour
-  (White / Black / Random) and level (Easy / Medium / Hard) radios, "Play the computer" (disabled in a multiplayer
+  (White / Black / Random) and level (now a slider: see above), "Play the computer" (disabled in a multiplayer
   game); while playing, your colour, the level, thinking / waiting, and "Stop playing the computer" (asks first).
 - controller.js: `ui.computer = { color (yours), level } | null`; session = ComputerSession (computer's colour =
   oppColor(yours)). `isLive()` = multiplayer or computer: replay uses viewSession, Back to game / stepping to the

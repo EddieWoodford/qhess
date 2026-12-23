@@ -26,7 +26,7 @@ import { bookChoice } from "./book.js";
 const MATE = 100000;
 const INFINITY = 1e9;
 
-// depth: plies to search to (iteratively deepening up to it); timeMs: stop deepening after this long (the depth
+// depth: plies to search to (iteratively deepening up to it; 0: no search, every turn is as good); timeMs: stop deepening after this long (the depth
 // reached so far is kept); nodes: likewise, after searching this many positions (instead of timeMs, where the same
 // position must always get the same answer, whatever else the computer is doing: tests and matches); randomness: play any turn scoring within this many centipawns of the best, at random;
 // quiescence: where the search ends, follow up to this many plies of captures anywhere (so that a capture isn't
@@ -36,6 +36,7 @@ const INFINITY = 1e9;
 // by what the pieces could still be (evaluate.js)
 /** @type {Record<string, Level>} */
 const LEVELS = {
+	random: { depth: 0, randomness: Infinity },
 	easy: { depth: 1, randomness: 150 },
 	medium: { depth: 2, randomness: 0 },
 	hard: { depth: 8, timeMs: 3000, randomness: 0, quiescence: 4 },
@@ -389,6 +390,7 @@ class SearchJob {
 		this.maxNodes = nodes;
 		this.randomness = randomness;
 		this.quiescence = quiescence;
+		this.freedom = freedom;
 		this.exact = exact;
 		this.rng = rng;
 		this.start = performance.now();

@@ -1028,14 +1028,32 @@ async function checkComputerGame(ctx) {
 	const play = (from, to) => { square(...from).click(); square(...to).click(); square(...to).click(); };
 	const yourTurn = what => until(what, () => g().ui.state == "clear" && !g().game.result);
 	const check = (input, value) => { doc().querySelector("input[name=" + input + "][value=" + value + "]").click(); };
+	const slideTo = position => {
+		const slider = doc().getElementById("cpLevelSlider");
+		slider.value = position;
+		slider.dispatchEvent(new ctx.win.Event("input", { bubbles: true }));
+	};
+	const chosen = () => doc().querySelector("#cpLevelLabels > .chosen").textContent;
+	const notes = () => doc().getElementById("cpLevelNotes");
+
+	const said = new Set();
+	["Random", "Easy", "Medium", "Hard", "Expert"].forEach((name, position) => {
+		slideTo(position);
+		expect("Slider position " + position + " should be " + name + ", is " + chosen(), chosen() == name);
+		expect(name + " should say what it does", notes().children.length >= 2);
+		said.add(notes().textContent);
+	});
+	expect("Each level should say something else", said.size == 5);
+	doc().querySelectorAll("#cpLevelLabels > span")[1].click();
+	expect("A click on Easy should choose it, is " + chosen(), chosen() == "Easy" && doc().getElementById("cpLevelSlider").value == "1");
 
 	check("cpColor", "w");
-	check("cpLevel", "easy");
 	click("cpPlay");
 	expect("Playing the computer, ui.computer should be White at Easy, is " + JSON.stringify(g().ui.computer),
 		g().ui.computer?.color == "w" && g().ui.computer.level == "easy");
 	await yourTurn("the computer to pass its move 0");
 	expect("The computer should have passed Black's move 0: " + g().ui.record, g().ui.record.join() == "0b.");
+	expect("In a game, what the level does shouldn't show", notes().offsetHeight == 0);
 	expect("The Potential Check switch should be locked on", doc().getElementById("settingPotentialCheck").disabled);
 
 	play([6, 4], [4, 4]); // e2-e4
@@ -1047,7 +1065,7 @@ async function checkComputerGame(ctx) {
 	expect("Its move should be the last move shown", g().ui.lastStart.length == 2 && g().ui.lastEnd.length == 2);
 	const figures = doc().getElementById("cpSearch").textContent;
 	expect("Under the board it should say what its search found, says '" + figures + "'",
-		doc().getElementById("cpSearch").offsetHeight > 0 && /looked \d+ moves? ahead in \d+\.\d s/.test(figures) && /rates the position|checkmate/.test(figures));
+		doc().getElementById("cpSearch").offsetHeight > 0 && /looked \d+ moves? ahead in \d+\.\d s/.test(figures) && /The position is|checkmate/.test(figures));
 
 	const bar = doc().getElementById("cpBar");
 	expect("The bar under the board should show who is ahead, shows '" + bar.title + "' " + bar.style.getPropertyValue("--white-share"),
@@ -1074,6 +1092,7 @@ async function checkComputerGame(ctx) {
 
 	// As Black: your side at the bottom, and the computer plays White after your move 0
 	check("cpColor", "b");
+	slideTo(0);
 	click("cpPlay");
 	expect("As Black, the board should be flipped", doc().querySelector(".flipped") !== null);
 	expect("As Black, you play move 0: at " + g().ui.state, g().ui.state == "move0");
@@ -1082,6 +1101,8 @@ async function checkComputerGame(ctx) {
 	click("sideButton2"); // Pass to white
 	await yourTurn("the computer's White move 1");
 	expect("The computer should have played White's move 1: " + g().ui.record.join(" / "), g().ui.record.length == 2);
+	expect("It should have been at random: '" + doc().getElementById("cpSearch").textContent + "'",
+		g().ui.computer?.level == "random" && /played a random move\. The position is/.test(doc().getElementById("cpSearch").textContent));
 
 	click("cpLeave");
 	click("choiceYes");

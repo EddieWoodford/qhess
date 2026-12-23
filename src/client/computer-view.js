@@ -7,11 +7,55 @@
 // and #cpSearch, under it: what the search for its last move found (searchText).
 
 import { dom, setVisible } from "./dom.js";
-import { MATE, LEVELS } from "../engine/ai/search.js";
+import { MATE } from "../engine/ai/search.js";
 import { evaluate } from "../engine/ai/evaluate.js";
 
 const COLOR_NAMES = { w: "White", b: "Black" };
-const LEVEL_NAMES = { easy: "Easy", medium: "Medium", hard: "Hard", expert: "Expert" };
+const LEVEL_NAMES = { random: "Random", easy: "Easy", medium: "Medium", hard: "Hard", expert: "Expert" };
+
+// What each level does (search.js LEVELS), for the player choosing one
+const LEVEL_NOTES = {
+	random: [
+		"Plays any legal move, chosen at random.",
+		"Doesn't look ahead, or mind losing pieces.",
+	],
+	easy: [
+		"Looks only at its own next move, not at your reply.",
+		"Often plays a move that isn't its best, by up to about 1½ pawns.",
+	],
+	medium: [
+		"Looks at its next move and your reply.",
+		"Always plays the best move it finds.",
+		"Doesn't follow a series of captures to its end, so it can misjudge a trade.",
+	],
+	hard: [
+		"Thinks for up to 3 seconds a move, and during your turn.",
+		"Looks as many moves ahead as it has time for, and follows captures further.",
+		"Likes having pieces that are known to be strong.",
+	],
+	expert: [
+		"Plays its first moves from an opening book worked out beforehand.",
+		"Then thinks for up to 5 seconds a move, and during your turn.",
+		"Looks ahead as Hard does, but keeps its options open: it avoids giving away what its pieces are.",
+	],
+};
+const LEVEL_ORDER = Object.keys(LEVEL_NAMES); // the slider's positions
+
+// The level the slider is at
+const chosenLevel = () => LEVEL_ORDER[Number(dom.cp.slider.value)];
+
+// Choosing a level: its name under the slider picked out, and what it does
+function drawLevelChoice() {
+	const { slider, levelLabels, levelNotes } = dom.cp;
+	const level = chosenLevel();
+	slider.setAttribute("aria-valuetext", LEVEL_NAMES[level]);
+	[...levelLabels.children].forEach((label, i) => label.classList.toggle("chosen", LEVEL_ORDER[i] == level));
+	levelNotes.replaceChildren(...LEVEL_NOTES[level].map(note => {
+		const item = document.createElement("li");
+		item.textContent = note;
+		return item;
+	}));
+}
 
 // view: see render.js. view.computer is null unless playing the computer, else controller.js ui.computer.
 function drawComputer(view) {
@@ -41,8 +85,8 @@ function drawComputer(view) {
 	els.bar.setAttribute("aria-label", els.bar.title);
 }
 
-// How far ahead White is, in centipawns (MATE: it has won, or will). As the computer's last search rates the game
-// (search.js steadyRating);
+// How far ahead White is, in centipawns (MATE: it has won, or will). As the rating that came with the
+// computer's last move has it (player.js RATING; search.js steadyRating);
 // where there's none (it hasn't moved yet, the page was reloaded, or stepping through the history), a quick
 // evaluation of the position, before the move being made.
 function whiteLead(view, live) {
@@ -54,28 +98,30 @@ function whiteLead(view, live) {
 		return cp.color == "b" ? cp.search.rating : -cp.search.rating; // (cp.color: yours; the rating: for the computer)
 	}
 	const state = live ? view.before ?? game : game;
-	const score = evaluate(state, LEVELS[cp.level].freedom); // (as the level scores it)
+	const score = evaluate(state, true); // (Expert's scoring, whatever the level)
 	return state.turnColor == "w" ? score : -score;
 }
 
 const plural = (n, word) => n + " " + word + (n == 1 ? "" : "s");
 
 // What the search for the computer's last move found, for the player: how far ahead it looked, how long it took
-// (and whether it had started on your turn: pondering), or that it came from its opening book, and how it rates
-// the position for you. Its rating is in centipawns for itself; MATE - n is a mate it sees in n plies (n: from its
+// (and whether it had started on your turn: pondering), or that it came from its opening book or was random; and how
+// good the position is for you (not as the level sees it: player.js RATING). The rating is in centipawns for the
+// computer; MATE - n is a mate it sees in n plies (n: from its
 // move, so its own mates are odd).
 /** @param {{ depth: number, rating: number, ms: number, pondered: boolean, book?: boolean }} search */
 function searchText({ depth, rating: score, ms, pondered, book = false }) {
 	const looked = book ? "Computer: played from its opening book. "
+		: depth == 0 ? "Computer: played a random move. "
 		: "Computer: looked " + plural(depth, "move") + " ahead in " + (ms / 1000).toFixed(1) + " s"
 		+ (pondered ? " (and on your turn)" : "") + ". ";
 	if (Math.abs(score) >= MATE - 1000) {
 		const moves = Math.ceil((MATE - Math.abs(score)) / 2);
-		return looked + (score > 0 ? "It sees checkmate for itself in " : "It sees that you can checkmate it in ") + plural(moves, "move") + ".";
+		return looked + (score > 0 ? "It can checkmate you in " : "You can checkmate it in ") + plural(moves, "move") + ".";
 	}
 	const pawns = -score / 100; // for you
 	const rating = Math.abs(pawns) < 0.5 ? "about even" : (pawns > 0 ? "+" : "") + pawns.toFixed(1) + " pawns for you";
-	return looked + "It rates the position " + rating + ".";
+	return looked + "The position is " + rating + ".";
 }
 
-export { drawComputer, searchText, COLOR_NAMES, LEVEL_NAMES };
+export { drawComputer, drawLevelChoice, chosenLevel, searchText, COLOR_NAMES, LEVEL_NAMES };

@@ -1049,6 +1049,39 @@ input:checked + .tabTitle {
     cursor: pointer;
 }
 
+/* The computer's level: a slider over its positions' names, each name a fifth of the width and the slider's ends
+   at the middle of the outer two */
+.level-choice > input {
+    display: block;
+    width: calc(80% + 1em);
+    margin: 0 auto 0.35em;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.level-labels {
+    display: flex;
+}
+
+.level-labels > span {
+    flex: 1 1 0;
+    text-align: center;
+    font-size: 0.9em;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+.level-labels > .chosen {
+    font-weight: bold;
+    color: var(--accent-text);
+}
+
+/* As tall as the longest level's, so that the button below stays put */
+.level-notes {
+    min-height: 9.5em;
+    padding-left: 1.25em;
+}
+
 .mp-join {
     display: flex;
     gap: var(--gap);

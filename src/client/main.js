@@ -14,6 +14,7 @@ import { normalizeCode } from "../shared/protocol.js";
 import { wakeServer, reloadOnServerRestart } from "./server-address.js";
 import { codeFromUrl, urlWithoutJoin, networkHost } from "./join-link.js";
 import { setNetworkHost } from "./multiplayer-view.js";
+import { drawLevelChoice, chosenLevel } from "./computer-view.js";
 
 // Opened from GitHub Pages: start the hosted multiplayer server waking now, so it's ready sooner
 wakeServer();
@@ -154,8 +155,17 @@ onClick("rulesClose", () => hideModal("rules"));
 onClick("cpPlay", () => {
 	tour.stop();
 	const value = name => /** @type {HTMLInputElement | null} */ (document.querySelector("input[name=" + name + "]:checked"))?.value;
-	game.startComputer({ color: value("cpColor") ?? "random", level: value("cpLevel") ?? "medium" });
+	game.startComputer({ color: value("cpColor") ?? "random", level: chosenLevel() });
 });
+dom.cp.slider.addEventListener("input", drawLevelChoice);
+dom.cp.levelLabels.addEventListener("click", e => { // (a level's name moves the slider to it)
+	const i = [...dom.cp.levelLabels.children].indexOf(/** @type {Element} */ (e.target));
+	if (i > -1) {
+		dom.cp.slider.value = String(i);
+		drawLevelChoice();
+	}
+});
+drawLevelChoice();
 onClick("cpLeave", () => {
 	showChoice({ text: "Stop playing the computer? This game will be lost, unless you have exported it.", yes: "Stop", no: "Keep playing" },
 		stop => {

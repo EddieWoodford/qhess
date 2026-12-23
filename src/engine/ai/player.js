@@ -18,7 +18,8 @@
 //   { type: "chosen", id, move, score, rating, depth, nodes, ms, pondered, book }
 //                                           move: the turn (applyMove's shape), or null if none; pondered: whether
 //                                           it carried on from pondering; book: whether it came from the opening
-//                                           book (book.js; depth is then the book's)
+//                                           book (book.js; depth is then the book's); score: as the level sees it;
+//                                           rating: for the player to see, the same for every level (see RATING)
 //   { type: "error", id, message }          the history couldn't be played, or the search failed
 //
 // Searches run a slice at a time (SLICE_MS), handing back between slices so that new messages are read.
@@ -37,12 +38,13 @@ import { applyMove } from "../game.js";
 import { getHistoryLines, parseMoveText } from "../notation.js";
 import { legalTurns } from "../turns.js";
 import { positionKey } from "../position-hash.js";
-import { Searcher, SearchJob, LEVELS } from "./search.js";
+import { Searcher, SearchJob, LEVELS, MATE } from "./search.js";
 import { loadBook } from "./book.js";
 import { evaluate } from "./evaluate.js";
 /** @typedef {import("../state.js").GameState} GameState */
 /** @typedef {import("../../shared/protocol.js").Move} Move */
 /** @typedef {import("./search.js").Level} Level */
+/** @typedef {import("./search.js").Choice} Choice */
 /** @typedef {{ type: "choose", id: number, history: string, level: string | Level } | { type: "ponder", history: string, level: string | Level }
  *   | { type: "staged", move: Move | null } | { type: "visible", visible: boolean } | { type: "stop" }} PlayerRequest */
 /** @typedef {{ type: "chosen", id: number, move: Move | null, score: number, rating: number, depth: number, nodes: number, ms: number, pondered: boolean, book: boolean }
@@ -51,6 +53,27 @@ import { evaluate } from "./evaluate.js";
 const SLICE_MS = 30;
 const PONDER_TURNS = 4;
 const PONDER_MS = 60000;
+
+// How the position is rated for the player (the who's-ahead bar) after a turn chosen without Expert's scoring
+// (freedom: evaluate.js), from the book or at random: a short search of its own, which the level never learns of.
+// Expert's own search is its rating.
+const RATING = { depth: 8, nodes: 4000, randomness: 0, quiescence: 4, freedom: true };
+
+// The search that rates the position after the turn `job` chose; null if its own rating will do, or the game is
+// over
+/** @param {SearchJob} job @param {Choice} choice */
+function ratingJob(job, choice) {
+	if ((job.freedom && !choice.book) || job.state.turnNumber == 0) { return null; }
+	const after = cloneState(job.state);
+	applyMove(after, choice.move);
+	return after.result ? null : new SearchJob(new Searcher(), after, RATING, () => 0.5);
+}
+
+// The opponent's rating of the position after a turn, as one for the side that played it (a mate is a ply further off)
+/** @param {number} rating */
+function ratingBefore(rating) {
+	return Math.abs(rating) >= MATE - 1000 ? Math.sign(rating) - rating : -rating;
+}
 
 class ComputerPlayer {
 	/**
@@ -65,7 +88,8 @@ class ComputerPlayer {
 		/** @type {string[]} */
 		this.lines = [];
 		this.state = createInitialState();
-		/** @type {{ id: number, job: SearchJob, pondered: boolean } | null} */
+		// rater: once the job has finished, the search that rates its turn (ratingJob)
+		/** @type {{ id: number, job: SearchJob, pondered: boolean, rater?: SearchJob | null } | null} */
 		this.current = null;
 		/**
 		 * Pondering: the searches of the answers to the opponent's turns, by the positionKey after the turn; their
@@ -220,21 +244,23 @@ class ComputerPlayer {
 
 	/** @param {NonNullable<ComputerPlayer["current"]>} current */
 	runChoice(current) {
-		let choice;
+		let choice, rated;
 		try {
 			choice = current.job.step(SLICE_MS);
+			if (choice && current.rater === undefined) { current.rater = ratingJob(current.job, choice); }
+			rated = current.rater?.step(SLICE_MS);
 		} catch (err) {
 			this.current = null;
 			this.post({ type: "error", id: current.id, message: err instanceof Error ? err.message : String(err) });
 			return;
 		}
-		if (choice === undefined) {
+		if (choice === undefined || (current.rater && rated === undefined)) {
 			this.schedule();
 			return;
 		}
 		this.current = null;
 		this.post({ type: "chosen", id: current.id, move: choice?.move ?? null, score: choice?.score ?? 0,
-			rating: choice?.rating ?? choice?.score ?? 0,
+			rating: rated ? ratingBefore(rated.rating ?? 0) : choice?.rating ?? choice?.score ?? 0,
 			depth: choice?.depth ?? 0, nodes: choice?.nodes ?? 0, ms: choice?.ms ?? 0, pondered: current.pondered,
 			book: choice?.book ?? false });
 	}

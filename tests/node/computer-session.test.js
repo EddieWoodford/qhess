@@ -7,8 +7,9 @@ import { ComputerSession, inPagePlayer } from "../../src/client/computer-session
 import { ComputerPlayer, PONDER_TURNS } from "../../src/engine/ai/player.js";
 import { createInitialState } from "../../src/engine/state.js";
 import { applyMove } from "../../src/engine/game.js";
-import { getHistoryLines } from "../../src/engine/notation.js";
+import { getHistoryLines, parseMoveText } from "../../src/engine/notation.js";
 import { legalTurns, blankMove } from "../../src/engine/turns.js";
+import { Searcher } from "../../src/engine/ai/search.js";
 import { move } from "./helpers.js";
 
 // Resolves once the session's state satisfies `done` (checked now, and on every change), or fails after a while
@@ -131,6 +132,22 @@ test("ComputerPlayer: answers with its id, catches up on a game, starts again on
 	assert.equal(replies[1].id, 2);
 	assert.equal(p.state.turnColor, "b");
 	assert.equal(p.lines.length, 2);
+});
+
+test("ComputerPlayer: a turn is rated for the player with Expert's scoring, not as its level sees it", async () => {
+	// (About: a search in slices may differ a little from one done at once)
+	for (const level of ["random", "easy", "medium"]) {
+		const { p, replies } = player();
+		const reply = await chosen(p, replies, 1, afterE7e5, level);
+		const after = createInitialState();
+		for (const line of getHistoryLines(afterE7e5)) {
+			const { turn, ...m } = parseMoveText(line);
+			applyMove(after, m);
+		}
+		assert.deepEqual(applyMove(after, reply.move), { ok: true });
+		const rated = new Searcher().chooseTurn(after, { depth: 8, nodes: 4000, randomness: 0, quiescence: 4, freedom: true }, () => 0.5);
+		assert.ok(Math.abs(reply.rating + (rated?.rating ?? 0)) < 60, level + ": " + reply.rating + " v " + -(rated?.rating ?? 0));
+	}
 });
 
 test("ComputerPlayer: stop, or a newer question, means no answer to the old one", async () => {

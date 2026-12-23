@@ -343,12 +343,14 @@
                                 <label><input type="radio" name="cpColor" value="random" checked> Random</label>
                             </div>
                             <h3>Level</h3>
-                            <div class="mp-colors" role="radiogroup" aria-label="Level">
-                                <label title="Looks one move ahead, and plays some poor moves"><input type="radio" name="cpLevel" value="easy"> Easy</label>
-                                <label title="Looks two moves ahead"><input type="radio" name="cpLevel" value="medium" checked> Medium</label>
-                                <label title="Thinks for up to three seconds a move"><input type="radio" name="cpLevel" value="hard"> Hard</label>
-                                <label title="Plays its first moves from a book worked out beforehand, then thinks for up to five seconds a move"><input type="radio" name="cpLevel" value="expert"> Expert</label>
+                            <!-- computer-view.js LEVEL_NAMES, in order; what the chosen one does goes in the list -->
+                            <div class="level-choice">
+                                <input type="range" id="cpLevelSlider" min="0" max="4" step="1" value="2" aria-label="Level" aria-describedby="cpLevelNotes">
+                                <div class="level-labels" id="cpLevelLabels" aria-hidden="true">
+                                    <span>Random</span><span>Easy</span><span>Medium</span><span>Hard</span><span>Expert</span>
+                                </div>
                             </div>
+                            <ul class="mp-note level-notes" id="cpLevelNotes"></ul>
                             <div class="button-row">
                                 <button class="historyButton" id="cpPlay">Play the computer</button>
                             </div>
