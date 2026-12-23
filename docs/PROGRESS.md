@@ -20,7 +20,11 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   52.0 +-6.7, stage (the one tried and put back) 51.0 +-6.9, swarm 51.0 +-8.0.
 - The best two on new openings at 12000 positions, 60 games each: **freedom 80.0 +-9.2**, stageBig 59.2 +-10.9.
 - freedom: +10 for each type each uncaptured piece could still be, instead of the KNOWN_WEIGHT bonus. Its variations
-  (freedomValue: types by their value, the user's idea; Half; Double; All; Kept) are being played.
+  (freedomValue: types by their value, the user's idea; Half; Double; All; Kept) were part played when the PC was
+  turned off. Every game is in tools/reveal-results/; to carry on (only the missing games are played):
+  `node tools/reveal-tests.js match tools/reveal-results/variants.jsonl 50 3000 0 1 freedomValue,freedomHalf,freedomDouble,freedomAll,freedomKept`
+  `node tools/reveal-tests.js match tools/reveal-results/variants2.jsonl 90 3000 50 1 freedom,freedomValue,freedomHalf,freedomDouble,freedomAll,freedomKept`
+  Then: the best one near Expert's real 5 s a turn, before the user decides.
 - If evaluate.js changes, the book has the old scoring: a rebuild (5 to 9 hours) is the user's decision too.
 
 ## Who's-ahead bar steadied (2026-12-23)
