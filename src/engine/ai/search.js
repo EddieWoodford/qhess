@@ -20,7 +20,7 @@ import { bookChoice } from "./book.js";
 /** @typedef {import("../turns.js").Turn} Turn */
 /** @typedef {import("../../shared/protocol.js").Move} Move */
 /** @typedef {import("./book.js").Book} Book */
-/** @typedef {{ depth: number, timeMs?: number, nodes?: number, randomness: number, quiescence?: number, exact?: number, book?: boolean }} Level */
+/** @typedef {{ depth: number, timeMs?: number, nodes?: number, randomness: number, quiescence?: number, exact?: number, book?: boolean, freedom?: boolean }} Level */
 
 // A mate is worth this, less the plies it takes (so a nearer mate scores higher)
 const MATE = 100000;
@@ -32,13 +32,14 @@ const INFINITY = 1e9;
 // quiescence: where the search ends, follow up to this many plies of captures anywhere (so that a capture isn't
 // scored without its recapture, nor a position with a piece left hanging as if it were safe); exact: how many of
 // the best root turns get an exact score (default 1, or all with randomness; the rest only "no better than
-// those"); book: play from the Searcher's opening book (book.js) where it has the position
+// those"); book: play from the Searcher's opening book (book.js) where it has the position; freedom: score positions
+// by what the pieces could still be (evaluate.js)
 /** @type {Record<string, Level>} */
 const LEVELS = {
 	easy: { depth: 1, randomness: 150 },
 	medium: { depth: 2, randomness: 0 },
 	hard: { depth: 8, timeMs: 3000, randomness: 0, quiescence: 4 },
-	expert: { depth: 8, timeMs: 5000, randomness: 0, quiescence: 4, book: true },
+	expert: { depth: 8, timeMs: 5000, randomness: 0, quiescence: 4, book: true, freedom: true },
 };
 
 // "Late": the side to move declares potential checks only once the opponent has at most this many pieces that
@@ -160,6 +161,7 @@ class Searcher {
 		this.deadline = null;
 		this.nodeLimit = Infinity; // STOP once nodes reaches it (a SearchJob's positions budget)
 		this.quiescence = 0; // the level's
+		this.freedom = false; // likewise
 		/** @type {Book | null} */
 		this.book = null; // the opening book, for levels that use one (whoever makes the Searcher loads it)
 	}
@@ -177,13 +179,14 @@ class Searcher {
 	}
 
 	// Get ready to search for `state`'s side to move: what it remembers depends on whose side it's on (who declares
-	// potential checks how)
+	// potential checks how), and on how the level scores positions
 	/** @param {GameState} state */
-	startSearch(state) {
-		if (this.color != state.turnColor) {
+	startSearch(state, freedom = false) {
+		if (this.color != state.turnColor || this.freedom != freedom) {
 			this.table.clear();
 			this.turnLists.clear();
 			this.color = state.turnColor;
+			this.freedom = freedom;
 		}
 		this.nodes = 0;
 		this.deadline = null;
@@ -275,7 +278,7 @@ class Searcher {
 	/** @param {GameState} state @param {number} alpha @param {number} beta @param {number} left @returns {number} */
 	quiesce(state, alpha, beta, left) {
 		this.countNode();
-		const standing = evaluate(state);
+		const standing = evaluate(state, this.freedom);
 		if (left == 0 || standing >= beta) { return standing; }
 		alpha = Math.max(alpha, standing);
 		let best = standing;
@@ -365,7 +368,7 @@ class Searcher {
 	/** @param {Turn[]} turns @param {number | undefined} best @param {number} ply */
 	ordered(turns, best, ply) {
 		const killers = this.killers[ply] ?? [];
-		const rank = turn => turn.key === best ? INFINITY : killers.some(k => k.key === turn.key) ? MATE : -evaluate(turn.after);
+		const rank = turn => turn.key === best ? INFINITY : killers.some(k => k.key === turn.key) ? MATE : -evaluate(turn.after, this.freedom);
 		return turns.map(turn => ({ turn, rank: rank(turn) })).sort((a, b) => b.rank - a.rank).map(r => r.turn);
 	}
 }
@@ -377,7 +380,7 @@ class Searcher {
 class SearchJob {
 	/** @param {Searcher} searcher @param {GameState} state @param {string | Level} level @param {() => number} rng */
 	constructor(searcher, state, level, rng = Math.random) {
-		const { depth, timeMs, nodes, randomness, quiescence = 0, exact = randomness > 0 ? Infinity : 1, book = false }
+		const { depth, timeMs, nodes, randomness, quiescence = 0, exact = randomness > 0 ? Infinity : 1, book = false, freedom = false }
 			= typeof level == "string" ? LEVELS[level] : level;
 		this.searcher = searcher;
 		this.state = state;
@@ -409,7 +412,7 @@ class SearchJob {
 			// (from the book: no search)
 		} else {
 			this.choice = undefined;
-			searcher.startSearch(state);
+			searcher.startSearch(state, freedom);
 			const turns = shuffled(searcher.turnsOf(state, positionKey(state), Infinity), rng);
 			this.scored = turns.map(turn => ({ turn, score: 0 }));
 			if (turns.length == 0) { this.choice = null; }

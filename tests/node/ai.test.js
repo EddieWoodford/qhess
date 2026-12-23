@@ -64,12 +64,13 @@ test("evaluation: captured pieces are valued together, as they can't both have b
 	assert.ok(Math.abs(lost - 1120) < 40, "lost " + lost + " (an estimate: see lostValue)");
 });
 
-test("evaluation: showing where the queen is costs freedom; losing a known queen or rook costs its worth", () => {
+test("evaluation: finding out a piece is a queen gains only a little, or with freedom costs some; losing a known queen or rook costs its worth", () => {
 	const start = createInitialState();
-	const before = evaluate(start);
+	const before = evaluate(start), freeBefore = evaluate(start, true);
 	const e2 = at(start, "e2");
-	e2.removewaves("KBNRP"); // White's e2 is the queen: five types fewer (Black to move: better for Black)
-	assert.equal(evaluate(start) - before, 100);
+	e2.removewaves("KBNRP"); // White's e2 is the queen (Black to move: worse for Black)
+	assert.ok(before - evaluate(start) > 0 && before - evaluate(start) < 200, "worth " + (before - evaluate(start)));
+	assert.equal(evaluate(start, true) - freeBefore, 100); // (five types fewer)
 	// From a game where Hard gave a queen-or-rook for a pawn's worth: 1w. a2xa7 (QR), 1b. b8xa7
 	const state = createInitialState();
 	for (const line of ["0b.", "1w. (KQBNRP)a2xa7(QR)", "1b. (KQBNRP)b8xa7(KQBP)"]) {
@@ -77,6 +78,22 @@ test("evaluation: showing where the queen is costs freedom; losing a known queen
 		assert.deepEqual(applyMove(state, move), { ok: true }, line);
 	}
 	assert.ok(evaluate(state) < -300, "White to move should be well down, is " + evaluate(state));
+});
+
+test("only Expert scores positions by freedom, and a Searcher forgets the scores of the other way", () => {
+	assert.deepEqual(Object.keys(LEVELS).filter(name => LEVELS[name].freedom), ["expert"]);
+	const state = createInitialState();
+	for (const line of ["0b.", "1w. (KQBNRP)a2xa7(QR)", "1b. (KQBNRP)b8xa7(KQBP)"]) {
+		const { turn, ...move } = parseMoveText(line);
+		assert.deepEqual(applyMove(state, move), { ok: true }, line);
+	}
+	const level = { depth: 2, randomness: 0 }, free = { ...level, freedom: true };
+	const choose = (searcher, l) => { const c = searcher.chooseTurn(state, l, () => 0.5); return [c.move, c.score]; };
+	const both = new Searcher();
+	const old = choose(both, level);
+	assert.deepEqual(choose(both, free), choose(new Searcher(), free));
+	assert.notEqual(old[1], choose(new Searcher(), free)[1]);
+	assert.deepEqual(choose(both, level), old);
 });
 
 test("a positions budget: the search stops at it, and the same position gets the same answer", () => {

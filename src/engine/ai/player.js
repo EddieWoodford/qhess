@@ -163,7 +163,7 @@ class ComputerPlayer {
 		if (state.result !== null || state.turnNumber == 0) { return; } // (move 0: the computer moves straight away)
 		const turns = legalTurns(state, { potentialChecks: this.searcher.potentialChecks(state), results: false });
 		// The score for the computer, to move after the turn: the opponent wants it low
-		const forComputer = turn => this.searcher.table.get(turn.key)?.score ?? evaluate(turn.after);
+		const forComputer = turn => this.searcher.table.get(turn.key)?.score ?? evaluate(turn.after, this.searcher.freedom);
 		const likeliest = turns.map(turn => ({ turn, score: forComputer(turn) }))
 			.sort((a, b) => a.score - b.score).slice(0, PONDER_TURNS).map(t => t.turn);
 		this.pondering = { state, level, jobs: new Map(), order: [], staged: null, started: performance.now(), next: 0 };

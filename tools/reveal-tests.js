@@ -1,6 +1,6 @@
 // Experiments on what revealing a strong piece early costs, by self-play (Hard's search on a positions budget, never
-// the opening book). All against the scoring from before them (IDEAS.old), though evaluate.js has freedomDouble now,
-// so that later games can be added to the saved ones. Each run writes one JSON line per game and carries on from what its file already has.
+// the opening book). All against evaluate.js without `freedom` (Expert's scoring now, which is freedomDouble), so
+// that later games can be added to the saved ones. Each run writes one JSON line per game and carries on from what its file already has.
 //
 //   node tools/reveal-tests.js cost  OUT.jsonl openings nodes [part parts names]
 //     What a reveal costs by itself. From a sensible opening, one side has something done to it, at no cost in time:
@@ -21,7 +21,8 @@ import { createInitialState, cloneState, getPieces } from "../src/engine/state.j
 import { applyMove, refreshChecks } from "../src/engine/game.js";
 import { updateOptionsFromEntanglement } from "../src/engine/entanglement.js";
 import { blankMove } from "../src/engine/turns.js";
-import { lostValue } from "../src/engine/ai/evaluate.js";
+import { Searcher } from "../src/engine/ai/search.js";
+import { evaluate, lostValue } from "../src/engine/ai/evaluate.js";
 /** @typedef {import("../src/engine/state.js").GameState} GameState */
 /** @typedef {import("../src/engine/piece.js").Piece} Piece */
 
@@ -43,16 +44,13 @@ const TREATMENTS = {
 	pawn: { pick: p => home(p) && could(p, "QRP"), lose: "KQBNR", capture: true },
 };
 
-// Scoring ideas: what replaces evaluate.js's FREEDOM_BONUS line for each piece (theirs: the opponent's pieces)
-const CURRENT_LINE = "score += FREEDOM_BONUS * typesOf(bits);";
+// Scoring ideas: what replaces evaluate.js's KNOWN_WEIGHT line for each piece (theirs: the opponent's pieces)
 const KNOWN_LINE = "score += KNOWN_WEIGHT * (valueOfBits(bits) - UNKNOWN_VALUE);";
 const known = weight => "score += (" + weight + ") * (valueOfBits(bits) - UNKNOWN_VALUE);";
 // worths: of each type a piece could be, P, R, N, B, Q, K
 const free = worths => "score += freedomOf(bits, " + JSON.stringify(worths) + ");";
 /** @type {Record<string, string>} */
 const IDEAS = {
-	// A bonus for pieces known to be strong: what the others play against
-	old: KNOWN_LINE,
 	// No worth in knowing a piece is strong until the opponent's pieces are settled, then as now
 	neutral: known("0.25 * (1 - unsettled(theirs))"),
 	// A penalty early on, turning into today's bonus; small, and large
@@ -78,7 +76,6 @@ const IDEAS = {
 };
 const CAPTURED_LINE = "if (piece.captured > -1) { continue; }";
 const HELPERS = `
-const KNOWN_WEIGHT = 0.25, UNKNOWN_VALUE = valueOfBits(0xFFFF);
 function freedomOf(bits, worths) {
 	let types = 0, sum = 0;
 	for (let b = bits; b; b &= b - 1) { types |= 1 << TYPE[31 - Math.clz32(b & -b)]; }
@@ -104,9 +101,9 @@ function chasers(piece, pieces) {
 }
 `;
 
-// A copy of the engine with evaluate.js changed to an idea
-/** @param {string} idea @returns {Promise<{ Searcher: typeof import("../src/engine/ai/search.js").Searcher, evaluate: (state: GameState) => number }>} */
-async function engineOf(idea) {
+// A copy of the engine with evaluate.js changed to an idea: its Searcher
+/** @param {string} idea @returns {Promise<typeof Searcher>} */
+async function searcherOf(idea) {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "qhess-" + idea + "-"));
 	const src = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "src", "engine");
 	fs.cpSync(src, path.join(dir, "engine"), { recursive: true });
@@ -114,22 +111,20 @@ async function engineOf(idea) {
 	const file = path.join(dir, "engine", "ai", "evaluate.js");
 	let code = fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
 	for (const [from, to] of [
-		[CURRENT_LINE, IDEAS[idea]],
+		[KNOWN_LINE, IDEAS[idea]],
 		[CAPTURED_LINE, idea == "freedomKept" ? "if (piece.captured > -1) { const bits = piece.optionBits; " + IDEAS[idea] + " continue; }" : CAPTURED_LINE],
-		["function sideScore(pieces, lost, losing) {", HELPERS + "function sideScore(pieces, lost, losing, theirs) {"],
-		["myLost - theirLost >= WINNING)", "myLost - theirLost >= WINNING, theirs)"],
-		["theirLost - myLost >= WINNING)", "theirLost - myLost >= WINNING, mine)"],
+		["function sideScore(pieces, lost, losing, freedom) {", HELPERS + "function sideScore(pieces, lost, losing, freedom, theirs) {"],
+		["myLost - theirLost >= WINNING, freedom)", "myLost - theirLost >= WINNING, freedom, theirs)"],
+		["theirLost - myLost >= WINNING, freedom)", "theirLost - myLost >= WINNING, freedom, mine)"],
 	]) {
 		if (code.split(from).length != 2) { throw new Error("evaluate.js has changed: can't find " + from); }
 		code = code.replace(from, () => to);
 	}
 	fs.writeFileSync(file, code);
-	const { Searcher } = await import(pathToFileURL(path.join(dir, "engine", "ai", "search.js")).href);
-	const { evaluate } = await import(pathToFileURL(file).href);
+	const module = await import(pathToFileURL(path.join(dir, "engine", "ai", "search.js")).href);
 	fs.rmSync(dir, { recursive: true, force: true }); // (loaded: no longer needed)
-	return { Searcher, evaluate };
+	return module.Searcher;
 }
-const { Searcher, evaluate } = await engineOf("old");
 
 // Seeded random numbers, so that every game can be played again
 function random(seed) {
@@ -183,7 +178,7 @@ function treated(from, name, color, rng) {
 }
 
 // Play on: White's score (1, 0.5 or 0), and how it ended
-/** @param {GameState} state @param {{ w: InstanceType<typeof Searcher>, b: InstanceType<typeof Searcher> }} players @param {number} nodes */
+/** @param {GameState} state @param {{ w: Searcher, b: Searcher }} players @param {number} nodes */
 function playOut(state, players, nodes, rng) {
 	const lead = () => lostValue(getPieces(state, "b")) - lostValue(getPieces(state, "w"));
 	let ply = 0, decided = 0;
@@ -232,10 +227,10 @@ if (mode == "report") {
 	const [openings, nodes, part = 0, parts = 1] = rest.slice(0, 4).map(Number);
 	const done = new Set(fs.existsSync(out) ? fs.readFileSync(out, "utf8").trim().split("\n").filter(Boolean)
 		.map(line => JSON.parse(line)).map(g => [g.name, g.seed, g.color].join()) : []);
-	const names = rest[4]?.split(",") ?? Object.keys(mode == "cost" ? TREATMENTS : IDEAS).filter(name => name != "old");
+	const names = rest[4]?.split(",") ?? Object.keys(mode == "cost" ? TREATMENTS : IDEAS);
 	/** @type {Record<string, typeof Searcher>} */
 	const Ideas = {};
-	if (mode == "match") { for (const name of names) { Ideas[name] = (await engineOf(name)).Searcher; } }
+	if (mode == "match") { for (const name of names) { Ideas[name] = await searcherOf(name); } }
 	for (let seed = 1 + part; seed <= openings; seed += parts) {
 		const start = opening(random(seed));
 		for (const name of names) {

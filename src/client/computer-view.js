@@ -7,7 +7,7 @@
 // and #cpSearch, under it: what the search for its last move found (searchText).
 
 import { dom, setVisible } from "./dom.js";
-import { MATE } from "../engine/ai/search.js";
+import { MATE, LEVELS } from "../engine/ai/search.js";
 import { evaluate } from "../engine/ai/evaluate.js";
 
 const COLOR_NAMES = { w: "White", b: "Black" };
@@ -54,7 +54,8 @@ function whiteLead(view, live) {
 		return cp.color == "b" ? cp.search.rating : -cp.search.rating; // (cp.color: yours; the rating: for the computer)
 	}
 	const state = live ? view.before ?? game : game;
-	return state.turnColor == "w" ? evaluate(state) : -evaluate(state);
+	const score = evaluate(state, LEVELS[cp.level].freedom); // (as the level scores it)
+	return state.turnColor == "w" ? score : -score;
 }
 
 const plural = (n, word) => n + " " + word + (n == 1 ? "" : "s");
