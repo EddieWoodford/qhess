@@ -4,12 +4,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ComputerSession, inPagePlayer } from "../../src/client/computer-session.js";
-import { ComputerPlayer, PONDER_TURNS, RATING } from "../../src/engine/ai/player.js";
+import { ComputerPlayer, PONDER_TURNS, RATING, SLICE_WORK } from "../../src/engine/ai/player.js";
 import { createInitialState } from "../../src/engine/state.js";
 import { applyMove } from "../../src/engine/game.js";
 import { getHistoryLines, parseMoveText } from "../../src/engine/notation.js";
 import { legalTurns, blankMove } from "../../src/engine/turns.js";
-import { Searcher } from "../../src/engine/ai/search.js";
+import { Searcher, SearchJob } from "../../src/engine/ai/search.js";
 import { move } from "./helpers.js";
 
 // Resolves once the session's state satisfies `done` (checked now, and on every change), or fails after a while
@@ -135,7 +135,6 @@ test("ComputerPlayer: answers with its id, catches up on a game, starts again on
 });
 
 test("ComputerPlayer: a turn is rated for the player with Expert's scoring, not as its level sees it", async () => {
-	// (About: a search in slices may differ a little from one done at once)
 	for (const level of ["random", "easy", "medium"]) {
 		const { p, replies } = player();
 		const reply = await chosen(p, replies, 1, afterE7e5, level);
@@ -145,8 +144,11 @@ test("ComputerPlayer: a turn is rated for the player with Expert's scoring, not 
 			applyMove(after, m);
 		}
 		assert.deepEqual(applyMove(after, reply.move), { ok: true });
-		const rated = new Searcher().chooseTurn(after, RATING, () => 0.5);
-		assert.ok(Math.abs(reply.rating + (rated?.rating ?? 0)) < 60, level + ": " + reply.rating + " v " + -(rated?.rating ?? 0));
+		// (In the same slices as the player: all at once may find a different rating. A mate is a ply further off.)
+		const job = new SearchJob(new Searcher(), after, RATING, () => 0.5);
+		let rated;
+		while ((rated = job.step(SLICE_WORK)) === undefined) { /* until done */ }
+		assert.ok(Math.abs(reply.rating + (rated?.rating ?? 0)) <= 1, level + ": " + reply.rating + " v " + -(rated?.rating ?? 0));
 	}
 });
 
