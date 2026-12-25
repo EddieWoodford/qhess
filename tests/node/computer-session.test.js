@@ -234,7 +234,7 @@ test("pondering: the opponent's likeliest turns are pondered unstaged, and answe
 
 test("pondering: a level is held to its work limit, however long the opponent takes", async () => {
 	// The limit is too small for depth 2
-	const level = { depth: 2, work: 600, randomness: 0, quiescence: 4 };
+	const level = { depth: 2, work: 900, randomness: 0, quiescence: 4 };
 	const fresh = player();
 	const freshReply = await chosen(fresh.p, fresh.replies, 1, afterE7e5, level);
 	assert.ok(freshReply.depth < 2, "depth " + freshReply.depth + " on its limit");

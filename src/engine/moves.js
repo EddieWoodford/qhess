@@ -1,6 +1,6 @@
 "use strict";
 
-// Where a piece could move. Pure functions of the game state; no page code.
+// Where a piece could move. Pure functions of the game state (but for squaresLooked); no page code.
 // Coordinates are [row, column], with row 0 = rank 8: White's pieces move towards row 0.
 
 import { isequal, isValidCoord, ismember } from "./utils.js";
@@ -12,6 +12,10 @@ const KING_STEPS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0]
 const ROOK_LINES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const BISHOP_LINES = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
 const KNIGHT_JUMPS = [[2, 1], [2, -1], [-2, 1], [-2, -1], [1, 2], [1, -2], [-1, 2], [-1, -2]];
+
+// How many squares getPotentialMoves has looked at along the lines, steps and jumps: with state.js copiesMade, the
+// computer opponent's measure of work (search.js Level work)
+let squaresLooked = 0;
 
 // The destinations the piece on `coords` could move to as every one of its waves (types): the squares it is
 // certain to be able to reach, whichever it turns out to be.
@@ -43,6 +47,7 @@ function getPotentialMoves(state, coords, waves) {
 
 	// One step or jump: onto any square that isn't one of its own pieces
 	const step = (/** @type {number[]} */ [dr, dc]) => {
+		squaresLooked++;
 		const to = [r + dr, c + dc];
 		if (isValidCoord(to) && at(to)?.color != piece.color) {
 			moves.push(to);
@@ -51,6 +56,7 @@ function getPotentialMoves(state, coords, waves) {
 	// Along a line: up to the first piece in the way, taking it if it's the opponent's
 	const slide = (/** @type {number[]} */ [dr, dc]) => {
 		for (let to = [r + dr, c + dc]; isValidCoord(to); to = [to[0] + dr, to[1] + dc]) {
+			squaresLooked++;
 			const target = at(to);
 			if (target?.color == piece.color) {
 				break;
@@ -111,4 +117,4 @@ function enPassantVictim(state, coords, color) {
 	return piece !== null && piece.color == state.epColor && piece.waves().includes("P") ? piece : null;
 }
 
-export { getPotentialMoves, getCertainMoves, enPassantVictim };
+export { squaresLooked, getPotentialMoves, getCertainMoves, enPassantVictim };

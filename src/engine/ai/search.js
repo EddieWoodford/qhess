@@ -14,7 +14,7 @@ import { applyMove } from "../game.js";
 import { positionKey } from "../position-hash.js";
 import { evaluate, valueOfBits, materialLead, WINNING } from "./evaluate.js";
 import { getMoveDestinations } from "../castling.js";
-import { getPotentialMoves } from "../moves.js";
+import { getPotentialMoves, squaresLooked } from "../moves.js";
 import { bookChoice } from "./book.js";
 /** @typedef {import("../state.js").GameState} GameState */
 /** @typedef {import("../turns.js").Turn} Turn */
@@ -27,10 +27,11 @@ const MATE = 100000;
 const INFINITY = 1e9;
 
 // depth: plies to search to (iteratively deepening up to it; 0: no search, every turn is as good); work: stop
-// deepening after this much (the depth reached so far is kept; the first always finishes). Work is counted in
-// copies of the position made to try a turn on (state.js copiesMade), not in time, so that a level is as strong on a
-// slow or busy computer, only slower. Of the operations tried as a measure, copies kept the steadiest pace through
-// a game: 40,000 to 50,000 a second on a 2018 laptop (positions searched varied far more, being dearer early on);
+// deepening after this much (the depth reached so far is kept; the first always finishes). Work is
+// copies of the position made to try a turn on (state.js copiesMade), plus the squares looked at to find moves
+// (moves.js squaresLooked), SQUARES_A_COPY of them counting as a copy: not time, so that a level is as strong on a
+// slow or busy computer, only slower. This keeps a steady pace through a game, within about 6%: 57,000 a second on a
+// 2018 laptop. (By copies alone, open boards were up to 4 times as slow.)
 // nodes: likewise, after searching this many positions (only for tools/reveal-tests.js, whose saved games were
 // played so); randomness: play any turn scoring within this many centipawns of the best, at random;
 // quiescence: where the search ends, follow up to this many plies of captures anywhere (so that a capture isn't
@@ -43,8 +44,8 @@ const LEVELS = {
 	random: { depth: 0, randomness: Infinity },
 	easy: { depth: 1, randomness: 150 },
 	medium: { depth: 2, randomness: 0 },
-	hard: { depth: 8, work: 150000, randomness: 0, quiescence: 4 },
-	expert: { depth: 8, work: 250000, randomness: 0, quiescence: 4, book: true, freedom: true },
+	hard: { depth: 8, work: 200000, randomness: 0, quiescence: 4 },
+	expert: { depth: 8, work: 350000, randomness: 0, quiescence: 4, book: true, freedom: true },
 };
 
 // "Late": the side to move declares potential checks only once the opponent has at most this many pieces that
@@ -149,6 +150,10 @@ function steadyRating(score, before) {
 	return before === null || mate(score) || mate(before) ? score : (score + before) / 2;
 }
 
+// The work done so far (see Level work)
+const SQUARES_A_COPY = 256; // (a power of 2, so that sums and differences of work are exact)
+const workDone = () => copiesMade + squaresLooked / SQUARES_A_COPY;
+
 // A search that remembers what it has found between turns (the table of positions, and the turns of positions
 // near the root), for one side: make one per computer opponent.
 class Searcher {
@@ -162,8 +167,8 @@ class Searcher {
 		/** @type {{ key: number, move: Move }[][]} */
 		this.killers = []; // for each ply, the last two turns that cut the search off there
 		this.nodes = 0;
-		// STOP once copiesMade or nodes reaches these (set by a SearchJob)
-		this.copyLimit = Infinity;
+		// STOP once workDone() or nodes reaches these (set by a SearchJob)
+		this.workLimit = Infinity;
 		this.nodeLimit = Infinity;
 		this.quiescence = 0; // the level's
 		this.freedom = false; // likewise
@@ -194,7 +199,7 @@ class Searcher {
 			this.freedom = freedom;
 		}
 		this.nodes = 0;
-		this.copyLimit = Infinity;
+		this.workLimit = Infinity;
 		this.nodeLimit = Infinity;
 		this.killers = [];
 	}
@@ -270,7 +275,7 @@ class Searcher {
 	// Count a position searched, and stop if the work is used up
 	countNode() {
 		this.nodes++;
-		if (copiesMade >= this.copyLimit || this.nodes >= this.nodeLimit) { throw STOP; }
+		if (workDone() >= this.workLimit || this.nodes >= this.nodeLimit) { throw STOP; }
 	}
 
 	// The score of `state` for its side to move once the captures and promotions are played out, up to `left` plies
@@ -428,23 +433,23 @@ class SearchJob {
 		if (this.choice !== undefined) { return this.choice; }
 		const searcher = this.searcher;
 		searcher.quiescence = this.quiescence;
-		const sliceEnd = copiesMade + sliceWork;
+		const sliceEnd = workDone() + sliceWork;
 		while (this.depth < this.maxDepth) {
 			const d = this.depth + 1;
 			// The first depth always finishes, so there is always a turn to play
-			const copiesBefore = copiesMade, nodesBefore = searcher.nodes;
-			const workEnd = d > 1 ? copiesBefore + this.maxWork - this.work : Infinity;
+			const workBefore = workDone(), nodesBefore = searcher.nodes;
+			const workEnd = d > 1 ? workBefore + this.maxWork - this.work : Infinity;
 			searcher.nodeLimit = d > 1 ? nodesBefore + this.maxNodes - this.nodes : Infinity;
 			try {
 				this.searchDepth(d, sliceEnd, workEnd);
 			} catch (err) {
 				if (err !== STOP) { throw err; }
-				if (copiesMade < workEnd && searcher.nodes < searcher.nodeLimit) { return undefined; } // only the slice is over
+				if (workDone() < workEnd && searcher.nodes < searcher.nodeLimit) { return undefined; } // only the slice is over
 				break;
 			} finally {
-				this.work += copiesMade - copiesBefore;
+				this.work += workDone() - workBefore;
 				this.nodes += searcher.nodes - nodesBefore;
-				searcher.copyLimit = searcher.nodeLimit = Infinity;
+				searcher.workLimit = searcher.nodeLimit = Infinity;
 			}
 			if (Math.abs(this.scored[0].score) >= MATE - this.maxDepth) { break; } // a mate: no need to look deeper
 		}
@@ -452,7 +457,7 @@ class SearchJob {
 	}
 
 	// Score every root turn to depth `d`, carrying on from those already scored at it (in the previous depth's
-	// order, best first), stopping (STOP) once copiesMade is at `sliceEnd`. Always scores at least one turn first, unless
+	// order, best first), stopping (STOP) once workDone() is at `sliceEnd`. Always scores at least one turn first, unless
 	// `workEnd` (the level's limit) comes, so that each slice gets somewhere, however short. The best `exact` turns' scores are
 	// exact; each later turn is only asked whether it beats the worst of them (a null window).
 	/** @param {number} d @param {number} sliceEnd @param {number} workEnd */
@@ -461,8 +466,8 @@ class SearchJob {
 		const first = this.partial.length;
 		for (let i = first; i < order.length; i++) {
 			const turn = order[i];
-			this.searcher.copyLimit = i == first ? workEnd : Math.min(sliceEnd, workEnd);
-			if (i > first && copiesMade >= sliceEnd) { throw STOP; }
+			this.searcher.workLimit = i == first ? workEnd : Math.min(sliceEnd, workEnd);
+			if (i > first && workDone() >= sliceEnd) { throw STOP; }
 			// alpha: the exact-th best score so far (-INFINITY until that many are scored)
 			const alpha = this.partial.length < this.exact ? -INFINITY
 				: this.partial.map(s => s.score).sort((a, b) => b - a)[this.exact - 1];

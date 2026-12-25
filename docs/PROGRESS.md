@@ -10,15 +10,28 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   github-pages", half a second after the upload succeeded: GitHub's lag, not the code. pages.yml now waits 20 s and
   deploys once more if the first try fails.
 
+## Elo ratings of the levels (2026-12-25)
+- tools/elo.js: ratings fitted to all the games at once, Random = 0 (the user's choice), with 95% margins; in
+  `ai-match.js report`. A clean sweep gives no finite gap, so neighbours get one imaginary draw each, and ratings that
+  rest on it show as "?".
+- The levels sweep each other, so ai-match.js BOTS has in-between bots (easy-50, hard-12k...: only in the tool, not the
+  game). `ladder` plays each against the two next to it in LADDER. Append new BOTS at the end (their index seeds games).
+- First run, 144 games, every pair of levels, **with the first work measure** (tools/level-results/games.jsonl; don't add
+  to it): each level swept all below it, 14-0 or 16-0, but for Easy v Random 9-1-4 and Expert v Hard 15-1.
+- The ladder, with the measure now in: tools/level-results/ladder.jsonl (started 2026-12-25, overnight; it began with
+  the first run's games between Random, Easy and Medium, which have no work limit). To carry on, when the user asks:
+  `node tools/ai-match.js ladder tools/level-results/ladder.jsonl HOURS`. Changing a level or bot makes its games stale.
+
 ## Levels think by work, not time (2026-12-25)
 - The user's wish: a level's strength mustn't depend on the CPU's load. Level `work` (search.js) replaces timeMs: Hard
-  150000, Expert 250000. The unit is a copy of the position made to try a turn on (state.js `copiesMade`): 40000 to
-  50000 a second on this PC, so about the old 3 s and 5 s. Rate's spread over the stages of a game: copies 20%,
-  applyMove 27%, positions searched 34%. Still a first pass: a slow device takes longer (no time cap).
-- Slices too (player.js SLICE_WORK 1500, was 30 ms), as where a search is cut decides what is searched again.
+  200000, Expert 350000, about 3.5 s and 6 s on this PC (57000 a second); no time cap, so a slow device takes longer.
+- The unit: copies of the position made (state.js `copiesMade`) + squares looked at to find moves (moves.js
+  `squaresLooked`) / 256 (a power of 2, to be exact). First it was copies alone (150000, 250000), but won endgames on
+  an open board took up to 4 times as long (37 s a turn). Rate's spread over 26 full turns: 52% before, 6% now.
+- Slices too (player.js SLICE_WORK 2000, was 30 ms), as where a search is cut decides what is searched again.
 - Pondering counts towards the same limit: the answer comes sooner but no stronger (before, it was extra time, up to
   60 s). It still leaves its scores in the shared table, a small effect. PONDER_MS and startClock are gone.
-- Level `nodes` (positions) stays only for tools/reveal-tests.js, so its saved games replay. RATING: work 10000.
+- Level `nodes` (positions) stays only for tools/reveal-tests.js, so its saved games replay. RATING: work 14000.
 - tools/ai-match.js: now a tournament between the levels, resumable, no clock (see its top).
 
 ## Random level, the level slider, one rating for every level (2026-12-23)

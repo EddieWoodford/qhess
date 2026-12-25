@@ -71,7 +71,7 @@ function createInitialState() {
 	return state;
 }
 
-// How many copies cloneState has made: the computer opponent's measure of work (search.js Level work)
+// How many copies cloneState has made: part of the computer opponent's measure of work (search.js Level work)
 let copiesMade = 0;
 
 // An independent copy of the game state: changing the copy (making a move on it) leaves the original as it was

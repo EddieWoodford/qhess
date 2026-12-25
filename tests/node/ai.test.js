@@ -31,7 +31,7 @@ function exampleBefore(name, plies) {
 
 // Play the computer's choice on a copy: the state after it
 // Hard with less work a turn, for quicker tests
-const HARD = { ...LEVELS.hard, work: 60000 };
+const HARD = { ...LEVELS.hard, work: 85000 };
 
 function played(state, level, rng = mulberry32(1)) {
 	const choice = new Searcher().chooseTurn(state, level, rng);

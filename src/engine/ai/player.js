@@ -52,13 +52,13 @@ import { evaluate } from "./evaluate.js";
 /** @typedef {{ type: "chosen", id: number, move: Move | null, score: number, rating: number, depth: number, nodes: number, ms: number, pondered: boolean, book: boolean }
  *   | { type: "error", id: number, message: string }} PlayerReply */
 
-const SLICE_WORK = 1500; // (about 30 ms: see search.js Level work)
+const SLICE_WORK = 2000; // (about 35 ms: see search.js Level work)
 const PONDER_TURNS = 4;
 
 // How the position is rated for the player (the who's-ahead bar) after a turn chosen without Expert's scoring
 // (freedom: evaluate.js), from the book or at random: a short search of its own, which the level never learns of.
 // Expert's own search is its rating.
-const RATING = { depth: 8, work: 10000, randomness: 0, quiescence: 4, freedom: true };
+const RATING = { depth: 8, work: 14000, randomness: 0, quiescence: 4, freedom: true };
 
 // The search that rates the position after the turn `job` chose; null if its own rating will do, or the game is
 // over

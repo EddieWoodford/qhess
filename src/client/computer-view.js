@@ -29,13 +29,13 @@ const LEVEL_NOTES = {
 		"Doesn't follow a series of captures to its end, so it can misjudge a trade.",
 	],
 	hard: [
-		"Tries out 150,000 positions a move, starting on your turn: a few seconds on most computers.",
+		"Does a set amount of thinking a move, starting on your turn: 3 or 4 seconds on an ordinary laptop.",
 		"Looks as many moves ahead as that allows, and follows captures further.",
 		"Likes having pieces that are known to be strong.",
 	],
 	expert: [
 		"Plays its first moves from an opening book worked out beforehand.",
-		"Then tries out 250,000 positions a move, starting on your turn.",
+		"Then does nearly twice as much thinking as Hard, starting on your turn.",
 		"Looks ahead as Hard does, but keeps its options open: it avoids giving away what its pieces are.",
 	],
 };
