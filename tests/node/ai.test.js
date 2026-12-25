@@ -30,8 +30,8 @@ function exampleBefore(name, plies) {
 }
 
 // Play the computer's choice on a copy: the state after it
-// Hard with a positions budget instead of its time limit, so that it plays the same whatever the machine's load
-const HARD = { ...LEVELS.hard, timeMs: undefined, nodes: 30000 };
+// Hard with less work a turn, for quicker tests
+const HARD = { ...LEVELS.hard, work: 60000 };
 
 function played(state, level, rng = mulberry32(1)) {
 	const choice = new Searcher().chooseTurn(state, level, rng);
@@ -96,14 +96,15 @@ test("only Expert scores positions by freedom, and a Searcher forgets the scores
 	assert.deepEqual(choose(both, level), old);
 });
 
-test("a positions budget: the search stops at it, and the same position gets the same answer", () => {
+test("a work limit: the search stops at it, and the same position gets the same answer", () => {
 	const state = createInitialState();
 	applyMove(state, blankMove());
 	const a = new Searcher().chooseTurn(state, HARD, mulberry32(3));
 	const b = new Searcher().chooseTurn(state, HARD, mulberry32(3));
-	assert.deepEqual([a?.move, a?.score, a?.depth, a?.nodes], [b?.move, b?.score, b?.depth, b?.nodes]);
-	const depth1 = /** @type {any} */ (new Searcher().chooseTurn(state, { ...HARD, depth: 1 }, mulberry32(3))).nodes;
-	assert.ok((a?.nodes ?? 0) <= depth1 + HARD.nodes, a?.nodes + " positions for a budget of " + HARD.nodes + " after depth 1's " + depth1);
+	assert.deepEqual([a?.move, a?.score, a?.depth, a?.work], [b?.move, b?.score, b?.depth, b?.work]);
+	const depth1 = /** @type {any} */ (new Searcher().chooseTurn(state, { ...HARD, depth: 1 }, mulberry32(3))).work;
+	// (Checked at each position searched: up to one position's turns over)
+	assert.ok((a?.work ?? 0) <= depth1 + HARD.work + 500, a?.work + " for a limit of " + HARD.work + " after depth 1's " + depth1);
 });
 
 test("without randomness, a turn only shown as scoring as well as the best ('no better') is never played", () => {
@@ -308,7 +309,7 @@ test("a search done in short slices chooses as one done all at once", () => {
 		const whole = new Searcher().chooseTurn(state, "medium", mulberry32(3));
 		const job = new SearchJob(new Searcher(), state, "medium", mulberry32(3));
 		let choice, slices = 0;
-		while ((choice = job.step(2)) === undefined) { slices++; }
+		while ((choice = job.step(100)) === undefined) { slices++; }
 		assert.deepEqual(choice?.move, whole?.move, "after " + plies + " plies");
 		assert.equal(choice?.score, whole?.score);
 		if (plies == 1) { assert.ok(slices > 0, "the opening takes more than one slice"); }

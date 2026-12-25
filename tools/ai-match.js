@@ -1,60 +1,168 @@
-// Games between two computer opponent levels, swapping colours each game, to see how they compare.
-//   node tools/ai-match.js medium easy 6
-//   node tools/ai-match.js hard medium 6 30000   (Hard on a budget of 30000 positions a turn instead of 3 s: the
-//                                                same games every time, whatever else the computer is doing)
-// A game still going after MAX_PLIES is scored by the evaluation (a side ahead by more than a minor piece wins).
+// A tournament between the computer opponent's levels (search.js LEVELS), as in a real game: the start position,
+// Expert's opening book, each level's own work limit, searching in slices as the page does.
+//   node tools/ai-match.js play OUT.jsonl HOURS [LEVELS]   LEVELS: with commas between (default: all)
+//   node tools/ai-match.js report OUT.jsonl                the results as a matrix (Markdown)
+// Play goes in rounds, each of every pair twice (swapping colours), two games at a time, and adds a line per game to
+// OUT.jsonl. It carries on from what the file has, and stops after HOURS: the games then in progress are dropped, and
+// played again next time (the same, as every game has its own random numbers and nothing goes by the clock).
+// Not as in a real game: no thinking on the opponent's turn, as it makes the answer sooner, not better (player.js);
+// and a game still going after MAX_PLIES is stopped, as a draw (counted apart, too).
 
-import { createInitialState } from "../src/engine/state.js";
+import fs from "node:fs";
+import { Worker, isMainThread, parentPort } from "node:worker_threads";
+import { createInitialState, getPieces } from "../src/engine/state.js";
 import { applyMove } from "../src/engine/game.js";
-import { Searcher, LEVELS } from "../src/engine/ai/search.js";
-import { evaluate } from "../src/engine/ai/evaluate.js";
+import { Searcher, SearchJob, LEVELS } from "../src/engine/ai/search.js";
+import { SLICE_WORK } from "../src/engine/ai/player.js";
+import { lostValue } from "../src/engine/ai/evaluate.js";
 import { loadBook } from "../src/engine/ai/book.js";
 
-const [levelA = "medium", levelB = "easy", gamesText = "4", nodesText] = process.argv.slice(2);
-// A level as searched: a timed one on the positions budget instead, if one is given
-const levelOf = name => nodesText && LEVELS[name].timeMs !== undefined
-	? { ...LEVELS[name], timeMs: undefined, nodes: Number(nodesText) } : name;
-const MAX_PLIES = 160;
-const ADJUDICATE = 300;
-const book = await loadBook(); // (for levels that play from it: expert)
+const MAX_PLIES = 300;
+const WORKERS = 2;
 
-let seed = 1;
-const rng = () => {
-	seed = (seed + 0x6D2B79F5) | 0;
-	let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-	t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-	return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
+/** @typedef {{ round: number, white: string, black: string }} Game */
+const keyOf = ({ round, white, black }) => [round, white, black].join();
 
-const tally = { [levelA]: 0, [levelB]: 0, draw: 0 };
-for (let game = 0; game < Number(gamesText); game++) {
-	const white = game % 2 == 0 ? levelA : levelB;
-	const black = game % 2 == 0 ? levelB : levelA;
-	const players = { w: { level: levelOf(white), searcher: new Searcher(), ms: 0 }, b: { level: levelOf(black), searcher: new Searcher(), ms: 0 } };
+// Seeded random numbers
+function random(seed) {
+	return () => {
+		seed = (seed + 0x6D2B79F5) | 0;
+		let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+	};
+}
+
+/** @param {Game} game @param {import("../src/engine/ai/book.js").Book} book */
+function play({ round, white, black }, book) {
+	const names = Object.keys(LEVELS);
+	const rng = random(round * 10000 + names.indexOf(white) * 100 + names.indexOf(black));
+	const side = level => ({ level, searcher: new Searcher(), ms: 0, turns: 0, slowest: 0 });
+	const players = { w: side(white), b: side(black) };
 	players.w.searcher.book = players.b.searcher.book = book;
 	const state = createInitialState();
 	let ply = 0;
 	for (; ply < MAX_PLIES && state.result === null; ply++) {
 		const player = players[state.turnColor];
-		const choice = player.searcher.chooseTurn(state, player.level, rng);
+		const start = performance.now();
+		const job = new SearchJob(player.searcher, state, player.level, rng);
+		let choice;
+		while ((choice = job.step(SLICE_WORK)) === undefined) { /* until done */ }
 		if (choice === null) { break; }
-		player.ms += choice.ms;
+		const ms = performance.now() - start;
+		if (!choice.book && ply > 0) {
+			player.ms += ms;
+			player.turns++;
+			player.slowest = Math.max(player.slowest, ms);
+		}
 		const result = applyMove(state, choice.move);
 		if (!result.ok) { throw new Error("illegal turn " + JSON.stringify(choice.move) + ": " + result.error); }
 	}
-	let winner;
-	if (state.result == "checkmate" || state.result == "resigned") {
-		winner = state.turnColor == "w" ? black : white; // the side to move has lost
-	} else if (state.result == "stalemate") {
-		winner = "draw";
-	} else {
-		const score = evaluate(state) * (state.turnColor == "w" ? 1 : -1); // for White
-		winner = score > ADJUDICATE ? white : score < -ADJUDICATE ? black : "draw";
-	}
-	tally[winner]++;
-	console.log("game " + (game + 1) + ": " + white + " (White) v " + black + " (Black): " + (state.result ?? "unfinished")
-		+ " after " + ply + " plies, " + (winner == "draw" ? "drawn" : winner + " wins")
-		+ "; average ms a turn: " + white + " " + Math.round(players.w.ms / Math.ceil(ply / 2))
-		+ ", " + black + " " + Math.round(players.b.ms / Math.ceil(ply / 2)));
+	// White's score. Mated: the side to move has lost.
+	const score = state.result == "checkmate" ? (state.turnColor == "w" ? 0 : 1) : 0.5;
+	const times = p => ({ ms: Math.round(p.ms / Math.max(1, p.turns)), slowest: Math.round(p.slowest) });
+	return { round, white, black, score, end: state.result ?? "unfinished", plies: ply,
+		lead: Math.round(lostValue(getPieces(state, "b")) - lostValue(getPieces(state, "w"))), // White's, in material
+		w: times(players.w), b: times(players.b), history: state.history.trim().split(/\r?\n/) };
 }
-console.log(tally);
+
+function readGames(file) {
+	return fs.existsSync(file) ? fs.readFileSync(file, "utf8").split("\n").filter(line => line.trim()).map(line => JSON.parse(line)) : [];
+}
+
+/** @param {string} file @param {number} hours @param {string[]} levels */
+function tournament(file, hours, levels) {
+	const done = new Set(readGames(file).map(keyOf));
+	/** @returns {Generator<Game>} */
+	function* games() {
+		for (let round = 1; ; round++) {
+			for (let i = levels.length - 1; i > 0; i--) {
+				for (let j = i - 1; j >= 0; j--) {
+					yield { round, white: levels[i], black: levels[j] };
+					yield { round, white: levels[j], black: levels[i] };
+				}
+			}
+		}
+	}
+	const queue = games();
+	const next = () => {
+		for (;;) {
+			const game = /** @type {Game} */ (queue.next().value);
+			if (!done.has(keyOf(game))) { return game; }
+		}
+	};
+	const workers = Array.from({ length: WORKERS }, () => {
+		const worker = new Worker(new URL(import.meta.url));
+		worker.on("message", result => {
+			fs.appendFileSync(file, JSON.stringify(result) + "\n");
+			worker.postMessage(next());
+		});
+		worker.on("error", err => { throw err; });
+		worker.postMessage(next());
+		return worker;
+	});
+	setTimeout(() => {
+		for (const worker of workers) { worker.terminate(); }
+	}, hours * 3600 * 1000);
+}
+
+/** @param {string} file */
+function report(file) {
+	const games = readGames(file);
+	const levels = Object.keys(LEVELS).filter(name => games.some(g => g.white == name || g.black == name));
+	const title = name => name[0].toUpperCase() + name.slice(1);
+	const row = cells => console.log("| " + cells.join(" | ") + " |");
+	// a's results against b (null: against everyone)
+	const results = (a, b) => {
+		const r = { win: 0, loss: 0, draw: 0, n: 0 };
+		for (const g of games) {
+			if (!(g.white == a && (b === null || g.black == b)) && !(g.black == a && (b === null || g.white == b))) { continue; }
+			const score = g.white == a ? g.score : 1 - g.score;
+			r[score == 1 ? "win" : score == 0 ? "loss" : "draw"]++;
+			r.n++;
+		}
+		return r;
+	};
+	const percent = r => r.n ? Math.round(100 * (r.win + r.draw / 2) / r.n) + "%" : "";
+	console.log(games.length + " games. Each row's wins-losses-draws against the column, and its score (a draw is half):\n");
+	row(["", ...levels.map(title), "All"]);
+	row(Array(levels.length + 2).fill("---"));
+	for (const a of levels) {
+		row(["**" + title(a) + "**", ...[...levels, null].map(b => {
+			const r = results(a, b);
+			return a == b ? "–" : r.win + "-" + r.loss + "-" + r.draw + " (" + percent(r) + ")";
+		})]);
+	}
+	const white = games.reduce((sum, g) => sum + g.score, 0) / games.length;
+	console.log("\nWhite scored " + Math.round(100 * white) + "%. Ends: "
+		+ [...new Set(games.map(g => g.end))].map(end => end + " " + games.filter(g => g.end == end).length).join(", ")
+		+ ". Average length " + Math.round(games.reduce((sum, g) => sum + g.plies, 0) / games.length) + " plies.");
+	const stopped = games.filter(g => g.end == "unfinished");
+	if (stopped.length) {
+		console.log("Unfinished after " + MAX_PLIES + " plies (White v Black, White's lead in pawns): "
+			+ stopped.map(g => g.white + " v " + g.black + " " + (g.lead / 100).toFixed(1)).join(", "));
+	}
+	for (const name of levels) {
+		const sides = games.flatMap(g => [...(g.white == name ? [g.w] : []), ...(g.black == name ? [g.b] : [])]);
+		console.log(title(name) + ": " + (sides.reduce((sum, s) => sum + s.ms, 0) / sides.length / 1000).toFixed(2)
+			+ " s a turn on average, the slowest " + (Math.max(...sides.map(s => s.slowest)) / 1000).toFixed(1) + " s");
+	}
+	const histories = new Set(games.map(g => g.history.join()));
+	if (histories.size < games.length) { console.log(games.length - histories.size + " games were the same as another"); }
+}
+
+if (!isMainThread) {
+	const book = await loadBook();
+	parentPort?.on("message", game => parentPort?.postMessage(play(game, book)));
+} else {
+	const [mode, file, hours, names] = process.argv.slice(2);
+	if (mode == "play" && file && Number(hours) > 0) {
+		const levels = names?.split(",") ?? Object.keys(LEVELS);
+		for (const name of levels) { if (!LEVELS[name]) { throw new Error("no level " + name); } }
+		tournament(file, Number(hours), levels);
+	} else if (mode == "report" && file) {
+		report(file);
+	} else {
+		console.log("node tools/ai-match.js play OUT.jsonl HOURS [LEVELS], or report OUT.jsonl");
+	}
+}

@@ -9,7 +9,7 @@
 // and every attacker; the opponent's only every attacker. The computer always passes on Black's move 0.
 
 import { legalTurns, eachLegalTurn, blankMove, onePromotionAway } from "../turns.js";
-import { getPieces, oppColor, cloneState } from "../state.js";
+import { getPieces, oppColor, cloneState, copiesMade } from "../state.js";
 import { applyMove } from "../game.js";
 import { positionKey } from "../position-hash.js";
 import { evaluate, valueOfBits, materialLead, WINNING } from "./evaluate.js";
@@ -20,15 +20,19 @@ import { bookChoice } from "./book.js";
 /** @typedef {import("../turns.js").Turn} Turn */
 /** @typedef {import("../../shared/protocol.js").Move} Move */
 /** @typedef {import("./book.js").Book} Book */
-/** @typedef {{ depth: number, timeMs?: number, nodes?: number, randomness: number, quiescence?: number, exact?: number, book?: boolean, freedom?: boolean }} Level */
+/** @typedef {{ depth: number, work?: number, nodes?: number, randomness: number, quiescence?: number, exact?: number, book?: boolean, freedom?: boolean }} Level */
 
 // A mate is worth this, less the plies it takes (so a nearer mate scores higher)
 const MATE = 100000;
 const INFINITY = 1e9;
 
-// depth: plies to search to (iteratively deepening up to it; 0: no search, every turn is as good); timeMs: stop deepening after this long (the depth
-// reached so far is kept); nodes: likewise, after searching this many positions (instead of timeMs, where the same
-// position must always get the same answer, whatever else the computer is doing: tests and matches); randomness: play any turn scoring within this many centipawns of the best, at random;
+// depth: plies to search to (iteratively deepening up to it; 0: no search, every turn is as good); work: stop
+// deepening after this much (the depth reached so far is kept; the first always finishes). Work is counted in
+// copies of the position made to try a turn on (state.js copiesMade), not in time, so that a level is as strong on a
+// slow or busy computer, only slower. Of the operations tried as a measure, copies kept the steadiest pace through
+// a game: 40,000 to 50,000 a second on a 2018 laptop (positions searched varied far more, being dearer early on);
+// nodes: likewise, after searching this many positions (only for tools/reveal-tests.js, whose saved games were
+// played so); randomness: play any turn scoring within this many centipawns of the best, at random;
 // quiescence: where the search ends, follow up to this many plies of captures anywhere (so that a capture isn't
 // scored without its recapture, nor a position with a piece left hanging as if it were safe); exact: how many of
 // the best root turns get an exact score (default 1, or all with randomness; the rest only "no better than
@@ -39,8 +43,8 @@ const LEVELS = {
 	random: { depth: 0, randomness: Infinity },
 	easy: { depth: 1, randomness: 150 },
 	medium: { depth: 2, randomness: 0 },
-	hard: { depth: 8, timeMs: 3000, randomness: 0, quiescence: 4 },
-	expert: { depth: 8, timeMs: 5000, randomness: 0, quiescence: 4, book: true, freedom: true },
+	hard: { depth: 8, work: 150000, randomness: 0, quiescence: 4 },
+	expert: { depth: 8, work: 250000, randomness: 0, quiescence: 4, book: true, freedom: true },
 };
 
 // "Late": the side to move declares potential checks only once the opponent has at most this many pieces that
@@ -65,7 +69,7 @@ const REDUCE_AFTER = 3;
 // The table's score kinds: exact, or only a lower or upper bound (the search was cut off)
 const EXACT = 0, LOWER = 1, UPPER = 2;
 
-// Thrown to stop a search that has run out of time
+// Thrown to stop a search that has used up its work
 const STOP = Symbol("stop");
 
 // Quiescence leaves out a capture that would still leave the score this far below alpha (what a capture can gain
@@ -135,7 +139,7 @@ function shuffled(list, rng) {
 }
 
 // rating: the score to show the player (steadyRating); without it, score
-/** @typedef {{ move: Move, score: number, rating?: number, depth: number, nodes: number, ms: number, book?: boolean }} Choice */
+/** @typedef {{ move: Move, score: number, rating?: number, depth: number, nodes: number, work: number, book?: boolean }} Choice */
 
 // Scores swing with the depth, by a pawn or more, as whoever moves last in the line looks better off: so for showing
 // who is ahead, the average of the last two depths' best scores. A mate is no such swing: then the last one's.
@@ -158,9 +162,9 @@ class Searcher {
 		/** @type {{ key: number, move: Move }[][]} */
 		this.killers = []; // for each ply, the last two turns that cut the search off there
 		this.nodes = 0;
-		/** @type {number | null} */
-		this.deadline = null;
-		this.nodeLimit = Infinity; // STOP once nodes reaches it (a SearchJob's positions budget)
+		// STOP once copiesMade or nodes reaches these (set by a SearchJob)
+		this.copyLimit = Infinity;
+		this.nodeLimit = Infinity;
 		this.quiescence = 0; // the level's
 		this.freedom = false; // likewise
 		/** @type {Book | null} */
@@ -168,7 +172,7 @@ class Searcher {
 	}
 
 	// The turn to play for the side to move at `level` (a LEVELS name or a Level), as
-	// { move, score, depth, nodes, ms }: score in centipawns for the computer (MATE - n: it mates in n plies),
+	// { move, score, depth, nodes, work }: score in centipawns for the computer (MATE - n: it mates in n plies),
 	// depth the plies searched. null if the game is over. rng: random numbers in [0, 1), for tie-breaks and Easy.
 	// All at once: see SearchJob to search a slice at a time.
 	/** @param {GameState} state @param {string | Level} level @returns {Choice | null} */
@@ -190,7 +194,7 @@ class Searcher {
 			this.freedom = freedom;
 		}
 		this.nodes = 0;
-		this.deadline = null;
+		this.copyLimit = Infinity;
 		this.nodeLimit = Infinity;
 		this.killers = [];
 	}
@@ -263,13 +267,10 @@ class Searcher {
 		return best;
 	}
 
-	// Count a position searched, and stop if out of time
+	// Count a position searched, and stop if the work is used up
 	countNode() {
 		this.nodes++;
-		if (this.nodes >= this.nodeLimit) { throw STOP; }
-		if (this.deadline !== null && (this.nodes & 63) == 0 && performance.now() > this.deadline) {
-			throw STOP;
-		}
+		if (copiesMade >= this.copyLimit || this.nodes >= this.nodeLimit) { throw STOP; }
 	}
 
 	// The score of `state` for its side to move once the captures and promotions are played out, up to `left` plies
@@ -377,26 +378,25 @@ class Searcher {
 // The search for one turn (Searcher.chooseTurn's), done a slice at a time with step(): a Web Worker can read its
 // messages between slices. Each depth's root turns are scored one by one and kept, so a pause loses at most the
 // one in progress (and the Searcher's table keeps most of that). The result is the same as all at once, except
-// that a timed level counts the pauses as time.
+// that a level with a work limit does a little less with it.
 class SearchJob {
 	/** @param {Searcher} searcher @param {GameState} state @param {string | Level} level @param {() => number} rng */
 	constructor(searcher, state, level, rng = Math.random) {
-		const { depth, timeMs, nodes, randomness, quiescence = 0, exact = randomness > 0 ? Infinity : 1, book = false, freedom = false }
+		const { depth, work = Infinity, nodes = Infinity, randomness, quiescence = 0, exact = randomness > 0 ? Infinity : 1, book = false, freedom = false }
 			= typeof level == "string" ? LEVELS[level] : level;
 		this.searcher = searcher;
 		this.state = state;
 		this.maxDepth = depth;
-		this.timeMs = timeMs;
+		this.maxWork = work;
 		this.maxNodes = nodes;
 		this.randomness = randomness;
 		this.quiescence = quiescence;
 		this.freedom = freedom;
 		this.exact = exact;
 		this.rng = rng;
-		this.start = performance.now();
-		this.timed = true; // whether the level's timeMs and nodes apply (not while pondering: see startClock)
-		this.nodes = 0; // positions this job searched (its Searcher's count is shared with other jobs)
-		this.nodesAtClock = 0; // this.nodes when the level's budget started (startClock)
+		// Work done and positions searched by this job (other jobs may take turns with it)
+		this.work = 0;
+		this.nodes = 0;
 		this.depth = 0; // the deepest finished
 		/** @type {number | null} */
 		this.scoreBefore = null; // the best score of the depth before it
@@ -409,7 +409,7 @@ class SearchJob {
 		if (state.result) {
 			this.choice = null;
 		} else if (state.turnNumber == 0) {
-			this.choice = { move: blankMove(), score: 0, depth: 0, nodes: 0, ms: 0 }; // always pass on move 0
+			this.choice = { move: blankMove(), score: 0, depth: 0, nodes: 0, work: 0 }; // always pass on move 0
 		} else if (book && searcher.book && (this.choice = bookChoice(searcher.book, state, rng))) {
 			// (from the book: no search)
 		} else {
@@ -421,64 +421,48 @@ class SearchJob {
 		}
 	}
 
-	// Search for up to sliceMs more. Returns the choice once finished (null if there is no turn), or undefined if
+	// Search for about sliceWork more. Returns the choice once finished (null if there is no turn), or undefined if
 	// there is more to do.
-	/** @param {number} sliceMs @returns {Choice | null | undefined} */
-	step(sliceMs) {
+	/** @param {number} sliceWork @returns {Choice | null | undefined} */
+	step(sliceWork) {
 		if (this.choice !== undefined) { return this.choice; }
 		const searcher = this.searcher;
 		searcher.quiescence = this.quiescence;
-		const sliceEnd = performance.now() + sliceMs;
+		const sliceEnd = copiesMade + sliceWork;
 		while (this.depth < this.maxDepth) {
 			const d = this.depth + 1;
 			// The first depth always finishes, so there is always a turn to play
-			const timeUp = this.timed && this.timeMs !== undefined && d > 1 ? this.start + this.timeMs : Infinity;
-			const until = Math.min(sliceEnd, timeUp);
-			// Likewise the positions budget
-			const budget = this.timed && this.maxNodes !== undefined && d > 1 ? this.maxNodes - (this.nodes - this.nodesAtClock) : Infinity;
-			const nodesBefore = searcher.nodes;
-			searcher.nodeLimit = nodesBefore + budget;
+			const copiesBefore = copiesMade, nodesBefore = searcher.nodes;
+			const workEnd = d > 1 ? copiesBefore + this.maxWork - this.work : Infinity;
+			searcher.nodeLimit = d > 1 ? nodesBefore + this.maxNodes - this.nodes : Infinity;
 			try {
-				this.searchDepth(d, until == Infinity ? null : until, timeUp == Infinity ? null : timeUp);
+				this.searchDepth(d, sliceEnd, workEnd);
 			} catch (err) {
 				if (err !== STOP) { throw err; }
-				if (performance.now() < timeUp && searcher.nodes < searcher.nodeLimit) { return undefined; } // only the slice is over
+				if (copiesMade < workEnd && searcher.nodes < searcher.nodeLimit) { return undefined; } // only the slice is over
 				break;
 			} finally {
+				this.work += copiesMade - copiesBefore;
 				this.nodes += searcher.nodes - nodesBefore;
-				searcher.nodeLimit = Infinity;
+				searcher.copyLimit = searcher.nodeLimit = Infinity;
 			}
 			if (Math.abs(this.scored[0].score) >= MATE - this.maxDepth) { break; } // a mate: no need to look deeper
-			if (performance.now() > timeUp) { break; }
 		}
 		return this.finish();
 	}
 
-	// Search without the level's time limit (pondering: the position may never come) until startClock()
-	untimed() {
-		this.timed = false;
-	}
-
-	// The question has come: from now on the level's timeMs (or nodes) applies, counted from now (so a pondered
-	// search gets its full time on top of what it has done)
-	startClock() {
-		this.timed = true;
-		this.start = performance.now();
-		this.nodesAtClock = this.nodes;
-	}
-
 	// Score every root turn to depth `d`, carrying on from those already scored at it (in the previous depth's
-	// order, best first), stopping (STOP) at `deadline`. Always scores at least one turn first, unless `timeUp` (the
-	// level's time limit) comes, so that each slice gets somewhere, however short. The best `exact` turns' scores are
+	// order, best first), stopping (STOP) once copiesMade is at `sliceEnd`. Always scores at least one turn first, unless
+	// `workEnd` (the level's limit) comes, so that each slice gets somewhere, however short. The best `exact` turns' scores are
 	// exact; each later turn is only asked whether it beats the worst of them (a null window).
-	/** @param {number} d @param {number | null} deadline @param {number | null} timeUp */
-	searchDepth(d, deadline, timeUp) {
+	/** @param {number} d @param {number} sliceEnd @param {number} workEnd */
+	searchDepth(d, sliceEnd, workEnd) {
 		const order = this.scored.map(s => s.turn);
 		const first = this.partial.length;
 		for (let i = first; i < order.length; i++) {
 			const turn = order[i];
-			this.searcher.deadline = i == first ? timeUp : deadline;
-			if (deadline !== null && i > first && performance.now() > deadline) { throw STOP; }
+			this.searcher.copyLimit = i == first ? workEnd : Math.min(sliceEnd, workEnd);
+			if (i > first && copiesMade >= sliceEnd) { throw STOP; }
 			// alpha: the exact-th best score so far (-INFINITY until that many are scored)
 			const alpha = this.partial.length < this.exact ? -INFINITY
 				: this.partial.map(s => s.score).sort((a, b) => b - a)[this.exact - 1];
@@ -502,7 +486,7 @@ class SearchJob {
 		const candidates = this.randomness > 0 ? this.scored.filter(s => s.score >= best - this.randomness) : [this.scored[0]];
 		const chosen = candidates[Math.floor(this.rng() * candidates.length)];
 		this.choice = { move: chosen.turn.move, score: chosen.score, rating: steadyRating(chosen.score, this.scoreBefore), depth: this.depth, nodes: this.nodes,
-			ms: performance.now() - this.start };
+			work: this.work };
 		return this.choice;
 	}
 }

@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ComputerSession, inPagePlayer } from "../../src/client/computer-session.js";
-import { ComputerPlayer, PONDER_TURNS } from "../../src/engine/ai/player.js";
+import { ComputerPlayer, PONDER_TURNS, RATING } from "../../src/engine/ai/player.js";
 import { createInitialState } from "../../src/engine/state.js";
 import { applyMove } from "../../src/engine/game.js";
 import { getHistoryLines, parseMoveText } from "../../src/engine/notation.js";
@@ -145,7 +145,7 @@ test("ComputerPlayer: a turn is rated for the player with Expert's scoring, not 
 			applyMove(after, m);
 		}
 		assert.deepEqual(applyMove(after, reply.move), { ok: true });
-		const rated = new Searcher().chooseTurn(after, { depth: 8, nodes: 4000, randomness: 0, quiescence: 4, freedom: true }, () => 0.5);
+		const rated = new Searcher().chooseTurn(after, RATING, () => 0.5);
 		assert.ok(Math.abs(reply.rating + (rated?.rating ?? 0)) < 60, level + ": " + reply.rating + " v " + -(rated?.rating ?? 0));
 	}
 });
@@ -232,19 +232,21 @@ test("pondering: the opponent's likeliest turns are pondered unstaged, and answe
 	assert.equal(reply.id, 5);
 });
 
-test("pondering: a level with a budget searches deeper after pondering than on its budget alone", async () => {
-	// The budget is too small for depth 2; pondering isn't held to it
-	const level = { depth: 2, nodes: 300, randomness: 0, quiescence: 4 };
+test("pondering: a level is held to its work limit, however long the opponent takes", async () => {
+	// The limit is too small for depth 2
+	const level = { depth: 2, work: 600, randomness: 0, quiescence: 4 };
 	const fresh = player();
 	const freshReply = await chosen(fresh.p, fresh.replies, 1, afterE7e5, level);
-	assert.ok(freshReply.depth < 2, "depth " + freshReply.depth + " on the budget alone");
+	assert.ok(freshReply.depth < 2, "depth " + freshReply.depth + " on its limit");
 	const { p, replies } = player();
 	p.receive({ type: "ponder", history: blackToMove, level });
 	p.receive({ type: "staged", move: move("e7", "e5") });
 	await stagedFinished(p);
+	await eventually("pondering to end by itself", () => !p.scheduled);
 	const reply = await chosen(p, replies, 1, afterE7e5, level);
 	assert.equal(reply.pondered, true);
-	assert.equal(reply.depth, 2);
+	assert.equal(reply.depth, freshReply.depth);
+	assert.equal(reply.score, freshReply.score);
 });
 
 test("pondering pauses while the page is hidden, and stop ends it", async () => {

@@ -120,7 +120,7 @@ function bookChoice(book, state, rng) {
 		.filter(c => c.score !== undefined);
 	if (candidates.length == 0) { return null; } // (a book from other rules: search instead)
 	const chosen = candidates[Math.floor(rng() * candidates.length)];
-	return { move: chosen.turn.move, score: /** @type {number} */ (chosen.score), depth: book.depth, nodes: 0, ms: 0,
+	return { move: chosen.turn.move, score: /** @type {number} */ (chosen.score), depth: book.depth, nodes: 0, work: 0,
 		book: true };
 }
 

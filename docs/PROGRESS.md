@@ -10,6 +10,17 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   github-pages", half a second after the upload succeeded: GitHub's lag, not the code. pages.yml now waits 20 s and
   deploys once more if the first try fails.
 
+## Levels think by work, not time (2026-12-25)
+- The user's wish: a level's strength mustn't depend on the CPU's load. Level `work` (search.js) replaces timeMs: Hard
+  150000, Expert 250000. The unit is a copy of the position made to try a turn on (state.js `copiesMade`): 40000 to
+  50000 a second on this PC, so about the old 3 s and 5 s. Rate's spread over the stages of a game: copies 20%,
+  applyMove 27%, positions searched 34%. Still a first pass: a slow device takes longer (no time cap).
+- Slices too (player.js SLICE_WORK 1500, was 30 ms), as where a search is cut decides what is searched again.
+- Pondering counts towards the same limit: the answer comes sooner but no stronger (before, it was extra time, up to
+  60 s). It still leaves its scores in the shared table, a small effect. PONDER_MS and startClock are gone.
+- Level `nodes` (positions) stays only for tools/reveal-tests.js, so its saved games replay. RATING: work 10000.
+- tools/ai-match.js: now a tournament between the levels, resumable, no clock (see its top).
+
 ## Random level, the level slider, one rating for every level (2026-12-23)
 - LEVELS.random: depth 0 (SearchJob then searches nothing), randomness Infinity: any legal turn, equally likely.
 - Computer tab: a slider (#cpLevelSlider, positions = computer-view.js LEVEL_NAMES order; its names can be clicked)

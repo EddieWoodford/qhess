@@ -71,9 +71,13 @@ function createInitialState() {
 	return state;
 }
 
+// How many copies cloneState has made: the computer opponent's measure of work (search.js Level work)
+let copiesMade = 0;
+
 // An independent copy of the game state: changing the copy (making a move on it) leaves the original as it was
 /** @param {GameState} state @returns {GameState} */
 function cloneState(state) {
+	copiesMade++;
 	const pieces = {
 		w: state.pieces.w.map(p => p.clone()),
 		b: state.pieces.b.map(p => p.clone()),
@@ -125,4 +129,4 @@ function attPiece(state, i) {
 	return getPieces(state, state.turnColor)[i];
 }
 
-export { createInitialState, cloneState, oppColor, getPieces, pieceAt, defPiece, attPiece };
+export { createInitialState, cloneState, copiesMade, oppColor, getPieces, pieceAt, defPiece, attPiece };

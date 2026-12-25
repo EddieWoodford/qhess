@@ -17,18 +17,20 @@
 // Messages out:
 //   { type: "chosen", id, move, score, rating, depth, nodes, ms, pondered, book }
 //                                           move: the turn (applyMove's shape), or null if none; pondered: whether
-//                                           it carried on from pondering; book: whether it came from the opening
+//                                           it carried on from pondering; ms: how long the
+//                                           player waited for it; book: whether it came from the opening
 //                                           book (book.js; depth is then the book's); score: as the level sees it;
 //                                           rating: for the player to see, the same for every level (see RATING)
 //   { type: "error", id, message }          the history couldn't be played, or the search failed
 //
-// Searches run a slice at a time (SLICE_MS), handing back between slices so that new messages are read.
+// Searches run a slice at a time (SLICE_WORK), handing back between slices so that new messages are read.
 //
 // Pondering: while the opponent thinks, the computer searches its answer to each of their PONDER_TURNS likeliest
 // turns (as its search so far rates them for them), a slice each in turn, and to their staged turn before those.
 // Each answer's search is kept by the position it answers: if the opponent then plays that turn, "choose" carries
-// on from it (a timed level then gets its full time on top). Pondering stops once every answer is finished or
-// after PONDER_MS, and pauses while the page is hidden.
+// on from it. A pondered search has the level's usual work limit, in all: the answer comes sooner, but the level is
+// no stronger for the opponent taking their time. Pondering stops once every answer is finished, and pauses while
+// the page is hidden.
 //
 // The opening book is loaded the first time a level needs it (search.js Level book); messages that come while it
 // loads wait for it, in order.
@@ -50,14 +52,13 @@ import { evaluate } from "./evaluate.js";
 /** @typedef {{ type: "chosen", id: number, move: Move | null, score: number, rating: number, depth: number, nodes: number, ms: number, pondered: boolean, book: boolean }
  *   | { type: "error", id: number, message: string }} PlayerReply */
 
-const SLICE_MS = 30;
+const SLICE_WORK = 1500; // (about 30 ms: see search.js Level work)
 const PONDER_TURNS = 4;
-const PONDER_MS = 60000;
 
 // How the position is rated for the player (the who's-ahead bar) after a turn chosen without Expert's scoring
 // (freedom: evaluate.js), from the book or at random: a short search of its own, which the level never learns of.
 // Expert's own search is its rating.
-const RATING = { depth: 8, nodes: 4000, randomness: 0, quiescence: 4, freedom: true };
+const RATING = { depth: 8, work: 10000, randomness: 0, quiescence: 4, freedom: true };
 
 // The search that rates the position after the turn `job` chose; null if its own rating will do, or the game is
 // over
@@ -88,13 +89,13 @@ class ComputerPlayer {
 		/** @type {string[]} */
 		this.lines = [];
 		this.state = createInitialState();
-		// rater: once the job has finished, the search that rates its turn (ratingJob)
-		/** @type {{ id: number, job: SearchJob, pondered: boolean, rater?: SearchJob | null } | null} */
+		// asked: when; rater: once the job has finished, the search that rates its turn (ratingJob)
+		/** @type {{ id: number, job: SearchJob, pondered: boolean, asked: number, rater?: SearchJob | null } | null} */
 		this.current = null;
 		/**
 		 * Pondering: the searches of the answers to the opponent's turns, by the positionKey after the turn; their
-		 * order; the staged turn's key; when it started; which to step next
-		 * @type {{ state: GameState, level: string | Level, jobs: Map<number, SearchJob>, order: number[], staged: number | null, started: number, next: number } | null}
+		 * order; the staged turn's key; which to step next
+		 * @type {{ state: GameState, level: string | Level, jobs: Map<number, SearchJob>, order: number[], staged: number | null, next: number } | null}
 		 */
 		this.pondering = null;
 		this.visible = true;
@@ -142,13 +143,13 @@ class ComputerPlayer {
 			this.current = null;
 			try {
 				this.catchUp(request.history);
+				const asked = performance.now();
 				const pondered = this.pondering?.jobs.get(positionKey(this.state));
 				this.pondering = null;
 				if (pondered && this.state.result === null) {
-					pondered.startClock();
-					this.current = { id: request.id, job: pondered, pondered: true };
+					this.current = { id: request.id, job: pondered, pondered: true, asked };
 				} else {
-					this.current = { id: request.id, job: new SearchJob(this.searcher, this.state, request.level), pondered: false };
+					this.current = { id: request.id, job: new SearchJob(this.searcher, this.state, request.level), pondered: false, asked };
 				}
 				this.schedule();
 			} catch (err) {
@@ -190,7 +191,7 @@ class ComputerPlayer {
 		const forComputer = turn => this.searcher.table.get(turn.key)?.score ?? evaluate(turn.after, this.searcher.freedom);
 		const likeliest = turns.map(turn => ({ turn, score: forComputer(turn) }))
 			.sort((a, b) => a.score - b.score).slice(0, PONDER_TURNS).map(t => t.turn);
-		this.pondering = { state, level, jobs: new Map(), order: [], staged: null, started: performance.now(), next: 0 };
+		this.pondering = { state, level, jobs: new Map(), order: [], staged: null, next: 0 };
 		for (const turn of likeliest) {
 			this.addPonderJob(turn.after, turn.key);
 		}
@@ -203,7 +204,6 @@ class ComputerPlayer {
 		const pondering = /** @type {NonNullable<ComputerPlayer["pondering"]>} */ (this.pondering);
 		if (pondering.jobs.has(key)) { return; }
 		const job = new SearchJob(this.searcher, after, pondering.level);
-		job.untimed();
 		pondering.jobs.set(key, job);
 		pondering.order.push(key);
 	}
@@ -246,9 +246,9 @@ class ComputerPlayer {
 	runChoice(current) {
 		let choice, rated;
 		try {
-			choice = current.job.step(SLICE_MS);
+			choice = current.job.step(SLICE_WORK);
 			if (choice && current.rater === undefined) { current.rater = ratingJob(current.job, choice); }
-			rated = current.rater?.step(SLICE_MS);
+			rated = current.rater?.step(SLICE_WORK);
 		} catch (err) {
 			this.current = null;
 			this.post({ type: "error", id: current.id, message: err instanceof Error ? err.message : String(err) });
@@ -261,7 +261,7 @@ class ComputerPlayer {
 		this.current = null;
 		this.post({ type: "chosen", id: current.id, move: choice?.move ?? null, score: choice?.score ?? 0,
 			rating: rated ? ratingBefore(rated.rating ?? 0) : choice?.rating ?? choice?.score ?? 0,
-			depth: choice?.depth ?? 0, nodes: choice?.nodes ?? 0, ms: choice?.ms ?? 0, pondered: current.pondered,
+			depth: choice?.depth ?? 0, nodes: choice?.nodes ?? 0, ms: performance.now() - current.asked, pondered: current.pondered,
 			book: choice?.book ?? false });
 	}
 
@@ -276,11 +276,11 @@ class ComputerPlayer {
 				pondering.next = (pondering.next + i + 1) % pondering.order.length;
 			}
 		}
-		if (key === null || performance.now() - pondering.started > PONDER_MS) {
-			return; // all done, or long enough: idle until the next message (the searches are kept for "choose")
+		if (key === null) {
+			return; // all done: idle until the next message (the searches are kept for "choose")
 		}
 		try {
-			/** @type {SearchJob} */ (pondering.jobs.get(key)).step(SLICE_MS);
+			/** @type {SearchJob} */ (pondering.jobs.get(key)).step(SLICE_WORK);
 		} catch {
 			pondering.jobs.delete(key); // (never used: "choose" searches afresh)
 			pondering.order = pondering.order.filter(k => k != key);
@@ -289,4 +289,4 @@ class ComputerPlayer {
 	}
 }
 
-export { ComputerPlayer, SLICE_MS, PONDER_TURNS, PONDER_MS };
+export { ComputerPlayer, SLICE_WORK, PONDER_TURNS, RATING };
