@@ -1,7 +1,7 @@
 // A tournament between the computer opponent's levels (search.js LEVELS), as in a real game: the start position,
 // Expert's opening book, each level's own work limit, searching in slices as the page does.
 //   node tools/ai-match.js play OUT.jsonl HOURS [LEVELS]   LEVELS: with commas between (default: all)
-//   node tools/ai-match.js report OUT.jsonl                the results as a matrix (Markdown)
+//   node tools/ai-match.js report OUT.jsonl                the results as a matrix, and Elo ratings (elo.js)
 // Play goes in rounds, each of every pair twice (swapping colours), two games at a time, and adds a line per game to
 // OUT.jsonl. It carries on from what the file has, and stops after HOURS: the games then in progress are dropped, and
 // played again next time (the same, as every game has its own random numbers and nothing goes by the clock).
@@ -16,6 +16,7 @@ import { Searcher, SearchJob, LEVELS } from "../src/engine/ai/search.js";
 import { SLICE_WORK } from "../src/engine/ai/player.js";
 import { lostValue } from "../src/engine/ai/evaluate.js";
 import { loadBook } from "../src/engine/ai/book.js";
+import { eloRatings } from "./elo.js";
 
 const MAX_PLIES = 300;
 const WORKERS = 2;
@@ -132,6 +133,16 @@ function report(file) {
 			const r = results(a, b);
 			return a == b ? "–" : r.win + "-" + r.loss + "-" + r.draw + " (" + percent(r) + ")";
 		})]);
+	}
+	console.log("\nElo ratings, " + title(levels[0]) + " being 0:\n");
+	row(["", "Elo", "95% margin", "Games"]);
+	row(Array(4).fill("---"));
+	const ratings = eloRatings(games, levels);
+	for (const { name, elo, margin, games: played, measured } of ratings) {
+		row(["**" + title(name) + "**", Math.round(elo) + (measured ? "" : "?"), measured ? "±" + Math.round(margin) : "–", played]);
+	}
+	if (ratings.some(r => !r.measured)) {
+		console.log("\n?: only a rough guess, as it rests on a clean sweep, which could mean a gap of any size");
 	}
 	const white = games.reduce((sum, g) => sum + g.score, 0) / games.length;
 	console.log("\nWhite scored " + Math.round(100 * white) + "%. Ends: "
