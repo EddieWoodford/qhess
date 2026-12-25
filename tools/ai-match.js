@@ -1,6 +1,6 @@
 // A tournament between the computer opponent's levels (search.js LEVELS), as in a real game: the start position,
 // Expert's opening book, each level's own work limit, searching in slices as the page does.
-//   node tools/ai-match.js play OUT.jsonl HOURS [BOTS]     every pair; BOTS: with commas between (default: the levels)
+//   node tools/ai-match.js play OUT.jsonl HOURS [BOTS]     every pair; BOTS: with commas between (default: MAIN_LEVELS)
 //   node tools/ai-match.js ladder OUT.jsonl HOURS [BOTS]   only those near each other in LADDER (default: all of it)
 //   node tools/ai-match.js report OUT.jsonl                the results as a matrix, and Elo ratings (elo.js)
 // Both go in rounds, each of every pair twice (swapping colours), two games at a time, and adds a line per game to
@@ -22,22 +22,10 @@ import { eloRatings } from "./elo.js";
 const MAX_PLIES = 300;
 const WORKERS = 2;
 
-// The levels, and bots only for measuring them: a level that always beats another shows only that the gap is big, so
-// these stand in between, close enough to take points from each other. (Add new ones at the end: a bot's place
-// here goes into its games' random numbers.)
-/** @type {typeof LEVELS} */
-const BOTS = {
-	...LEVELS,
-	"easy-50": { ...LEVELS.easy, randomness: 50 },
-	"medium-400": { ...LEVELS.medium, randomness: 400 },
-	"medium-150": { ...LEVELS.medium, randomness: 150 },
-	"hard-3k": { ...LEVELS.hard, work: 3000 },
-	"hard-12k": { ...LEVELS.hard, work: 12000 },
-	"hard-35k": { ...LEVELS.hard, work: 35000 },
-	"hard-80k": { ...LEVELS.hard, work: 80000 },
-	"expert-140k": { ...LEVELS.expert, work: 140000 },
-};
-// All of them, weakest first (about: it only decides who plays whom), and how far apart a pair may be
+// The matrix is of these. A level that always beats another shows only that the gap is big, so the ratings need the
+// levels in between, close enough to take points from each other.
+const MAIN_LEVELS = ["random", "easy", "medium", "hard", "expert"];
+// All the levels, weakest first (about: it only decides who plays whom), and how far apart a pair may be
 const LADDER = ["random", "easy", "easy-50", "medium-400", "medium-150", "medium", "hard-3k", "hard-12k", "hard-35k",
 	"hard-80k", "hard", "expert-140k", "expert"];
 const LADDER_REACH = 2;
@@ -57,7 +45,7 @@ function random(seed) {
 
 /** @param {Game} game @param {import("../src/engine/ai/book.js").Book} book */
 function play({ round, white, black }, book) {
-	const names = Object.keys(BOTS);
+	const names = Object.keys(LEVELS);
 	const rng = random(round * 10000 + names.indexOf(white) * 100 + names.indexOf(black));
 	const side = level => ({ level, searcher: new Searcher(), ms: 0, turns: 0, slowest: 0 });
 	const players = { w: side(white), b: side(black) };
@@ -67,7 +55,7 @@ function play({ round, white, black }, book) {
 	for (; ply < MAX_PLIES && state.result === null; ply++) {
 		const player = players[state.turnColor];
 		const start = performance.now();
-		const job = new SearchJob(player.searcher, state, BOTS[player.level], rng);
+		const job = new SearchJob(player.searcher, state, player.level, rng);
 		let choice;
 		while ((choice = job.step(SLICE_WORK)) === undefined) { /* until done */ }
 		if (choice === null) { break; }
@@ -133,7 +121,7 @@ function tournament(file, hours, bots, reach) {
 function report(file) {
 	const games = readGames(file);
 	const bots = LADDER.filter(name => games.some(g => g.white == name || g.black == name));
-	const levels = bots.filter(name => name in LEVELS); // (the matrix is only of these)
+	const levels = bots.filter(name => MAIN_LEVELS.includes(name));
 	const title = name => name[0].toUpperCase() + name.slice(1);
 	const row = cells => console.log("| " + cells.join(" | ") + " |");
 	// a's results against b (null: against everyone)
@@ -191,8 +179,8 @@ if (!isMainThread) {
 } else {
 	const [mode, file, hours, names] = process.argv.slice(2);
 	if ((mode == "play" || mode == "ladder") && file && Number(hours) > 0) {
-		const bots = names?.split(",") ?? (mode == "ladder" ? LADDER : Object.keys(LEVELS));
-		for (const name of bots) { if (!BOTS[name]) { throw new Error("no bot " + name); } }
+		const bots = names?.split(",") ?? (mode == "ladder" ? LADDER : MAIN_LEVELS);
+		for (const name of bots) { if (!LEVELS[name]) { throw new Error("no bot " + name); } }
 		tournament(file, Number(hours), bots, mode == "ladder" ? LADDER_REACH : Infinity);
 	} else if (mode == "report" && file) {
 		report(file);

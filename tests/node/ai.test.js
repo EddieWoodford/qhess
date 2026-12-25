@@ -81,7 +81,7 @@ test("evaluation: finding out a piece is a queen gains only a little, or with fr
 });
 
 test("only Expert scores positions by freedom, and a Searcher forgets the scores of the other way", () => {
-	assert.deepEqual(Object.keys(LEVELS).filter(name => LEVELS[name].freedom), ["expert"]);
+	assert.deepEqual(Object.keys(LEVELS).filter(name => LEVELS[name].freedom), ["expert", "expert-140k"]);
 	const state = createInitialState();
 	for (const line of ["0b.", "1w. (KQBNRP)a2xa7(QR)", "1b. (KQBNRP)b8xa7(KQBP)"]) {
 		const { turn, ...move } = parseMoveText(line);

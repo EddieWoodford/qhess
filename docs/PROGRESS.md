@@ -14,8 +14,10 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 - tools/elo.js: ratings fitted to all the games at once, Random = 0 (the user's choice), with 95% margins; in
   `ai-match.js report`. A clean sweep gives no finite gap, so neighbours get one imaginary draw each, and ratings that
   rest on it show as "?".
-- The levels sweep each other, so ai-match.js BOTS has in-between bots (easy-50, hard-12k...: only in the tool, not the
-  game). `ladder` plays each against the two next to it in LADDER. Append new BOTS at the end (their index seeds games).
+- The main five sweep each other, so there are eight in between (search.js LEVELS: easy-50, hard-12k...). `ladder` plays
+  each against the two next to it in ai-match.js LADDER. Append new LEVELS at the end (their index seeds games).
+- 2026-12-26: all 13 are in the game too (the user's wish; the names are "for now"): computer-view.js LEVEL_INFO has the
+  slider's order, names, Elo and notes. Update its `elo` by hand when new games change the ratings.
 - First run, 144 games, every pair of levels, **with the first work measure** (tools/level-results/games.jsonl; don't add
   to it): each level swept all below it, 14-0 or 16-0, but for Easy v Random 9-1-4 and Expert v Hard 15-1.
 - The ladder, with the measure now in: tools/level-results/ladder.jsonl (started 2026-12-25, overnight; it began with
@@ -42,8 +44,8 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 
 ## Random level, the level slider, one rating for every level (2026-12-23)
 - LEVELS.random: depth 0 (SearchJob then searches nothing), randomness Infinity: any legal turn, equally likely.
-- Computer tab: a slider (#cpLevelSlider, positions = computer-view.js LEVEL_NAMES order; its names can be clicked)
-  instead of radios; LEVEL_NOTES, dot points on what the level does, under it (keep them true to search.js LEVELS).
+- Computer tab: a slider (#cpLevelSlider, positions = computer-view.js LEVEL_INFO's order; the chosen level's name under
+  it) instead of radios; its notes, dot points on what the level does, below (keep them true to search.js LEVELS).
   In #cpStart, so not shown during a game.
 - The bar and #cpSearch always use Expert's scoring (freedom), which the other levels mustn't know of: player.js
   RATING, a search of its own (new Searcher, 4000 positions, 0.1 to 0.5 s) of the position after the turn chosen,

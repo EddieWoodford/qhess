@@ -343,12 +343,11 @@
                                 <label><input type="radio" name="cpColor" value="random" checked> Random</label>
                             </div>
                             <h3>Level</h3>
-                            <!-- computer-view.js LEVEL_NAMES, in order; what the chosen one does goes in the list -->
+                            <!-- a stop for each of computer-view.js LEVEL_INFO, in order; what the chosen one does goes in the list -->
                             <div class="level-choice">
-                                <input type="range" id="cpLevelSlider" min="0" max="4" step="1" value="2" aria-label="Level" aria-describedby="cpLevelNotes">
-                                <div class="level-labels" id="cpLevelLabels" aria-hidden="true">
-                                    <span>Random</span><span>Easy</span><span>Medium</span><span>Hard</span><span>Expert</span>
-                                </div>
+                                <input type="range" id="cpLevelSlider" min="0" max="12" step="1" value="5" list="cpLevelStops" aria-label="Level" aria-describedby="cpLevelNotes">
+                                <datalist id="cpLevelStops"><option value="0"></option><option value="1"></option><option value="2"></option><option value="3"></option><option value="4"></option><option value="5"></option><option value="6"></option><option value="7"></option><option value="8"></option><option value="9"></option><option value="10"></option><option value="11"></option><option value="12"></option></datalist>
+                                <div class="level-name" id="cpLevelName" aria-hidden="true"></div>
                             </div>
                             <ul class="mp-note level-notes" id="cpLevelNotes"></ul>
                             <div class="button-row">

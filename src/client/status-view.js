@@ -7,7 +7,7 @@ import { oppColor, getPieces } from "../engine/state.js";
 import { findChecks, findPotentialKings } from "../engine/check.js";
 import { pcMoveText } from "../engine/game.js";
 import { coords2text } from "../engine/utils.js";
-import { COLOR_NAMES, LEVEL_NAMES } from "./computer-view.js";
+import { COLOR_NAMES, levelName } from "./computer-view.js";
 import { dom, setVisible } from "./dom.js";
 
 // What the status bar shows at each step of the turn (the controller.js STATE).
@@ -281,7 +281,7 @@ function drawMultiplayerBadge(mp, cp) {
 	const badge = dom.mpBadge;
 	badge.hidden = !mp && !cp;
 	if (cp) {
-		badge.textContent = "Computer · " + (LEVEL_NAMES[cp.level] ?? cp.level) + " · you are " + COLOR_NAMES[cp.color];
+		badge.textContent = "Computer · " + levelName(cp.level) + " · you are " + COLOR_NAMES[cp.color];
 		badge.classList.remove("mp-badge-problem");
 		return;
 	}

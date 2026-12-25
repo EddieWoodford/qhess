@@ -42,7 +42,7 @@ const dom = {
 		color: $("cpColor"),
 		level: $("cpLevel"),
 		slider: /** @type {HTMLInputElement} */ ($("cpLevelSlider")),
-		levelLabels: $("cpLevelLabels"),
+		levelName: $("cpLevelName"),
 		levelNotes: $("cpLevelNotes"),
 		status: $("cpStatus"),
 		play: /** @type {HTMLButtonElement} */ ($("cpPlay")),

@@ -1053,25 +1053,14 @@ input:checked + .tabTitle {
    at the middle of the outer two */
 .level-choice > input {
     display: block;
-    width: calc(80% + 1em);
+    width: 90%;
     margin: 0 auto 0.35em;
     accent-color: var(--accent);
     cursor: pointer;
 }
 
-.level-labels {
-    display: flex;
-}
-
-.level-labels > span {
-    flex: 1 1 0;
+.level-name {
     text-align: center;
-    font-size: 0.9em;
-    color: var(--text-muted);
-    cursor: pointer;
-}
-
-.level-labels > .chosen {
     font-weight: bold;
     color: var(--accent-text);
 }

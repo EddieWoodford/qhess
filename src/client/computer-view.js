@@ -11,46 +11,82 @@ import { MATE } from "../engine/ai/search.js";
 import { evaluate } from "../engine/ai/evaluate.js";
 
 const COLOR_NAMES = { w: "White", b: "Black" };
-const LEVEL_NAMES = { random: "Random", easy: "Easy", medium: "Medium", hard: "Hard", expert: "Expert" };
 
-// What each level does (search.js LEVELS), for the player choosing one
-const LEVEL_NOTES = {
-	random: [
+// The levels (search.js LEVELS), in the slider's order, weakest first: the name, the Elo rating (from the games in
+// tools/level-results: tools/ai-match.js report; Random is 0), and what it does, for the player choosing one
+const WEAKER_NOTE = "Otherwise plays like ";
+/** @type {Record<string, { name: string, elo: number, notes: string[] }>} */
+const LEVEL_INFO = {
+	random: { name: "Random", elo: 0, notes: [
 		"Plays any legal move, chosen at random.",
 		"Doesn't look ahead, or mind losing pieces.",
-	],
-	easy: [
+	] },
+	easy: { name: "Easy", elo: 154, notes: [
 		"Looks only at its own next move, not at your reply.",
 		"Often plays a move that isn't its best, by up to about 1½ pawns.",
-	],
-	medium: [
+	] },
+	"easy-50": { name: "Easy-50", elo: 203, notes: [
+		"Often plays a move that isn't its best, but only by up to about half a pawn.",
+		WEAKER_NOTE + "Easy.",
+	] },
+	"medium-400": { name: "Medium-400", elo: 404, notes: [
+		"Often plays a move that isn't its best, by up to about 4 pawns.",
+		WEAKER_NOTE + "Medium.",
+	] },
+	"medium-150": { name: "Medium-150", elo: 719, notes: [
+		"Often plays a move that isn't its best, by up to about 1½ pawns.",
+		WEAKER_NOTE + "Medium.",
+	] },
+	medium: { name: "Medium", elo: 936, notes: [
 		"Looks at its next move and your reply.",
 		"Always plays the best move it finds.",
 		"Doesn't follow a series of captures to its end, so it can misjudge a trade.",
-	],
-	hard: [
+	] },
+	"hard-3k": { name: "Hard-3k", elo: 1152, notes: [
+		"Does under a fiftieth of Hard's thinking: it answers almost at once.",
+		WEAKER_NOTE + "Hard.",
+	] },
+	"hard-12k": { name: "Hard-12k", elo: 1319, notes: [
+		"Does about a seventeenth of Hard's thinking: well under a second a move.",
+		WEAKER_NOTE + "Hard.",
+	] },
+	"hard-35k": { name: "Hard-35k", elo: 1476, notes: [
+		"Does about a sixth of Hard's thinking: under a second a move on an ordinary laptop.",
+		WEAKER_NOTE + "Hard.",
+	] },
+	"hard-80k": { name: "Hard-80k", elo: 1867, notes: [
+		"Does less than half of Hard's thinking: 1 or 2 seconds a move on an ordinary laptop.",
+		WEAKER_NOTE + "Hard.",
+	] },
+	hard: { name: "Hard", elo: 2023, notes: [
 		"Does a set amount of thinking a move, starting on your turn: 3 or 4 seconds on an ordinary laptop.",
 		"Looks as many moves ahead as that allows, and follows captures further.",
 		"Likes having pieces that are known to be strong.",
-	],
-	expert: [
+	] },
+	"expert-140k": { name: "Expert-140k", elo: 2271, notes: [
+		"Does less than half of Expert's thinking: 2 or 3 seconds a move on an ordinary laptop.",
+		WEAKER_NOTE + "Expert, with its opening book.",
+	] },
+	expert: { name: "Expert", elo: 2436, notes: [
 		"Plays its first moves from an opening book worked out beforehand.",
 		"Then does nearly twice as much thinking as Hard, starting on your turn.",
 		"Looks ahead as Hard does, but keeps its options open: it avoids giving away what its pieces are.",
-	],
+	] },
 };
-const LEVEL_ORDER = Object.keys(LEVEL_NAMES); // the slider's positions
+const LEVEL_ORDER = Object.keys(LEVEL_INFO); // the slider's positions
+/** @param {string} level */
+const levelName = level => LEVEL_INFO[level]?.name ?? level;
 
 // The level the slider is at
 const chosenLevel = () => LEVEL_ORDER[Number(dom.cp.slider.value)];
 
-// Choosing a level: its name under the slider picked out, and what it does
+// Choosing a level: its name under the slider, and its rating and what it does
 function drawLevelChoice() {
-	const { slider, levelLabels, levelNotes } = dom.cp;
-	const level = chosenLevel();
-	slider.setAttribute("aria-valuetext", LEVEL_NAMES[level]);
-	[...levelLabels.children].forEach((label, i) => label.classList.toggle("chosen", LEVEL_ORDER[i] == level));
-	levelNotes.replaceChildren(...LEVEL_NOTES[level].map(note => {
+	const { slider, levelName: nameLine, levelNotes } = dom.cp;
+	const { name, elo, notes } = LEVEL_INFO[chosenLevel()];
+	slider.setAttribute("aria-valuetext", name);
+	nameLine.textContent = name;
+	levelNotes.replaceChildren(...["Elo rating: about " + elo + " (Random is 0).", ...notes].map(note => {
 		const item = document.createElement("li");
 		item.textContent = note;
 		return item;
@@ -68,7 +104,7 @@ function drawComputer(view) {
 	els.bar.hidden = els.search.hidden = cp === null || view.tour;
 	if (cp === null) { return; }
 	els.color.textContent = COLOR_NAMES[cp.color];
-	els.level.textContent = LEVEL_NAMES[cp.level] ?? cp.level;
+	els.level.textContent = levelName(cp.level);
 	els.status.textContent = cp.thinking ? "thinking…" : view.game.result ? "the game is over" : "waiting for your move";
 	// Its figures are about the game as it is now: not while stepping through the history, nor once it's over
 	const live = view.replayNumber == -1 && !view.game.result;
@@ -124,4 +160,4 @@ function searchText({ depth, rating: score, ms, pondered, book = false }) {
 	return looked + "The position is " + rating + ".";
 }
 
-export { drawComputer, drawLevelChoice, chosenLevel, searchText, COLOR_NAMES, LEVEL_NAMES };
+export { drawComputer, drawLevelChoice, chosenLevel, searchText, levelName, COLOR_NAMES };

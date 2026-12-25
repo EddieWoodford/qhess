@@ -158,13 +158,6 @@ onClick("cpPlay", () => {
 	game.startComputer({ color: value("cpColor") ?? "random", level: chosenLevel() });
 });
 dom.cp.slider.addEventListener("input", drawLevelChoice);
-dom.cp.levelLabels.addEventListener("click", e => { // (a level's name moves the slider to it)
-	const i = [...dom.cp.levelLabels.children].indexOf(/** @type {Element} */ (e.target));
-	if (i > -1) {
-		dom.cp.slider.value = String(i);
-		drawLevelChoice();
-	}
-});
 drawLevelChoice();
 onClick("cpLeave", () => {
 	showChoice({ text: "Stop playing the computer? This game will be lost, unless you have exported it.", yes: "Stop", no: "Keep playing" },

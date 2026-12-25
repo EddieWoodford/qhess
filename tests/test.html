@@ -1033,19 +1033,22 @@ async function checkComputerGame(ctx) {
 		slider.value = position;
 		slider.dispatchEvent(new ctx.win.Event("input", { bubbles: true }));
 	};
-	const chosen = () => doc().querySelector("#cpLevelLabels > .chosen").textContent;
+	const chosen = () => doc().querySelector("#cpLevelName").textContent;
 	const notes = () => doc().getElementById("cpLevelNotes");
 
 	const said = new Set();
-	["Random", "Easy", "Medium", "Hard", "Expert"].forEach((name, position) => {
+	const names = ["Random", "Easy", "Easy-50", "Medium-400", "Medium-150", "Medium", "Hard-3k", "Hard-12k", "Hard-35k", "Hard-80k",
+		"Hard", "Expert-140k", "Expert"];
+	expect("The slider should start at Medium, with a stop for every level", chosen() == "Medium"
+		&& doc().getElementById("cpLevelSlider").max == String(names.length - 1));
+	names.forEach((name, position) => {
 		slideTo(position);
 		expect("Slider position " + position + " should be " + name + ", is " + chosen(), chosen() == name);
-		expect(name + " should say what it does", notes().children.length >= 2);
+		expect(name + " should say its rating and what it does", /^Elo rating: about \d+/.test(notes().textContent) && notes().children.length >= 3);
 		said.add(notes().textContent);
 	});
-	expect("Each level should say something else", said.size == 5);
-	doc().querySelectorAll("#cpLevelLabels > span")[1].click();
-	expect("A click on Easy should choose it, is " + chosen(), chosen() == "Easy" && doc().getElementById("cpLevelSlider").value == "1");
+	expect("Each level should say something else", said.size == names.length);
+	slideTo(1);
 
 	check("cpColor", "w");
 	click("cpPlay");

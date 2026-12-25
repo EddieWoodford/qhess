@@ -39,13 +39,28 @@ const INFINITY = 1e9;
 // the best root turns get an exact score (default 1, or all with randomness; the rest only "no better than
 // those"); book: play from the Searcher's opening book (book.js) where it has the position; freedom: score positions
 // by what the pieces could still be (evaluate.js)
+//
+// The five main levels, then those in between them: weaker versions of one, by more randomness or less work. (Add new
+// ones at the end: tools/ai-match.js takes its games' random numbers from the order.)
+const EASY = { depth: 1, randomness: 150 };
+const MEDIUM = { depth: 2, randomness: 0 };
+const HARD = { depth: 8, work: 200000, randomness: 0, quiescence: 4 };
+const EXPERT = { depth: 8, work: 350000, randomness: 0, quiescence: 4, book: true, freedom: true };
 /** @type {Record<string, Level>} */
 const LEVELS = {
 	random: { depth: 0, randomness: Infinity },
-	easy: { depth: 1, randomness: 150 },
-	medium: { depth: 2, randomness: 0 },
-	hard: { depth: 8, work: 200000, randomness: 0, quiescence: 4 },
-	expert: { depth: 8, work: 350000, randomness: 0, quiescence: 4, book: true, freedom: true },
+	easy: EASY,
+	medium: MEDIUM,
+	hard: HARD,
+	expert: EXPERT,
+	"easy-50": { ...EASY, randomness: 50 },
+	"medium-400": { ...MEDIUM, randomness: 400 },
+	"medium-150": { ...MEDIUM, randomness: 150 },
+	"hard-3k": { ...HARD, work: 3000 },
+	"hard-12k": { ...HARD, work: 12000 },
+	"hard-35k": { ...HARD, work: 35000 },
+	"hard-80k": { ...HARD, work: 80000 },
+	"expert-140k": { ...EXPERT, work: 140000 },
 };
 
 // "Late": the side to move declares potential checks only once the opponent has at most this many pieces that
