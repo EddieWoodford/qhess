@@ -23,12 +23,13 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 - The ladder, with the measure now in: tools/level-results/ladder.jsonl (started 2026-12-25, overnight; it began with
   the first run's games between Random, Easy and Medium, which have no work limit). To carry on, when the user asks:
   `node tools/ai-match.js ladder tools/level-results/ladder.jsonl HOURS`. Changing a level or bot makes its games stale.
-- **Ratings** (543 games, 22-24 a pair; 95% margins against Random): Random 0, Easy 154 +-125, easy-50 203, medium-400
-  404, medium-150 719, Medium 936 +-235, hard-3k 1152, hard-12k 1319, hard-35k 1476, hard-80k 1867, Hard 2023 +-346,
-  expert-140k 2271, Expert 2436 +-375. Gaps: Easy-Medium 782 +-217, Medium-Hard 1086 +-264, Hard-Expert 415 +-162.
-- Elo fits only roughly: neighbours in the ladder mostly score less than the ratings say, pairs two apart mostly more.
-  Expert v Hard was 18-3-3 (81%, a gap of ~250; the fit says 92%). 70 games stopped at 300 plies (draws), mostly close.
-- Slowest turns now: Expert 15 s (average 5.5), Hard 13.7 s (average 3.3), with two games at a time.
+- **Ratings** (1140 games to 2026-12-26, 48-50 a pair; 95% margins against Random): Random 0, Easy 158 +-88, easy-50
+  245, medium-400 468, medium-150 807, Medium 1018 +-173, hard-3k 1264, hard-12k 1383, hard-35k 1536, hard-80k 1898,
+  Hard 2063 +-240, expert-140k 2275, Expert 2370 +-254. Gaps: Easy-Medium 859 +-161, Medium-Hard 1045 +-173,
+  Hard-Expert 307 +-97. After 543 games the margins were about 1.45 times as wide, and the order was the same.
+- Elo fits only roughly: neighbours in the ladder often score less than the ratings say, pairs two apart often more.
+  Expert v Hard was 35-9-6 (76%, a gap of ~200; the fit says 85%). 140 games stopped at 300 plies (draws), mostly close.
+- Slowest turns: Expert 23 s (average 5.5), Hard 13.7 s (average 3.2), with two games at a time.
 
 ## Levels think by work, not time (2026-12-25)
 - The user's wish: a level's strength mustn't depend on the CPU's load. Level `work` (search.js) replaces timeMs: Hard
