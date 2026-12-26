@@ -193,7 +193,8 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 ## Computer opponent, phase 4: in the page (2026-12-21)
 - Computer tab (index.html #computerTab, src/client/computer-view.js; between History and Multiplayer): colour
   (White / Black / Random) and level (now a slider: see above), "Play the computer" (disabled in a multiplayer
-  game); while playing, your colour, the level, thinking / waiting, and "Stop playing the computer" (asks first).
+  game); while playing, your colour, the level, thinking / waiting, and "Stop playing the computer" (asks first), which once the game is over is "New game" (offers to export, then
+  shows the choices again). Starting a game closes the side panel.
 - controller.js: `ui.computer = { color (yours), level } | null`; session = ComputerSession (computer's colour =
   oppColor(yours)). `isLive()` = multiplayer or computer: replay uses viewSession, Back to game / stepping to the
   end = exitReplay. New UiState "waitComputer" (in WAITING_STATES; multiplayerWait returns it on the computer's

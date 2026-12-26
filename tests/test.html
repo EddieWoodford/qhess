@@ -1053,7 +1053,11 @@ async function checkComputerGame(ctx) {
 	slideTo(1);
 
 	check("cpColor", "w");
+	click("panelButton");
+	expect("The menu button should open the panel", doc().body.classList.contains("panel-open"));
 	click("cpPlay");
+	expect("Playing the computer should close the panel", !doc().body.classList.contains("panel-open"));
+	expect("During a game the button should stop it", doc().getElementById("cpLeave").textContent == "Stop playing the computer");
 	expect("Playing the computer, ui.computer should be White at Easy, is " + JSON.stringify(g().ui.computer),
 		g().ui.computer?.color == "w" && g().ui.computer.level == "easy");
 	await yourTurn("the computer to pass its move 0");
@@ -1115,6 +1119,20 @@ async function checkComputerGame(ctx) {
 	expect("Stopped, the bar should go", doc().getElementById("cpBar").offsetHeight == 0);
 	expect("Stopped, the board shouldn't be flipped", doc().querySelector(".flipped") === null);
 	expect("Stopped, the single-player game should be new: " + g().ui.record, g().ui.record.length == 0);
+
+	// The game over (surrendered), the button is New game, also while stepping back: it goes to choosing the next one
+	check("cpColor", "w");
+	click("cpPlay");
+	await yourTurn("the computer to pass its move 0 again");
+	click("sideButton2"); // Surrender
+	click("choiceYes");
+	const leave = doc().getElementById("cpLeave");
+	expect("Surrendered, the button should be New game, is '" + leave.textContent + "'", g().game.result !== null && leave.textContent == "New game");
+	click("back1");
+	expect("Stepped back in a finished game, it should still be New game, is '" + leave.textContent + "'", g().ui.replay > -1 && leave.textContent == "New game");
+	click("cpLeave");
+	click("choiceNo"); // without exporting
+	expect("New game should go to choosing a colour and level", g().ui.computer === null && !doc().getElementById("cpStart").hidden);
 	return problems;
 }
 

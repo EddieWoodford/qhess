@@ -47,6 +47,7 @@ const dom = {
 		levelNotes: $("cpLevelNotes"),
 		status: $("cpStatus"),
 		play: /** @type {HTMLButtonElement} */ ($("cpPlay")),
+		leave: $("cpLeave"),
 		tabTitle: $("cpTabTitle"),
 		bar: $("cpBar"),       // beside the board: who is ahead
 		search: $("cpSearch"), // under it: what its last search found

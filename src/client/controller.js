@@ -1225,6 +1225,11 @@ function loadComputerGame(lines) {
 	setState("clear");
 }
 
+// Has the game against the computer ended? (The game itself, even while stepping back through it)
+function isComputerOver() {
+	return isComputer() && session.local.state.result !== null;
+}
+
 // Stop playing the computer (forgetting the game), and go back to the single-player game
 function leaveComputer() {
 	if (!isComputer()) { return; }
@@ -1415,7 +1420,7 @@ function draw(animate = false) {
 		record: ui.record,
 		multiplayer: ui.multiplayer,
 		review: ui.review,
-		computer: ui.computer && { ...ui.computer, thinking: session.thinking },
+		computer: ui.computer && { ...ui.computer, thinking: session.thinking, over: isComputerOver() },
 		pcRule: pcRule(),
 		pcSetting: ui.potentialCheck,
 		tour: ui.tour,
@@ -1634,6 +1639,7 @@ export {
 	isComputer,
 	startComputer,
 	leaveComputer,
+	isComputerOver,
 	loadSavedRecord,
 	setTour,
 	currentTurn,

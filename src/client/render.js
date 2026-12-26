@@ -34,7 +34,7 @@ import { dom } from "./dom.js";
 //   record:      the game record for the History tab, one ply per line (array of strings)
 //   multiplayer: null in single player; in a multiplayer game, its code, your colour and the connections
 //                (controller.js ui.multiplayer)
-//   computer:    null unless playing the computer; else your colour, its level and whether it is thinking
+//   computer:    null unless playing the computer; else your colour, its level, whether it is thinking, and whether the game is over
 //                (controller.js ui.computer)
 //   review:      null unless reviewing a saved game; else when it was played and whether it has been played on from
 //                (controller.js ui.review)

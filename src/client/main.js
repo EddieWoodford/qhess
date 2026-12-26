@@ -121,25 +121,25 @@ onClick("linkButton", async () => {
 	linkTimer = setTimeout(() => { dom.linkButton.textContent = LINK_LABEL; }, 1500);
 });
 
-// Reset starts a new game. If this game's moves haven't been exported, it asks first: export and reset, reset
-// anyway, or keep playing. If the moves can't be copied, the Edit / Import dialog opens to copy them by hand, and
-// the game isn't reset.
-onClick("reset", () => {
-	tour.stop();
+// Do what ends this game (`leave`). If its moves haven't been exported, ask first: export, then do it; do it anyway;
+// or don't. If the moves can't be copied, the Edit / Import dialog opens to copy them by hand, and it isn't done.
+/** @param {() => void} leave @param {{ yes: string, no: string, cancel: string }} buttons */
+function offerExport(leave, buttons) {
 	if (!game.hasUnexportedMoves()) {
-		game.newGame();
+		leave();
 		return;
 	}
-	showChoice({
-		text: "This game hasn't been exported, so its moves will be lost. Export it first?",
-		yes: "Export, then reset",
-		no: "Reset without exporting",
-		cancel: "Keep playing",
-	}, async answer => {
+	showChoice({ text: "This game hasn't been exported, so its moves will be lost. Export it first?", ...buttons }, async answer => {
 		if (answer === null) { return; }
 		if (answer && !(await exportGame())) { return; }
-		game.newGame();
+		leave();
 	});
+}
+
+// Reset starts a new game
+onClick("reset", () => {
+	tour.stop();
+	offerExport(() => game.newGame(), { yes: "Export, then reset", no: "Reset without exporting", cancel: "Keep playing" });
 });
 
 // Edit / Import dialog (modals.js opens it; this fills it with the current moves first)
@@ -174,10 +174,16 @@ onClick("cpPlay", () => {
 	tour.stop();
 	const value = name => /** @type {HTMLInputElement | null} */ (document.querySelector("input[name=" + name + "]:checked"))?.value;
 	game.startComputer({ color: value("cpColor") ?? "random", level: chosenLevel() });
+	setPanelOpen(false); // (to the board)
 });
 dom.cp.slider.addEventListener("input", drawLevelChoice);
 drawLevelChoice();
+// Stop playing; or, the game over, New game: back to choosing a colour and level
 onClick("cpLeave", () => {
+	if (game.isComputerOver()) {
+		offerExport(() => game.leaveComputer(), { yes: "Export, then new game", no: "New game without exporting", cancel: "Cancel" });
+		return;
+	}
 	showChoice({ text: "Stop playing the computer? This game will be lost, unless you have exported it.", yes: "Stop", no: "Keep playing" },
 		stop => {
 			if (stop) { game.leaveComputer(); }

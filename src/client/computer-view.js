@@ -2,7 +2,8 @@
 
 // The Computer tab. It shows one of two sections:
 //   #cpStart  not playing the computer: choose your colour and the level, and start
-//   #cpGame   playing it: your colour, the level, and whether it is thinking; a button to stop
+//   #cpGame   playing it: your colour, the level, and whether it is thinking; a button to stop, or once the game is over,
+//             to choose a new one
 // The buttons are wired up in main.js. And while playing it, #cpBar, beside the board: who is ahead (whiteLead);
 // and #cpSearch, under it: what the search for its last move found (searchText).
 
@@ -43,9 +44,10 @@ function drawComputer(view) {
 	if (cp === null) { return; }
 	els.color.textContent = COLOR_NAMES[cp.color];
 	els.level.textContent = levelName(cp.level);
-	els.status.textContent = cp.thinking ? "thinking…" : view.game.result ? "the game is over" : "waiting for your move";
+	els.status.textContent = cp.thinking ? "thinking…" : cp.over ? "the game is over" : "waiting for your move";
 	// Its figures are about the game as it is now: not while stepping through the history, nor once it's over
 	const live = view.replayNumber == -1 && !view.game.result;
+	els.leave.textContent = cp.over ? "New game" : "Stop playing the computer";
 	els.search.textContent = cp.search ? searchText(cp.search) : "";
 	setVisible(els.search, live);
 	const lead = whiteLead(view, live);
