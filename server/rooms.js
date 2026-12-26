@@ -12,6 +12,8 @@ import { positionHash } from "../src/engine/position-hash.js";
 import { OPPONENT, ENDED, REWIND, ERRORS, HINT_LEVELS, HINT_CHANGE, normalizeCode } from "../src/shared/protocol.js";
 import { randomCode } from "./codes.js";
 import { MemoryGameStore } from "./store.js";
+import { gameEnd } from "./archive.js";
+import { getHistoryLines } from "../src/engine/notation.js";
 
 const COLORS = ["w", "b"];
 const other = color => color == "w" ? "b" : "w";
@@ -48,11 +50,14 @@ function cleanMove(move) {
 class GameServer {
 	// options:
 	//   store        where games are kept (default: in memory). See store.js.
+	//   archive      where every game played is kept for good (archive.js), or null to keep none (the default)
 	//   emptyRoomMs  close a game once nobody has been connected to it for this long (default 1 hour)
 	//   random       () => [0, 1), for join codes and random colours (tests pass their own)
 	//   log          (text) => void
 	constructor(options = {}) {
 		this.store = options.store ?? new MemoryGameStore();
+		/** @type {import("./archive.js").GameArchive | null} */
+		this.archive = options.archive ?? null;
 		this.emptyRoomMs = options.emptyRoomMs ?? 60 * 60 * 1000;
 		this.random = options.random ?? Math.random;
 		this.log = options.log ?? (() => {});
@@ -139,7 +144,7 @@ class GameServer {
 			code = randomCode(this.random);
 		} while (this.rooms.has(code) || await this.store.has(code));
 		const now = Date.now();
-		const record = { code, createdAt: now, updatedAt: now, seats: { w: null, b: null }, joinedColor: null, hintLevel,
+		const record = { id: randomUUID(), code, createdAt: now, updatedAt: now, seats: { w: null, b: null }, joinedColor: null, hintLevel,
 			moves: [] };
 		record.seats[color] = { token: randomUUID() };
 		const room = this.addRoom(record, createInitialState());
@@ -255,6 +260,7 @@ class GameServer {
 		room.state = next;
 		moves.push(clean);
 		await this.save(room);
+		this.keep(room);
 		this.endRewind(room, REWIND.MOVED);
 		// To both players: for the mover it's the confirmation
 		this.broadcast(room, this.moveMessage(room, seq));
@@ -438,6 +444,18 @@ class GameServer {
 	async save(room) {
 		room.record.updatedAt = Date.now();
 		await this.store.save(room.record);
+	}
+
+	// Keep the game as it is now for good. A move played after a rewind makes a branch there by itself. The game goes
+	// on if it can't be kept; the next move tries again, with every move.
+	keep(room) {
+		if (!this.archive) { return; }
+		const { id, code, hintLevel } = room.record;
+		try {
+			this.archive.record({ id, writer: "online", kind: "online", code, hintLevel }, getHistoryLines(room.state.history), gameEnd(room.state));
+		} catch (err) {
+			this.log("Game " + code + " couldn't be kept: " + err);
+		}
 	}
 
 	// Seat conn in room as color, and tell both players

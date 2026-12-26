@@ -3,6 +3,7 @@
 .github
 .claude
 node_modules
+data
 _site
 test-results
 Dockerfile

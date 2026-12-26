@@ -1,8 +1,9 @@
-// Where games are kept. For now only in memory: games are lost when the server stops.
+// Where the games being played are kept (archive.js keeps every game for good). For now only in memory: games are lost when the server stops.
 //
 // A game record is plain JSON, so a database can be swapped in later by writing another class with the same
 // async methods (e.g. a SqliteGameStore or RedisGameStore) and passing it to new GameServer({ store }):
 //   {
+//     id:        the game's id in the archive (archive.js)
 //     code:      "TIGER-42"
 //     createdAt, updatedAt:   milliseconds since 1970
 //     seats:     { w: { token } | null, b: { token } | null }   who holds each colour
