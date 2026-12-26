@@ -3,7 +3,7 @@
 // Join links: an address that opens the page and joins a multiplayer game straight away, such as
 //   https://example.github.io/qhess/?join=TIGER-42
 // The Multiplayer tab shows it to copy and as a QR code (multiplayer-view.js); main.js joins the game when the
-// page is opened from one. And links to a saved game (?game=<id>: the History tab's Link button), which opens to step
+// page is opened from one. And links to a saved game (?game=<id>: the History tab's Share button), which opens to step
 // through (controller.js startReview).
 //
 // A page opened as localhost (start.bat on this computer) can't send that address to anyone else, so the link

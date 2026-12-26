@@ -493,7 +493,7 @@ body:not(.hide-rating) .play-area:has(.cp-bar:not([hidden])) {
 }
 
 /* Look shared by the three button types: side buttons (Submit etc.),
-   history buttons (Reset, Export, Import, Link) and the step buttons (<< < > >>).
+   history buttons (Reset, Export, Import, Share) and the step buttons (<< < > >>).
    Height and cursor come from the base `button` rule. */
 .sidebutton,
 .historyButton,
@@ -528,7 +528,7 @@ body:not(.hide-rating) .play-area:has(.cp-bar:not([hidden])) {
     color: var(--text-strong);
 }
 
-/* (such as Link before there is a game to link to) */
+/* (such as Share before there is a game to link to) */
 .history-buttons > button:disabled {
     opacity: 0.5;
     cursor: default;
@@ -704,7 +704,7 @@ input:checked + .tabTitle {
     border-radius: var(--radius-md);
 }
 
-/* Reset, Export, Import and Link (in a multiplayer game, only Export and Link: history-view.js) */
+/* Reset, Export, Import and Share (in a multiplayer game, only Export and Share: history-view.js) */
 .history-buttons {
     gap: var(--gap);
 }

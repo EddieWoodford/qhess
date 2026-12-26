@@ -18,7 +18,7 @@ function drawHistory(view) {
 	setVisible(steps.back1, replaying || view.game.turnNumber > 0);
 	setVisible(steps.forward1, replaying);
 	setVisible(steps.forward2, replaying);
-	// A multiplayer game can't be reset or replaced from one side: those buttons go, and Export and Link share the row
+	// A multiplayer game can't be reset or replaced from one side: those buttons go, and Export and Share stay in the row
 	for (const button of dom.historyButtons) {
 		button.hidden = view.multiplayer !== null && dom.localOnlyButtons.includes(button);
 		setVisible(button, !replaying || button === dom.linkButton); // (the link is to the whole game either way)

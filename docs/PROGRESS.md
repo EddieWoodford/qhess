@@ -28,7 +28,7 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   So the list leaves out online games' join codes (with one, someone might take over a seat). CORS open: Pages uses it.
 - Reviewing: `?game=<id>` → controller.js startReview: ui.review, a LocalSession in replay at the end; doesn't touch the
   tab's saved game. Each opening writes as a new writer, so playing on always branches, even from an unfinished end.
-- Link button (History tab, all kinds of game): controller.js gameId() posts the plies once more and gets back the id of
+- Share button (`linkButton`; History tab, all kinds of game): controller.js gameId() posts the plies once more and gets back the id of
   the game holding them (so a branch links to itself); online, `welcome.id` says which family. Off until White has moved.
 - The page is /games/: games/index.html + src/client/games-page.js. The level names and Elo moved to level-info.js (LEVEL_INFO).
 - Env: QHESS_DB (default data/games.db; start_test.bat uses :memory:; can't open → memory, with a warning).

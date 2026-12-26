@@ -699,7 +699,7 @@ async function checkMultiplayerHintLevel() {
 	const b = await loadGame("mpB"); // (its own level is the default, Captures)
 	joinGame(b, multiplayerInfo(a).code);
 	await until("the second page to join", () => multiplayerInfo(b)?.phase == "playing" && multiplayerInfo(a).opponent == "connected");
-	expect("Link should wait for White's first move", a.win.document.getElementById("linkButton").disabled);
+	expect("Share should wait for White's first move", a.win.document.getElementById("linkButton").disabled);
 	const buttons = page => [...page.win.document.querySelectorAll("#settingHintLevel [data-value]")];
 	const pressed = page => buttons(page).find(x => x.getAttribute("aria-pressed") == "true")?.dataset.value;
 	for (const [name, page] of [["creating", a], ["joining", b]]) {
@@ -1176,11 +1176,11 @@ async function checkSavedGames(ctx) {
 	expect("The rewound game should be a branch from ply 2: " + JSON.stringify(branch), branch.parent == original.id && branch.forkPly == 2);
 	const own = sessionStorage.getItem("qhess.game");
 
-	// The Link button copies the address of the game as it now is: the branch. In a new game there is none yet
+	// The Share button copies the address of the game as it now is: the branch. In a new game there is none yet
 	const copied = await copiedLink(ctx); // (its address may be this computer's on the network: join-link.js)
-	expect("Link should copy the branch's address, copied " + copied, copied.endsWith("/index.html?game=" + branch.id));
+	expect("Share should copy the branch's address, copied " + copied, copied.endsWith("/index.html?game=" + branch.id));
 	const button = ctx.win.document.getElementById("linkButton");
-	expect("Stepping back, Link should still show", (click("back1"), !button.classList.contains("invisible") && !button.disabled));
+	expect("Stepping back, Share should still show", (click("back1"), !button.classList.contains("invisible") && !button.disabled));
 	click("sideButton2"); // Back to game
 
 	// Review the original
@@ -1205,7 +1205,7 @@ async function checkSavedGames(ctx) {
 	await until("the address to follow the branch", () => ctx.win.location.search.includes(review.id));
 	expect("The tab's own game should be as it was", sessionStorage.getItem("qhess.game") === own);
 
-	expect("Link should copy the review's own address", (await copiedLink(ctx)).endsWith("?game=" + review.id));
+	expect("Share should copy the review's own address", (await copiedLink(ctx)).endsWith("?game=" + review.id));
 
 	// The games page
 	const frame = document.getElementById("game");
@@ -1219,7 +1219,7 @@ async function checkSavedGames(ctx) {
 	return problems;
 }
 
-// What the Link button puts on the clipboard (a stand-in for it: a test page can't always use the real one)
+// What the Share button puts on the clipboard (a stand-in for it: a test page can't always use the real one)
 async function copiedLink(ctx) {
 	let copied = null;
 	Object.defineProperty(ctx.win.navigator, "clipboard", { configurable: true, value: { writeText: async text => { copied = text; } } });

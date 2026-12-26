@@ -103,13 +103,13 @@ async function exportGame() {
 }
 onClick("exportButton", () => exportGame());
 
-// Link copies the address of this game as it now is: anyone who opens it can step through it. Where the page can't use
+// Share copies the address of this game as it now is: anyone who opens it can step through it. Where the page can't use
 // the clipboard, the browser shows the link to copy by hand.
 const LINK_LABEL = dom.linkButton.textContent;
 let linkTimer;
 onClick("linkButton", async () => {
 	clearTimeout(linkTimer);
-	dom.linkButton.textContent = "Linking…";
+	dom.linkButton.textContent = "Sharing…";
 	const id = await game.gameId();
 	let said = "No server";
 	if (id !== null) {

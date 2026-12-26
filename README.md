@@ -114,7 +114,7 @@ original as it was. They are kept in a SQLite database (`server/archive.js`): `d
 
 The games page, `/games/` (on GitHub Pages too, reading the Railway server's games), lists them all with their dates,
 branches nested under the game they left. Each opens at its end, to step back through; Resume from here plays on from it as
-a new branch. The History tab's **Link** button copies the same address (`?game=<id>`). There is no password: anyone who opens the page sees every game (they hold no names).
+a new branch. The History tab's **Share** button copies the same address (`?game=<id>`). There is no password: anyone who opens the page sees every game (they hold no names).
 Games started from `start.bat` are saved on this computer, not on Railway.
 
 On Railway the service needs, besides the settings above:

@@ -36,7 +36,7 @@
 // Computer tab and status bar show. As in multiplayer, its moves arrive later (its "moved" event redraws), and
 // stepping through the history uses viewSession; Resume from here carries the computer game on from there.
 //
-// Reviewing (ui.review): a saved game opened from its link (the Link button, or the games page: games-page.js), as a single-player game shown stepping
+// Reviewing (ui.review): a saved game opened from its link (the Share button, or the games page: games-page.js), as a single-player game shown stepping
 // through its history from the end. Resume from here plays on from it, both sides on this screen, as a new branch of
 // it. The tab's own single-player game is left as it was.
 //
