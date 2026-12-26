@@ -33,7 +33,7 @@ test("an online game is kept as it is played, and a rewind's new move makes a br
 	const w = new TestClient(server.port, "w"), b = new TestClient(server.port, "b");
 	await Promise.all([w.open(), b.open()]);
 	try {
-		const { code } = await w.request({ type: "create", color: "w" }, "welcome");
+		const { code, id } = await w.request({ type: "create", color: "w" }, "welcome");
 		await b.request({ type: "join", code }, "welcome");
 		const play = async (seq, move) => {
 			(colorOfMove(seq) == "w" ? w : b).send({ type: "move", seq, move });
@@ -44,7 +44,7 @@ test("an online game is kept as it is played, and a rewind's new move makes a br
 		assert.equal((await online()).length, 0);
 		for (let i = 1; i < 5; i++) { await play(i, moveFromLine(LINES[i])); }
 		const [game] = await online();
-		assert.deepEqual([game.code, game.plyCount, game.result], [code, 5, null]);
+		assert.deepEqual([game.id, game.code, game.plyCount, game.result], [id, code, 5, null]);
 
 		w.send({ type: "rewind", keep: 3 });
 		await b.next("rewind");
@@ -90,10 +90,19 @@ test("what isn't a game is refused", async () => {
 	assert.equal((await list()).length, before);
 });
 
-test("reading needs the password; without one set, this computer", async () => {
+test("a game opens for anyone with its id, saying nothing that would let them change it", async () => {
+	const game = newGame(LINES);
+	await post(game);
+	const res = await fetch(url(server, "/" + game.id));
+	assert.equal(res.status, 200);
+	const text = await res.text();
+	assert.deepEqual(JSON.parse(text).plies, LINES);
+	assert.ok(!text.includes(game.writer));
+});
+
+test("the list needs the password; without one set, this computer", async () => {
 	assert.equal((await fetch(url(server))).status, 401);
-	assert.equal((await fetch(url(server, "/x"))).status, 401);
-	assert.equal((await read("/x")).status, 404);
+	assert.equal((await fetch(url(server, "/x"))).status, 404);
 	assert.equal((await fetch(url(open))).status, 200);
 	assert.equal((await fetch(url(open), { headers: { "X-Forwarded-For": "1.2.3.4" } })).status, 403);
 	assert.equal((await fetch(url(open), { headers: { Origin: "https://example.com" } })).status, 403);

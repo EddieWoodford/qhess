@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import jsQRModule from "jsqr";
 const jsQR = /** @type {any} */ (jsQRModule); // (its types don't match how Node loads it)
-import { codeFromUrl, urlWithoutJoin, joinLink, qrMatrix, qrSvg } from "../../src/client/join-link.js";
+import { codeFromUrl, urlWithoutJoin, joinLink, gameLink, qrMatrix, qrSvg } from "../../src/client/join-link.js";
 import { startServer } from "../../server/server.js";
 
 const at = href => new URL(href);
@@ -85,4 +85,9 @@ test("the server says its network addresses", async () => {
 	} finally {
 		await server.close();
 	}
+});
+
+test("a saved game's link: the page's address with its id, on the network address when opened as localhost", () => {
+	assert.equal(gameLink("abc-1", new URL("https://example.github.io/qhess/?game=old#x")), "https://example.github.io/qhess/?game=abc-1");
+	assert.equal(gameLink("abc-1", new URL("http://localhost:8000/"), "192.168.1.20"), "http://192.168.1.20:8000/?game=abc-1");
 });

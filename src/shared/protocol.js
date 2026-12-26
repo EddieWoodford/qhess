@@ -29,8 +29,9 @@
 //   { type: "ping" }                                  keep-alive; the server answers "pong"
 //
 // Server -> browser
-//   { type: "welcome", code, token, color, moves, opponent, hintLevel }
-//                     you're in the game (after create, join or resume). token is your seat's secret: keep it
+//   { type: "welcome", id, code, token, color, moves, opponent, hintLevel }
+//                     you're in the game (after create, join or resume). id: the game's among the saved ones
+//                     (server/archive.js), for a link to it. token is your seat's secret: keep it
 //                     to resume. moves: every move so far. opponent: one of OPPONENT below. hintLevel: the hint
 //                     level the creator chose (HINT_LEVELS), which both players play at.
 //   { type: "move", seq, move, color, hash }
@@ -67,7 +68,7 @@
  *   | { type: "rewindAnswer" | "hintLevelAnswer", agree: boolean }
  *   | { type: "hintLevel", level: HintLevel }} ClientMessage
  *
- * @typedef {{ type: "welcome", code: string, token: string, color: Color, moves: Move[], opponent: string,
+ * @typedef {{ type: "welcome", id: string, code: string, token: string, color: Color, moves: Move[], opponent: string,
  *     hintLevel: HintLevel }
  *   | { type: "move", seq: number, move: Move, color: Color, hash: string }
  *   | { type: "rejected", seq: number, error: string }

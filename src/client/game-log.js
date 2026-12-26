@@ -100,15 +100,32 @@ function saveGame(kind, plies, details = {}) {
 	send({ id: ids[kind], writer: ids.writer, kind, ...details, plies });
 }
 
-// What is played on from a reviewed game, by a writer of its own each time: so that game is never changed, only
-// branched off. onSaved(id): the game that now holds it.
-/** @param {string} id */
-function reviewLog(id) {
-	const writer = newId();
-	return (/** @type {string[]} */ plies, /** @type {(id: string) => void} */ onSaved) => send({ id, writer, kind: "review", plies }, onSaved);
+// The same, straight away, for a link to it. Resolves to the id of the game as saved (a branch has its own), or null
+// if it couldn't be.
+/** @param {"single" | "computer"} kind @param {string[]} plies @param {{ level?: string, color?: string }} [details] */
+function savedId(kind, plies, details = {}) {
+	return postOnce({ id: ids[kind], writer: ids.writer, kind, ...details, plies });
 }
 
-// Read saved games, with the admin password: path "" for the list, or a game's id. Throws an Error with the
+/** @param {SentGame} game */
+async function postOnce(game) {
+	const saved = await post(game);
+	return saved === "retry" ? null : saved;
+}
+
+// What is played on from a reviewed game, by a writer of its own each time: so that game is never changed, only
+// branched off. save(plies, onSaved): onSaved(id) says which game now holds it; savedId(plies): as savedId above.
+/** @param {string} id */
+function reviewLog(id) {
+	const game = (/** @type {string[]} */ plies) => ({ id, writer, kind: /** @type {const} */ ("review"), plies });
+	const writer = newId();
+	return {
+		save: (/** @type {string[]} */ plies, /** @type {(id: string) => void} */ onSaved) => send(game(plies), onSaved),
+		savedId: (/** @type {string[]} */ plies) => postOnce(game(plies)),
+	};
+}
+
+// Read the saved games: path "" for the list, with the admin password; or a game's id. Throws an Error with the
 // server's reason, and its status.
 /** @param {string} path */
 async function readGames(path = "") {
@@ -137,4 +154,4 @@ function savePassword(password) {
 	}
 }
 
-export { startNewGame, saveGame, reviewLog, readGames, savePassword };
+export { startNewGame, saveGame, savedId, reviewLog, readGames, savePassword };

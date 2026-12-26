@@ -114,6 +114,8 @@ class SocketSession {
 		this.rewind = null;      // the open rewind request: { keep, by }
 		this.hintRequest = null; // the open hint level request: { level, by }
 		/** @type {import("../shared/protocol.js").ClientMessage | null} */
+		/** @type {string | null} */
+		this.id = null;          // the game's id among the saved ones (protocol.js welcome)
 		this.request = null;     // what to send once connected: create / join / resume
 		this.retries = 0;
 		this.timers = {};
@@ -422,6 +424,7 @@ class SocketSession {
 	}
 
 	welcome(message) {
+		this.id = message.id;
 		this.code = message.code;
 		this.token = message.token;
 		this.color = message.color;

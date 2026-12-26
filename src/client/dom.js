@@ -28,6 +28,7 @@ const dom = {
 	// the history buttons that would change the game: hidden in a multiplayer game
 	localOnlyButtons: ["reset", "importButton"].map($),
 	exportButton: $("exportButton"),
+	linkButton: /** @type {HTMLButtonElement} */ ($("linkButton")),
 	importText: /** @type {HTMLTextAreaElement} */ ($("importText")), // the Edit / Import dialog's text box
 	importError: $("importError"), // ... and why its moves couldn't be loaded
 

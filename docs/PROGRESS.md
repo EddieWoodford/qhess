@@ -14,9 +14,12 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   `savePlayed` → game-log.js (ids per tab in sessionStorage; new id on Reset, Import, new computer game; retries while
   the server is away). Not the demo. All from White's first move.
 - server/games-api.js: POST /games is open to anyone (replayed through the engine, size and rate limited, database capped
-  at 400 MB); GET needs QHESS_ADMIN_PASSWORD (Bearer), or this computer if none is set. CORS open: Pages uses it.
+  at 400 MB); GET /games (the list) needs QHESS_ADMIN_PASSWORD (Bearer), or this computer if none is set;
+  GET /games/<id> is open: the id is the secret, as in a link. CORS open: Pages uses it.
 - Reviewing: `?game=<id>` → controller.js startReview: ui.review, a LocalSession in replay at the end; doesn't touch the
   tab's saved game. Each opening writes as a new writer, so playing on always branches, even from an unfinished end.
+- Link button (History tab, all kinds of game): controller.js gameId() posts the plies once more and gets back the id of
+  the game holding them (so a branch links to itself); online, `welcome.id` says which family. Off until White has moved.
 - admin/index.html + src/client/admin.js. The level names and Elo moved to level-info.js (LEVEL_INFO).
 - Env: QHESS_DB (default data/games.db; start_test.bat uses :memory:; can't open → memory, with a warning).
   Railway needs a volume and three variables (README): the user sets those.

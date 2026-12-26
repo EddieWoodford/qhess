@@ -36,7 +36,7 @@
 // Computer tab and status bar show. As in multiplayer, its moves arrive later (its "moved" event redraws), and
 // stepping through the history uses viewSession; Resume from here carries the computer game on from there.
 //
-// Reviewing (ui.review): a saved game opened from the admin page (admin.js), as a single-player game shown stepping
+// Reviewing (ui.review): a saved game opened from its link (the Link button, or the admin page: admin.js), as a single-player game shown stepping
 // through its history from the end. Resume from here plays on from it, both sides on this screen, as a new branch of
 // it. The tab's own single-player game is left as it was.
 //
@@ -56,7 +56,8 @@ import { showChoice } from "./modals.js";
 import { LocalSession } from "./session.js";
 import { SocketSession, savedSeat } from "./socket-session.js";
 import { ComputerSession } from "./computer-session.js";
-import { startNewGame, saveGame, reviewLog, readGames } from "./game-log.js";
+import { GAME_PARAM } from "./join-link.js";
+import { startNewGame, saveGame, savedId, reviewLog, readGames } from "./game-log.js";
 
 /**
  * @typedef {import("../engine/state.js").GameState} GameState
@@ -1279,7 +1280,7 @@ function savePlayed() {
 	const plies = parseRecord(session.getState().history);
 	if (ui.review) {
 		const review = ui.review;
-		review.log(plies, id => {
+		review.log.save(plies, id => {
 			// The address follows it to the branch, so a reload shows that
 			if (ui.review === review) { showReviewAddress(id); }
 		});
@@ -1290,30 +1291,35 @@ function savePlayed() {
 	}
 }
 
-const REVIEW_PARAM = "game"; // the page's address when reviewing: ?game=<id>
+// The id of the game as it now is, for a link to it (join-link.js gameLink), saving it first if need be. null if it
+// couldn't be saved. (Of a multiplayer game this only asks: its server has saved it already.)
+/** @returns {Promise<string | null>} */
+async function gameId() {
+	const plies = isLive() ? parseRecord(session.getState().history) : ui.record;
+	if (ui.multiplayer) { return session.id && reviewLog(session.id).savedId(plies); }
+	if (ui.review) { return ui.review.log.savedId(plies); }
+	if (ui.computer) { return savedId("computer", plies, { level: ui.computer.level, color: ui.computer.color }); }
+	return savedId("single", plies);
+}
 
 /** @param {string | null} id */
 function showReviewAddress(id) {
 	const url = new URL(location.href);
 	if (id === null) {
-		url.searchParams.delete(REVIEW_PARAM);
+		url.searchParams.delete(GAME_PARAM);
 	} else {
-		url.searchParams.set(REVIEW_PARAM, id);
+		url.searchParams.set(GAME_PARAM, id);
 	}
 	history.replaceState(null, "", url);
 }
 
-// Show a saved game at its end, to step back through. Without the admin password, off to the admin page to give it.
+// Show a saved game at its end, to step back through
 /** @param {string} id */
 async function startReview(id) {
 	let saved;
 	try {
 		saved = await readGames(id);
 	} catch (/** @type {any} */ err) {
-		if (err.status == 401) {
-			location.href = new URL("admin/", location.href).href;
-			return;
-		}
 		debugPrint("Couldn't open the saved game: " + err.message);
 		return;
 	}
@@ -1552,7 +1558,7 @@ function init(joinCode = null) {
 	// Reloading the page during a multiplayer game goes back into it, as does opening that game's own join link
 	// again. A link to another game joins that one instead.
 	const seat = savedSeat();
-	const reviewId = new URL(location.href).searchParams.get(REVIEW_PARAM);
+	const reviewId = new URL(location.href).searchParams.get(GAME_PARAM);
 	if (reviewId && !joinCode) {
 		startReview(reviewId);
 	} else if (joinCode && seat?.code != joinCode) {
@@ -1618,6 +1624,7 @@ export {
 	restoreGameHistory,
 	exportMoves,
 	hasUnexportedMoves,
+	gameId,
 	openImport,
 	importMoves,
 	startMultiplayer,

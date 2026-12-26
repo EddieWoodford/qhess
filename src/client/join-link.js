@@ -3,7 +3,8 @@
 // Join links: an address that opens the page and joins a multiplayer game straight away, such as
 //   https://example.github.io/qhess/?join=TIGER-42
 // The Multiplayer tab shows it to copy and as a QR code (multiplayer-view.js); main.js joins the game when the
-// page is opened from one.
+// page is opened from one. And links to a saved game (?game=<id>: the History tab's Link button), which opens to step
+// through (controller.js startReview).
 //
 // A page opened as localhost (start.bat on this computer) can't send that address to anyone else, so the link
 // uses this computer's address on the network instead, which the server tells the page (networkHost).
@@ -12,6 +13,7 @@ import { normalizeCode } from "../shared/protocol.js";
 import qrcode from "./vendor/qrcode.js";
 
 const JOIN_PARAM = "join";
+const GAME_PARAM = "game";
 const LOCAL_HOSTNAMES = ["localhost", "127.0.0.1", "[::1]"];
 
 // The game code in the page's address, or null when there isn't one
@@ -41,10 +43,21 @@ function isLocalHost(loc = globalThis.location) {
 /** @param {string} code @param {URL | Location} [loc] @param {string | null} [networkHost] */
 /** @param {string} code @param {URL | Location} [loc] @param {string | null} [networkHost] */
 function joinLink(code, loc = globalThis.location, networkHost = null) {
+	return pageLink(JOIN_PARAM, code, loc, networkHost);
+}
+
+// The link to the saved game with this id, likewise
+/** @param {string} id @param {URL | Location} [loc] @param {string | null} [networkHost] */
+function gameLink(id, loc = globalThis.location, networkHost = null) {
+	return pageLink(GAME_PARAM, id, loc, networkHost);
+}
+
+/** @param {string} param @param {string} value @param {URL | Location} loc @param {string | null} networkHost */
+function pageLink(param, value, loc, networkHost) {
 	const url = new URL(loc.href);
 	url.search = "";
 	url.hash = "";
-	url.searchParams.set(JOIN_PARAM, code);
+	url.searchParams.set(param, value);
 	if (networkHost && isLocalHost(loc)) {
 		url.hostname = networkHost;
 	}
@@ -85,4 +98,4 @@ function qrMatrix(text) {
 	return Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => qr.isDark(r, c)));
 }
 
-export { JOIN_PARAM, codeFromUrl, urlWithoutJoin, joinLink, networkHost, qrSvg, qrMatrix };
+export { JOIN_PARAM, GAME_PARAM, codeFromUrl, urlWithoutJoin, joinLink, gameLink, networkHost, qrSvg, qrMatrix };

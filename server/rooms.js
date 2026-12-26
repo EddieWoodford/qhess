@@ -467,6 +467,7 @@ class GameServer {
 		const opp = other(color);
 		send(conn, {
 			type: "welcome",
+			id: room.record.id,
 			code: room.record.code,
 			token: room.record.seats[color].token,
 			color,

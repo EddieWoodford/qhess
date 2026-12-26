@@ -114,8 +114,8 @@ original as it was. They are kept in a SQLite database (`server/archive.js`): `d
 
 The admin page, `/admin/` (on GitHub Pages too, reading the Railway server's games), lists them all with their dates,
 branches nested under the game they left. Each opens at its end, to step back through; Resume from here plays on from it as
-a new branch. It asks for the password in `QHESS_ADMIN_PASSWORD`; while none is set, only a browser on the server's own
-computer can read the games. Games started from `start.bat` are saved on this computer, not on Railway.
+a new branch. The History tab's **Link** button copies the same address (`?game=<id>`), which anyone can open. The list asks for the password in `QHESS_ADMIN_PASSWORD`; while none is set, only a browser on the server's own
+computer can read it. Games started from `start.bat` are saved on this computer, not on Railway.
 
 On Railway the service needs, besides the settings above:
 

@@ -12,7 +12,7 @@ import { loadThemes, buildThemeList, themeById } from "./themes.js";
 import { dom } from "./dom.js";
 import { normalizeCode } from "../shared/protocol.js";
 import { wakeServer, reloadOnServerRestart } from "./server-address.js";
-import { codeFromUrl, urlWithoutJoin, networkHost } from "./join-link.js";
+import { codeFromUrl, urlWithoutJoin, networkHost, gameLink, GAME_PARAM } from "./join-link.js";
 import { setNetworkHost } from "./multiplayer-view.js";
 import { drawLevelChoice, chosenLevel } from "./computer-view.js";
 
@@ -102,6 +102,24 @@ async function exportGame() {
 	return false;
 }
 onClick("exportButton", () => exportGame());
+
+// Link copies the address of this game as it now is: anyone who opens it can step through it. Where the page can't use
+// the clipboard, the browser shows the link to copy by hand.
+const LINK_LABEL = dom.linkButton.textContent;
+let linkTimer;
+onClick("linkButton", async () => {
+	clearTimeout(linkTimer);
+	dom.linkButton.textContent = "Linking…";
+	const id = await game.gameId();
+	let said = "No server";
+	if (id !== null) {
+		const link = gameLink(id, location, await knownNetworkHost);
+		said = await navigator.clipboard?.writeText(link).then(() => "Copied ✓", () => null) ?? LINK_LABEL;
+		if (said == LINK_LABEL) { prompt("Copy the link to this game:", link); }
+	}
+	dom.linkButton.textContent = said;
+	linkTimer = setTimeout(() => { dom.linkButton.textContent = LINK_LABEL; }, 1500);
+});
 
 // Reset starts a new game. If this game's moves haven't been exported, it asks first: export and reset, reset
 // anyway, or keep playing. If the moves can't be copied, the Edit / Import dialog opens to copy them by hand, and
@@ -208,7 +226,8 @@ onClick("mpShareLink", () => {
 		url: dom.mp.link.href }).catch(() => {});
 });
 // A page opened as localhost makes its join links with this computer's network address instead
-networkHost().then(setNetworkHost);
+const knownNetworkHost = networkHost();
+knownNetworkHost.then(setNetworkHost);
 onClick("mpLeave", () => {
 	showChoice({ text: "Leave this game? It ends the game for your opponent too.", yes: "Leave game", no: "Stay" },
 		leave => {
@@ -224,9 +243,9 @@ if (joinCode) {
 	history.replaceState(null, "", urlWithoutJoin());
 }
 
-// Opened from the admin page to review a saved game: the step buttons are in the panel (on a tall screen it would
+// Opened from a saved game's link, to review it: the step buttons are in the panel (on a tall screen it would
 // cover the board)
-const reviewing = new URL(location.href).searchParams.has("game");
+const reviewing = new URL(location.href).searchParams.has(GAME_PARAM);
 if (reviewing && !matchMedia("(max-aspect-ratio: 1)").matches) { setPanelOpen(true); }
 
 // Make the board's squares and start the first game

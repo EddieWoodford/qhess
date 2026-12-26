@@ -3,12 +3,13 @@
 //   POST /games        save a game played in the browser (src/client/game-log.js). The body is JSON:
 //                      { id, writer, kind, level, color, plies } (archive.js GameInfo). Answers { id }: the game that
 //                      holds these plies, another than was sent if they made a branch. Anyone can.
-//   GET  /games        every game, without its plies: { games, persistent }     } only with the admin password, as
-//   GET  /games/<id>   one game, with its plies                                 } "Authorization: Bearer <password>"
+//   GET  /games/<id>   one game, with its plies. For anyone who has its link: the id can't be guessed
+//   GET  /games        every game, without its plies: { games, persistent }. Only with the admin password, as
+//                      "Authorization: Bearer <password>"
 //
 // The page may come from another address (GitHub Pages), so every answer lets any page read it (CORS): what keeps the
-// games private is the password, which the browser never sends by itself. With no password set, only a browser on this
-// computer can read them.
+// list private is the password, which the browser never sends by itself. With no password set, only a browser on this
+// computer can read it.
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import { checkGame } from "./archive.js";
@@ -89,6 +90,10 @@ function gamesApi({ archive, password, log }) {
 		}
 		if (req.method != "GET") { return answer(405, { error: "Method not allowed" }); }
 
+		if (id) {
+			const game = archive.get(id);
+			return game ? answer(200, game) : answer(404, { error: "There's no such game" });
+		}
 		if (!password) {
 			if (!isThisComputer(req)) { return answer(403, { error: "No admin password is set on the server (QHESS_ADMIN_PASSWORD)" }); }
 		} else {
@@ -99,9 +104,7 @@ function gamesApi({ archive, password, log }) {
 				return answer(401, { error: given ? "Wrong password" : "Password needed" });
 			}
 		}
-		if (!id) { return answer(200, { games: archive.list(), persistent: archive.persistent }); }
-		const game = archive.get(id);
-		return game ? answer(200, game) : answer(404, { error: "There's no such game" });
+		return answer(200, { games: archive.list(), persistent: archive.persistent });
 	};
 }
 
