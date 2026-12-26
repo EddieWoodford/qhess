@@ -1,9 +1,9 @@
 "use strict";
 
-// The admin page (admin/index.html): every saved game, newest first, with the branches made by rewinding nested
+// The games page (games/index.html): every saved game, newest first, with the branches made by rewinding nested
 // under the game they left. Each links to the game page, which shows it at its end (controller.js startReview).
 
-import { readGames, savePassword } from "./game-log.js";
+import { readGames } from "./game-log.js";
 import { levelName } from "./level-info.js";
 
 /** @typedef {ReturnType<import("../../server/archive.js").GameArchive["list"]>[number]} SavedGame */
@@ -19,12 +19,10 @@ async function load() {
 	try {
 		const answer = await readGames();
 		games = answer.games;
-		$("login").hidden = true;
 		$("games").hidden = false;
 		$("message").textContent = answer.persistent ? "" : "Warning: the server has no database file, so these games will be lost when it restarts.";
 		draw();
 	} catch (/** @type {any} */ err) {
-		$("login").hidden = err.status != 401;
 		$("message").textContent = err.status ? err.message : "Couldn't reach the server. Reload the page to try again.";
 	}
 }
@@ -61,7 +59,7 @@ function describe(game) {
 	const parts = [];
 	if (game.parent !== null) { parts.push("from " + plyLabel(game.forkPly)); }
 	if (game.kind == "online") {
-		parts.push("Online " + (game.code ?? ""));
+		parts.push("Online");
 	} else if (game.kind == "computer") {
 		parts.push(COLORS[game.color ?? "w"] + " against the computer (" + levelName(game.level ?? "") + ")");
 	} else {
@@ -86,9 +84,4 @@ function outcome(game) {
 }
 
 $("filter").addEventListener("change", draw);
-$("login").addEventListener("submit", e => {
-	e.preventDefault();
-	savePassword(/** @type {HTMLInputElement} */ ($("password")).value);
-	load();
-});
 load();

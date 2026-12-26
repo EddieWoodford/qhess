@@ -15,7 +15,7 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   rules, and 10% of them don't replay the same. The opening book was built with the old rule: 680 of its 1044 positions checked, every turn still legal.
 - tests/node/king-attack.test.js, with the user's game that showed it.
 
-## Every game saved, admin page, reviewing (2026-12-26)
+## Every game saved, games page, reviewing (2026-12-26)
 - server/archive.js: SQLite (node:sqlite, no package), one row per game: its plies as notation, `parent_id` + `fork_ply`
   for a branch, `root_id` for the family. Writers send ALL the plies after each move with any id of the family;
   `record()` decides: nothing new / the writer's own game goes on / a new branch, off the game that owns the position
@@ -23,16 +23,16 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 - Online: rooms.js `keep()` after each move (writer "online", which a browser can't claim). Single / computer: controller.js
   `savePlayed` → game-log.js (ids per tab in sessionStorage; new id on Reset, Import, new computer game; retries while
   the server is away). Not the demo. All from White's first move.
-- server/games-api.js: POST /games is open to anyone (replayed through the engine, size and rate limited, database capped
-  at 400 MB); GET /games (the list) needs QHESS_ADMIN_PASSWORD (Bearer), or this computer if none is set;
-  GET /games/<id> is open: the id is the secret, as in a link. CORS open: Pages uses it.
+- server/games-api.js: POST /api/games is open to anyone (replayed through the engine, size and rate limited, database capped
+  at 400 MB); GET /api/games (the list) and /api/games/<id> are open too: the user didn't want a password.
+  So the list leaves out online games' join codes (with one, someone might take over a seat). CORS open: Pages uses it.
 - Reviewing: `?game=<id>` → controller.js startReview: ui.review, a LocalSession in replay at the end; doesn't touch the
   tab's saved game. Each opening writes as a new writer, so playing on always branches, even from an unfinished end.
 - Link button (History tab, all kinds of game): controller.js gameId() posts the plies once more and gets back the id of
   the game holding them (so a branch links to itself); online, `welcome.id` says which family. Off until White has moved.
-- admin/index.html + src/client/admin.js. The level names and Elo moved to level-info.js (LEVEL_INFO).
+- The page is /games/: games/index.html + src/client/games-page.js. The level names and Elo moved to level-info.js (LEVEL_INFO).
 - Env: QHESS_DB (default data/games.db; start_test.bat uses :memory:; can't open → memory, with a warning).
-  Railway needs a volume and three variables (README): the user sets those.
+  Railway needs a volume and two variables (README): the user sets those.
 - Not done: deleting games, player names, live online games surviving a restart.
 
 ## Deploy tried twice (2026-12-23)

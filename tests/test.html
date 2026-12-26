@@ -1143,12 +1143,12 @@ async function checkComputerGame(ctx) {
 	return problems;
 }
 
-// Every game is saved to the server as it is played, a rewind's new move as a branch. Opened from the admin page, a
+// Every game is saved to the server as it is played, a rewind's new move as a branch. Opened from the games page, a
 // saved game shows at its end; only playing on from it saves anything, as a branch of it.
 async function checkSavedGames(ctx) {
 	const problems = [];
 	const expect = (what, ok) => { if (!ok) { problems.push(what); } };
-	const saved = async (path = "") => (await fetch("/games" + path)).json();
+	const saved = async (path = "") => (await fetch("/api/games" + path)).json();
 	const known = new Set((await saved()).games.map(g => g.id));
 	// The games saved since the check began, once there are n of them, the last with this many plies
 	const savedGames = async (n, plies) => {
@@ -1207,11 +1207,11 @@ async function checkSavedGames(ctx) {
 
 	expect("Link should copy the review's own address", (await copiedLink(ctx)).endsWith("?game=" + review.id));
 
-	// The admin page
+	// The games page
 	const frame = document.getElementById("game");
-	await new Promise(done => { frame.onload = done; frame.src = "../admin/"; });
+	await new Promise(done => { frame.onload = done; frame.src = "../games/"; });
 	const link = id => frame.contentDocument.querySelector('a[href$="game=' + id + '"]');
-	await until("the admin page's list", () => link(original.id));
+	await until("the games page's list", () => link(original.id));
 	expect("Both branches should be nested under the original", [branch, review].every(g =>
 		link(g.id)?.closest("ul").closest("li") === link(original.id).closest("li")));
 	expect("The branch should say where it left: " + link(branch.id)?.parentElement.textContent,

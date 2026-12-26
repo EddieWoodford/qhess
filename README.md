@@ -98,7 +98,7 @@ src/shared/    protocol.js: the messages between page and server
 server/        server.js: serves the files and the websocket (/ws)
                rooms.js:  the referee. Checks every move with the engine.
                store.js:  where the games being played are kept (in memory)
-               archive.js, games-api.js: every game played, saved for the admin page (admin/, src/client/admin.js)
+               archive.js, games-api.js: every game played, saved for the games page (games/, src/client/games-page.js)
                codes.js:  join codes
 ```
 
@@ -106,22 +106,21 @@ Only moves cross the network, never game states. The server replays each accepte
 the same engine and sends it to both players, along with a fingerprint of the resulting
 position so a page whose copy has drifted can ask for the whole game again.
 
-### Saved games and the admin page
+### Saved games and the games page
 
 Every game played is saved, move by move: online ones by the server, single-player and computer ones sent to it by the
 page (`src/client/game-log.js`). Rewinding and playing something else makes a branch of the game, and leaves the
 original as it was. They are kept in a SQLite database (`server/archive.js`): `data/games.db`, or wherever `QHESS_DB` says.
 
-The admin page, `/admin/` (on GitHub Pages too, reading the Railway server's games), lists them all with their dates,
+The games page, `/games/` (on GitHub Pages too, reading the Railway server's games), lists them all with their dates,
 branches nested under the game they left. Each opens at its end, to step back through; Resume from here plays on from it as
-a new branch. The History tab's **Link** button copies the same address (`?game=<id>`), which anyone can open. The list asks for the password in `QHESS_ADMIN_PASSWORD`; while none is set, only a browser on the server's own
-computer can read it. Games started from `start.bat` are saved on this computer, not on Railway.
+a new branch. The History tab's **Link** button copies the same address (`?game=<id>`). There is no password: anyone who opens the page sees every game (they hold no names).
+Games started from `start.bat` are saved on this computer, not on Railway.
 
 On Railway the service needs, besides the settings above:
 
-- a **volume** mounted at `/data` (without one the games are lost at each deploy, and the admin page says so)
-- the variables `QHESS_DB=/data/games.db`, `RAILWAY_RUN_UID=0` (the image's own user can't write to a volume) and
-  `QHESS_ADMIN_PASSWORD` (a long one: anyone can try it)
+- a **volume** mounted at `/data` (without one the games are lost at each deploy, and the games page says so)
+- the variables `QHESS_DB=/data/games.db` and `RAILWAY_RUN_UID=0` (the image's own user can't write to a volume)
 
 ### Keeping the games being played across restarts
 

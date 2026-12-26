@@ -29,7 +29,7 @@ function socketUrl(loc = globalThis.location) {
 	return (loc.protocol == "https:" ? "wss://" : "ws://") + loc.host + SOCKET_PATH;
 }
 
-// The address of something else on that server, such as "games"
+// The address of something else on that server, such as "api/games"
 /** @param {string} path @param {URL | Location} [loc] */
 function serverUrl(path, loc = globalThis.location) {
 	return usesHostedServer(loc) ? "https://" + HOSTED_SERVER + "/" + path : new URL("/" + path, loc.href).href;

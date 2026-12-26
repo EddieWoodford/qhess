@@ -1,32 +1,27 @@
-// The saved games through the real server: online games kept as they are played, games sent by browsers, and who may
-// read them (server/games-api.js, rooms.js keep)
+// The saved games through the real server: online games kept as they are played, games sent by browsers, and reading
+// them (server/games-api.js, rooms.js keep)
 
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import http from "node:http";
 import { startServer } from "../../server/server.js";
 import { colorOfMove } from "../../server/rooms.js";
 import { TestClient } from "./test-client.js";
 import { exampleGame, moveFromLine } from "./helpers.js";
 
-const PASSWORD = "pässword 1";
 const LINES = exampleGame("06_checkmate.txt").lines;
-let server, open; // with and without a password
+let server;
 
 before(async () => {
-	server = await startServer({ port: 0, host: "127.0.0.1", adminPassword: PASSWORD });
-	open = await startServer({ port: 0, host: "127.0.0.1" });
+	server = await startServer({ port: 0, host: "127.0.0.1" });
 });
 after(async () => {
 	await server.close();
-	await open.close();
 });
 
-const url = (s, path = "") => "http://127.0.0.1:" + s.port + "/games" + path;
-const read = (path = "", password = PASSWORD) => fetch(url(server, path), { headers: { Authorization: "Bearer " + encodeURIComponent(password) } });
-const list = async () => (await (await read()).json()).games;
-const post = (game, s = server) => fetch(url(s), { method: "POST", body: JSON.stringify(game) });
+const url = (s, path = "") => "http://127.0.0.1:" + s.port + "/api/games" + path;
+const list = async () => (await (await fetch(url(server))).json()).games;
+const post = game => fetch(url(server), { method: "POST", body: JSON.stringify(game) });
 const newGame = (plies, extra = {}) => ({ id: randomUUID(), writer: randomUUID(), kind: "single", plies, ...extra });
 
 test("an online game is kept as it is played, and a rewind's new move makes a branch", async () => {
@@ -44,7 +39,8 @@ test("an online game is kept as it is played, and a rewind's new move makes a br
 		assert.equal((await online()).length, 0);
 		for (let i = 1; i < 5; i++) { await play(i, moveFromLine(LINES[i])); }
 		const [game] = await online();
-		assert.deepEqual([game.id, game.code, game.plyCount, game.result], [id, code, 5, null]);
+		assert.deepEqual([game.id, game.plyCount, game.result], [id, 5, null]);
+		assert.ok(!JSON.stringify(game).includes(code)); // (with it, anyone might take a seat)
 
 		w.send({ type: "rewind", keep: 3 });
 		await b.next("rewind");
@@ -55,7 +51,7 @@ test("an online game is kept as it is played, and a rewind's new move makes a br
 		const games = await online();
 		assert.equal(games.length, 2);
 		assert.deepEqual([games[1].parent, games[1].forkPly, games[1].result, games[1].winner], [game.id, 3, "resigned", "b"]);
-		const original = await (await read("/" + game.id)).json();
+		const original = await (await fetch(url(server, "/" + game.id))).json();
 		assert.deepEqual(original.plies, LINES.slice(0, 5));
 		w.send({ type: "leave" });
 		await b.next("ended");
@@ -73,7 +69,7 @@ test("a browser's game is kept, once however often it is sent, and can be review
 		assert.equal(res.headers.get("access-control-allow-origin"), "*");
 		assert.deepEqual(await res.json(), { id: game.id });
 	}
-	const saved = await (await read("/" + game.id)).json();
+	const saved = await (await fetch(url(server, "/" + game.id))).json();
 	assert.deepEqual([saved.kind, saved.level, saved.color, saved.result], ["computer", "hard-3k", "b", "checkmate"]);
 	const { id } = await (await post({ id: game.id, writer: randomUUID(), kind: "review", plies: [...LINES.slice(0, 5), "3w. resigns"] })).json();
 	assert.notEqual(id, game.id);
@@ -100,18 +96,16 @@ test("a game opens for anyone with its id, saying nothing that would let them ch
 	assert.ok(!text.includes(game.writer));
 });
 
-test("the list needs the password; without one set, this computer", async () => {
-	assert.equal((await fetch(url(server))).status, 401);
+test("the games page is at /games", async () => {
+	const res = await fetch("http://127.0.0.1:" + server.port + "/games");
+	assert.equal(new URL(res.url).pathname, "/games/");
+	assert.match(await res.text(), /<title>Qhess games/);
+});
+
+test("anyone can read the list, from a page at any address", async () => {
+	const res = await fetch(url(server), { headers: { Origin: "https://example.com", "X-Forwarded-For": "1.2.3.4" } });
+	assert.equal(res.status, 200);
+	assert.equal(res.headers.get("access-control-allow-origin"), "*");
+	assert.ok(Array.isArray((await res.json()).games));
 	assert.equal((await fetch(url(server, "/x"))).status, 404);
-	assert.equal((await fetch(url(open))).status, 200);
-	assert.equal((await fetch(url(open), { headers: { "X-Forwarded-For": "1.2.3.4" } })).status, 403);
-	assert.equal((await fetch(url(open), { headers: { Origin: "https://example.com" } })).status, 403);
-	const spoofed = await new Promise((resolve, reject) => {
-		http.get(url(open), { headers: { Host: "example.com" } }, res => { res.resume(); resolve(res.statusCode); }).on("error", reject);
-	});
-	assert.equal(spoofed, 403);
-	const preflight = await fetch(url(server), { method: "OPTIONS" });
-	assert.match(preflight.headers.get("access-control-allow-headers") ?? "", /Authorization/);
-	for (let i = 0; i < 10; i++) { assert.equal((await read("", "wrong" + i)).status, 401); }
-	assert.equal((await read()).status, 429); // even the right one, for a minute
 });

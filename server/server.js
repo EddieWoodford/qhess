@@ -4,8 +4,8 @@
 //   node server/server.js --port 8000 --no-browser --open tests/test.html
 //
 // Environment: PORT (the first port to try, as hosts such as Railway set it), QHESS_NO_BROWSER=1 (as --no-browser,
-// for a container), QHESS_DB (where every game played is kept: archive.js; default data/games.db), QHESS_ADMIN_PASSWORD
-// (for the admin page: games-api.js), QHESS_LAN_ADDRESS (see lanAddresses), QHESS_RESTARTABLE=1 (set by start.bat, which starts it
+// for a container), QHESS_DB (where every game played is kept: archive.js; default data/games.db),
+// QHESS_LAN_ADDRESS (see lanAddresses), QHESS_RESTARTABLE=1 (set by start.bat, which starts it
 // again on exit code RESTART_EXIT_CODE: the 'r' key, and the pages' live reload).
 //
 // It listens on every network interface, so a friend on the same network can open the address it prints.
@@ -44,7 +44,7 @@ const MIME = {
 // such as the server's own code, .git and node_modules, is refused. A path must start with one of these exactly as
 // written: on Windows other spellings reach the same file (".GIT", or the short name "GIT~1"), so a list of what
 // to hide can't be relied on.
-const PUBLIC = ["index.html", "style.css", "favicon.svg", "admin", "src", "tests", "example_games", "themes", "tools"];
+const PUBLIC = ["index.html", "style.css", "favicon.svg", "games", "src", "tests", "example_games", "themes", "tools"];
 
 // The only file a browser may write: the test page's "Record new snapshots" saves it. Only from this computer
 // (the server is open to the whole network), only JSON, and only up to this size.
@@ -100,8 +100,8 @@ async function serveFile(req, res, liveReload) {
 		res.writeHead(200, { "Content-Type": MIME[".json"], "Cache-Control": "no-store" });
 		return res.end(req.method == "HEAD" ? undefined : list);
 	}
-	if (rel == "admin") { // (the page's own links need the slash)
-		res.writeHead(302, { Location: "/admin/" });
+	if (rel == "games") { // (the page's own links need the slash)
+		res.writeHead(302, { Location: "/games/" });
 		return res.end();
 	}
 	if (rel == "" || rel.endsWith("/")) { rel += "index.html"; }
@@ -183,12 +183,12 @@ function isFromThisComputer(req) {
 
 // Start the server. Returns { port, gameServer, close() } once it's listening.
 // options: port (0 = any free port), host, log, liveReload (see SERVER_START), archive (archive.js; default: one in
-// memory), adminPassword (games-api.js), and anything GameServer takes (store, emptyRoomMs, ...)
+// memory), and anything GameServer takes (store, emptyRoomMs, ...)
 function startServer(options = {}) {
 	const log = options.log ?? (() => {});
 	const archive = options.archive ?? new GameArchive();
 	const gameServer = new GameServer({ ...options, archive, log });
-	const games = gamesApi({ archive, password: options.adminPassword, log });
+	const games = gamesApi({ archive, log });
 	const httpServer = http.createServer((req, res) => {
 		const isGames = req.url == GAMES_PATH || req.url?.startsWith(GAMES_PATH + "/");
 		(isGames ? games(req, res) : serveFile(req, res, !!options.liveReload)).catch(err => {
@@ -301,8 +301,7 @@ async function main() {
 	let server;
 	try {
 		const archive = openArchive(process.env.QHESS_DB || path.join(ROOT, "data", "games.db"), log);
-		server = await startOnFreePort(firstPort, { log, liveReload: restartable, archive,
-			adminPassword: process.env.QHESS_ADMIN_PASSWORD }, port => {
+		server = await startOnFreePort(firstPort, { log, liveReload: restartable, archive }, port => {
 			console.log("Port " + port + " is in use or reserved by Windows; trying " + (port + 1));
 		});
 	} catch (/** @type {any} */ err) {
@@ -315,7 +314,7 @@ async function main() {
 	for (const address of lanAddresses()) {
 		console.log("  On your network:    http://" + address + ":" + server.port + "/");
 	}
-	console.log("  Games played:       " + url + "admin/");
+	console.log("  Games played:       " + url + "games/");
 	console.log("Press " + (restartable ? "r to restart, " : "") + "Ctrl+C to stop. Multiplayer games in progress"
 		+ " are lost when it stops.");
 

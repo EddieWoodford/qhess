@@ -42,7 +42,7 @@ function stampScript(source, version) {
 			start + quote + rel + "?v=" + version + quote + end);
 }
 
-// A page (index.html, or admin/index.html, one folder down) with the versions in it: { scripts, style } stamped on
+// A page (index.html, or games/index.html, one folder down) with the versions in it: { scripts, style } stamped on
 // its module scripts under src/ and on style.css's link
 function stampIndex(html, { scripts, style }) {
 	if (!/<script type="module" src="(\.\.\/)?src\//.test(html)) { throw new Error("the page has no module script to stamp"); }
@@ -62,7 +62,7 @@ function stampSite(dir) {
 	for (const rel of scripts) {
 		writeFileSync(path.join(dir, rel), stampScript(sources[rel], versions.scripts));
 	}
-	for (const page of ["index.html", "admin/index.html"].map(rel => path.join(dir, rel))) {
+	for (const page of ["index.html", "games/index.html"].map(rel => path.join(dir, rel))) {
 		writeFileSync(page, stampIndex(readFileSync(page, "utf8"), versions));
 	}
 	return versions;

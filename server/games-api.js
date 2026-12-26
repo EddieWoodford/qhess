@@ -1,28 +1,24 @@
 // The saved games (archive.js) over HTTP, for the page:
 //
-//   POST /games        save a game played in the browser (src/client/game-log.js). The body is JSON:
-//                      { id, writer, kind, level, color, plies } (archive.js GameInfo). Answers { id }: the game that
-//                      holds these plies, another than was sent if they made a branch. Anyone can.
-//   GET  /games/<id>   one game, with its plies. For anyone who has its link: the id can't be guessed
-//   GET  /games        every game, without its plies: { games, persistent }. Only with the admin password, as
-//                      "Authorization: Bearer <password>"
+//   POST /api/games        save a game played in the browser (src/client/game-log.js). The body is JSON:
+//                          { id, writer, kind, level, color, plies } (archive.js GameInfo). Answers { id }: the game that
+//                          holds these plies, another than was sent if they made a branch. Anyone can.
+//   GET  /api/games/<id>   one game, with its plies
+//   GET  /api/games        every game, without its plies: { games, persistent }
 //
-// The page may come from another address (GitHub Pages), so every answer lets any page read it (CORS): what keeps the
-// list private is the password, which the browser never sends by itself. With no password set, only a browser on this
-// computer can read it.
+// All of it is open to anyone: the games hold no names, nor an online game's join code. The page may come from another address (GitHub Pages), so
+// every answer lets any page read it (CORS).
 
-import { createHash, timingSafeEqual } from "node:crypto";
 import { checkGame } from "./archive.js";
 
-const GAMES_PATH = "/games";
+const GAMES_PATH = "/api/games";
 const MAX_BODY_BYTES = 128 * 1024;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const BROWSER_KINDS = ["computer", "single", "review"];
 
-// How many times a minute one address may do something
+// How many times a minute one address may save
 const MINUTE = 60 * 1000;
 const SAVES_A_MINUTE = 120;
-const WRONG_PASSWORDS_A_MINUTE = 10;
 
 // Counts what each address does. over(address): has it done it `limit` times in the last minute or so?
 class Limit {
@@ -50,12 +46,11 @@ class Limit {
 }
 
 /**
- * @param {{ archive: import("./archive.js").GameArchive, password?: string, log: (text: string) => void }} options
+ * @param {{ archive: import("./archive.js").GameArchive, log: (text: string) => void }} options
  * @returns {(req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse) => Promise<void>}
  */
-function gamesApi({ archive, password, log }) {
+function gamesApi({ archive, log }) {
 	const saves = new Limit(SAVES_A_MINUTE);
-	const wrongPasswords = new Limit(WRONG_PASSWORDS_A_MINUTE);
 
 	return async (req, res) => {
 		const answer = (/** @type {number} */ status, /** @type {object} */ body) => {
@@ -66,11 +61,6 @@ function gamesApi({ archive, password, log }) {
 		const address = String(req.headers["x-real-ip"] ?? req.socket.remoteAddress);
 		const id = (req.url ?? "").slice(GAMES_PATH.length + 1);
 
-		if (req.method == "OPTIONS") { // the browser asking whether it may send the password
-			res.writeHead(204, { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization", "Access-Control-Max-Age": "86400" });
-			res.end();
-			return;
-		}
 		if (req.method == "POST" && !id) {
 			if (saves.over(address)) { return answer(429, { error: "Too many games at once" }); }
 			saves.add(address);
@@ -93,16 +83,6 @@ function gamesApi({ archive, password, log }) {
 		if (id) {
 			const game = archive.get(id);
 			return game ? answer(200, game) : answer(404, { error: "There's no such game" });
-		}
-		if (!password) {
-			if (!isThisComputer(req)) { return answer(403, { error: "No admin password is set on the server (QHESS_ADMIN_PASSWORD)" }); }
-		} else {
-			if (wrongPasswords.over(address)) { return answer(429, { error: "Too many wrong passwords. Wait a minute." }); }
-			const given = /^Bearer (.*)$/.exec(req.headers.authorization ?? "")?.[1];
-			if (!given || !samePassword(decodePassword(given), password)) {
-				if (given) { wrongPasswords.add(address); }
-				return answer(401, { error: given ? "Wrong password" : "Password needed" });
-			}
 		}
 		return answer(200, { games: archive.list(), persistent: archive.persistent });
 	};
@@ -129,34 +109,6 @@ async function readGame(req) {
 	const ok = UUID.test(id) && UUID.test(writer) && BROWSER_KINDS.includes(kind)
 		&& (level === null || (typeof level == "string" && /^[\w-]{1,20}$/.test(level))) && [null, "w", "b"].includes(color);
 	return ok ? { id, writer, kind, level, color, plies } : null;
-}
-
-// A header can only carry plain characters, so the page sends the password URI-encoded
-/** @param {string} text */
-function decodePassword(text) {
-	try {
-		return decodeURIComponent(text);
-	} catch {
-		return text;
-	}
-}
-
-// Compared by hash, so how long it takes says nothing about the password
-/** @param {string} a @param {string} b */
-function samePassword(a, b) {
-	const hash = (/** @type {string} */ text) => createHash("sha256").update(text).digest();
-	return timingSafeEqual(hash(a), hash(b));
-}
-
-// Is this a browser on the server's own computer, using it as localhost? (Not through a proxy, nor a page elsewhere
-// whose name has been pointed at this computer.)
-/** @param {import("node:http").IncomingMessage} req */
-function isThisComputer(req) {
-	const origin = req.headers.origin;
-	const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
-	return ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress ?? "")
-		&& !req.headers["x-forwarded-for"] && !req.headers["x-real-ip"]
-		&& local.test(req.headers.host ?? "") && (!origin || local.test(origin.replace(/^https?:\/\//, "")));
 }
 
 export { gamesApi, GAMES_PATH };

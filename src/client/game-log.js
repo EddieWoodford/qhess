@@ -1,7 +1,7 @@
 "use strict";
 
 // Sends the games played in this browser (single player, against the computer, and what is played on from a reviewed
-// game) to the server, which keeps every game for the admin page (server/games-api.js). Online games it keeps itself.
+// game) to the server, which keeps every game for the games page (server/games-api.js). Online games it keeps itself.
 //
 // After each move the whole game is sent again, so a move that didn't get through goes with the next one. While the
 // server can't be reached it is tried again, less and less often, and the game is played on meanwhile.
@@ -14,7 +14,6 @@ import { serverUrl } from "./server-address.js";
 /** @typedef {{ id: string, writer: string, kind: "single" | "computer" | "review", level?: string, color?: string, plies: string[] }} SentGame */
 
 const STORAGE_KEY = "qhess.gameIds"; // JSON: { writer, single, computer }
-const PASSWORD_KEY = "qhess.adminPassword"; // (localStorage: shared with the admin page)
 const FIRST_RETRY_MS = 2000;
 const LAST_RETRY_MS = 60000;
 
@@ -86,7 +85,7 @@ async function post(game) {
 		// (as text: JSON sent to another address would first need the server's leave, a request more each time.
 		// keepalive: it still goes if the page is closed; browsers allow it up to 64 KB)
 		const body = JSON.stringify(game);
-		const res = await fetch(serverUrl("games"), { method: "POST", body, keepalive: body.length < 60000 });
+		const res = await fetch(serverUrl("api/games"), { method: "POST", body, keepalive: body.length < 60000 });
 		if (res.ok) { return /** @type {string} */ ((await res.json()).id); }
 		return res.status == 429 || res.status >= 502 ? "retry" : null;
 	} catch {
@@ -125,33 +124,15 @@ function reviewLog(id) {
 	};
 }
 
-// Read the saved games: path "" for the list, with the admin password; or a game's id. Throws an Error with the
+// Read the saved games: path "" for the list, or a game's id. Throws an Error with the
 // server's reason, and its status.
 /** @param {string} path */
 async function readGames(path = "") {
-	const password = savedPassword();
-	const res = await fetch(serverUrl("games" + (path && "/" + encodeURIComponent(path))),
-		{ cache: "no-store", headers: password ? { Authorization: "Bearer " + encodeURIComponent(password) } : {} });
+	const res = await fetch(serverUrl("api/games" + (path && "/" + encodeURIComponent(path))),
+		{ cache: "no-store" });
 	const body = await res.json().catch(() => ({ error: "This server has no saved games" }));
 	if (!res.ok) { throw Object.assign(new Error(body.error), { status: res.status }); }
 	return body;
 }
 
-function savedPassword() {
-	try {
-		return localStorage.getItem(PASSWORD_KEY) ?? "";
-	} catch {
-		return "";
-	}
-}
-
-/** @param {string} password */
-function savePassword(password) {
-	try {
-		localStorage.setItem(PASSWORD_KEY, password);
-	} catch {
-		// The browser won't keep it
-	}
-}
-
-export { startNewGame, saveGame, savedId, reviewLog, readGames, savePassword };
+export { startNewGame, saveGame, savedId, reviewLog, readGames };

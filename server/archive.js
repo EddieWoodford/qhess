@@ -1,4 +1,4 @@
-// Every game played, kept for the admin page (src/client/admin.js): a SQLite database (Node's own node:sqlite).
+// Every game played, kept for the games page (src/client/games-page.js): a SQLite database (Node's own node:sqlite).
 // Unlike store.js, which holds the games being played now, nothing here is ever deleted.
 //
 // A game is its plies, as the history writes them (src/engine/notation.js): the text the page can load. Games made
@@ -125,7 +125,7 @@ class GameArchive {
 /** @param {GameRow} row */
 function summary(row) {
 	return { id: row.id, parent: row.parent_id, forkPly: row.fork_ply, kind: row.kind, level: row.level, color: row.color,
-		code: row.code, startedAt: row.started_at, updatedAt: row.updated_at, plyCount: row.ply_count, result: row.result,
+		startedAt: row.started_at, updatedAt: row.updated_at, plyCount: row.ply_count, result: row.result,
 		winner: row.winner };
 }
 
