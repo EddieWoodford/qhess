@@ -1044,7 +1044,7 @@ async function checkComputerGame(ctx) {
 	names.forEach((name, position) => {
 		slideTo(position);
 		expect("Slider position " + position + " should be " + name + ", is " + chosen(), chosen() == name);
-		expect(name + " should say its rating and what it does", /^Elo rating: about \d+/.test(notes().textContent) && notes().children.length >= 3);
+		expect(name + " should say its rating and what it does", /^Elo rating: (0\.|about [1-9])/.test(notes().textContent) && notes().children.length >= 3);
 		said.add(notes().textContent);
 	});
 	expect("Each level should say something else", said.size == names.length);
