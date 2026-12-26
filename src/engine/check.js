@@ -1,11 +1,40 @@
 "use strict";
 
 // Check and potential check. Pure functions of the game state; no page code.
+//
+// A king can't attack a king, so a piece that could be the king never attacks the other side's king (or possible king)
+// with its king moves, only as the other types it could be (and moves.js has no king move onto a known king). The one
+// exception is a piece known to be the king: the two known kings do count as attacking each other, which is what keeps
+// them apart. Neither side can end its turn with them side by side, even by a collapse: its own king would be in check.
 
 import { ismember } from "./utils.js";
 import { getPieces, oppColor, defPiece } from "./state.js";
-import { getPotentialMoves, getCertainMoves } from "./moves.js";
+import { getPotentialMoves } from "./moves.js";
 /** @typedef {import("./state.js").GameState} GameState */
+/** @typedef {import("./piece.js").Piece} Piece */
+
+// The types a piece attacks a possible king as
+/** @param {Piece} piece */
+const attackingWaves = piece => piece.waves().replace("K", "");
+
+// Does `piece` keep the known king off `king`: could it capture it there, or is it the other known king, beside it?
+/** @param {GameState} state @param {Piece} piece @param {number[]} king */
+function attacksKnownKing(state, piece, king) {
+	return piece.waves() == "K" ? Math.max(Math.abs(piece.r - king[0]), Math.abs(piece.c - king[1])) == 1
+		: ismember(king, getPotentialMoves(state, piece.coords()));
+}
+
+// Could `piece` capture the piece on `king`, which could be the king?
+/** @param {GameState} state @param {Piece} piece @param {number[]} king */
+function couldAttackPossibleKing(state, piece, king) {
+	return ismember(king, getPotentialMoves(state, piece.coords(), attackingWaves(piece)));
+}
+
+// ... and is it certain to be able to, whichever type it turns out to be? (Not if that could be the king.)
+/** @param {GameState} state @param {Piece} piece @param {number[]} king */
+function surelyAttacksPossibleKing(state, piece, king) {
+	return [...piece.waves()].every(wave => wave != "K" && ismember(king, getPotentialMoves(state, piece.coords(), wave)));
+}
 
 // Is the king of `color` in check?
 // Returns { autoCheck, potCheck, kingCoords, attackerCoords }:
@@ -31,12 +60,10 @@ function findChecks(state, color) {
 	let attackerCoords = [];
 	if (kingCoords.length > 0) {
 		// There is a collapsed king, so look for auto check
-		let moveCoords;
 		for (let pi=0; pi < 16; pi++) {
 			let attacker = attPieces[pi];
 			if (attacker.captured > -1) {continue}
-			moveCoords = getPotentialMoves(state, attacker.coords());
-			if (ismember(kingCoords,moveCoords)) {
+			if (attacksKnownKing(state, attacker, kingCoords)) {
 				attackerCoords.push(attacker.coords());
 			}
 		}
@@ -64,13 +91,11 @@ function findChecks(state, color) {
 		}
 		kingCoords = [defKing.r,defKing.c];
 		let attacker;
-		let moveCoords;
 		for (let pi=0; pi < 16; pi++) {
 			// Loop through the attacking pieces and see if it is unambiguously attacking the potential king.
 			attacker = attPieces[pi];
 			if (attacker.captured > -1) {continue}
-			moveCoords = getCertainMoves(state, attacker.coords());
-			if (ismember(kingCoords,moveCoords)) {
+			if (surelyAttacksPossibleKing(state, attacker, kingCoords)) {
 				attackerCoords.push(attacker.coords());
 			}
 		}
@@ -97,7 +122,7 @@ function findPotentialKings(state) {
 			if (!target.waves().includes("K")) {continue};
 			for (const piece of pieces) {
 				if (piece.captured > -1) {continue}
-				if (ismember([r,c], getPotentialMoves(state, [piece.r,piece.c]))) {
+				if (couldAttackPossibleKing(state, piece, [r,c])) {
 					kings.push([r,c]);
 					break;
 				}
@@ -115,11 +140,11 @@ function findPCAttackers(state) {
 	let attackers = [];
 	for (const piece of getPieces(state, state.turnColor)) {
 		if (piece.captured > -1) {continue}
-		if (ismember(defKing.coords(), getPotentialMoves(state, piece.coords()))) {
+		if (couldAttackPossibleKing(state, piece, defKing.coords())) {
 			attackers.push([piece.r,piece.c]);
 		}
 	}
 	return attackers;
 }
 
-export { findChecks, findPotentialKings, findPCAttackers };
+export { findChecks, findPotentialKings, findPCAttackers, couldAttackPossibleKing, surelyAttacksPossibleKing };

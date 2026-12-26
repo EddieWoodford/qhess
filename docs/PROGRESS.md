@@ -5,6 +5,16 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## Rule change: a king can't attack a king (2026-12-26)
+- The user's rule: a possible king gives no check with its king moves (as its other types it does), nor declares a
+  potential check with them (declaring rules its K out). check.js top says it all. Nothing collapses when a possible king
+  is beside the known king; the user's argument, and it holds: any turn that would leave two known kings side by side
+  leaves the mover's own king in check. Random play from late positions: 0 in 2.3 million turns.
+- moves.js: no king move onto a known king (else a possible king beside it could take it, and no army fits after).
+- About 7% of the levels' checkmates relied on the old rule, so the ladder's games and Elo are of slightly other
+  rules, and 10% of them don't replay the same. The opening book was built with the old rule: 680 of its 1044 positions checked, every turn still legal.
+- tests/node/king-attack.test.js, with the user's game that showed it.
+
 ## Every game saved, admin page, reviewing (2026-12-26)
 - server/archive.js: SQLite (node:sqlite, no package), one row per game: its plies as notation, `parent_id` + `fork_ply`
   for a branch, `root_id` for the family. Writers send ALL the plies after each move with any id of the family;

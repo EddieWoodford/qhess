@@ -103,6 +103,12 @@ rule applies, made stricter by the uncertainty: **the king is in check if any op
 could capture it as any of its possible types.** A piece that might be a rook counts as
 attacking along its rook lines, even if it might turn out to be a knight.
 
+**A king can't attack a king.** So a piece that could be the king, but isn't known to be, doesn't
+give check with its king moves, only as its other types. It may stand right next to the other
+side's known king (and the king may step next to it), but it can't take it. Two *known* kings can
+never be next to each other, as in ordinary chess: no move may leave them so, even by showing which
+piece is the king.
+
 You must never end your move with your known king in check. If your king is in check, your
 move must get it out.
 
@@ -114,7 +120,8 @@ the attacker can **declare a potential check**:
 1. After making your move, press **Add Potential Check**.
 2. Choose an opponent piece that could be the king and that one of your pieces could capture.
 3. Choose one or more of your pieces that could capture it. Each of those attackers keeps
-   only the types that could make that capture. (This must not leave your own king in check.)
+   only the types that could make that capture. A king can't attack a king, so it is also shown
+   not to be your king. (This must not leave your own king in check.)
 4. Submit.
 
 On their next turn, the defender must deal with it in one of these ways:

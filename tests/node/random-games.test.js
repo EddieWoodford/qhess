@@ -128,6 +128,9 @@ function checkPosition(state, label) {
 		assert.notEqual(filtered, null, label + ": " + color + " has no complete army");
 		assert.deepEqual(filtered, om, label + ": " + color + " isn't collapsed as far as it goes");
 	}
+	// The two known kings are never side by side
+	const [w, b] = [state.pieces.w, state.pieces.b].map(pieces => pieces.find(p => p.captured == -1 && p.waves() == "K"));
+	assert.ok(!w || !b || Math.max(Math.abs(w.r - b.r), Math.abs(w.c - b.c)) > 1, label + ": the kings are side by side");
 	let onBoard = 0;
 	for (const row of state.board) {
 		for (const piece of row) {

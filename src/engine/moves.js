@@ -3,7 +3,7 @@
 // Where a piece could move. Pure functions of the game state (but for squaresLooked); no page code.
 // Coordinates are [row, column], with row 0 = rank 8: White's pieces move towards row 0.
 
-import { isequal, isValidCoord, ismember } from "./utils.js";
+import { isequal, isValidCoord } from "./utils.js";
 /** @typedef {import("./state.js").GameState} GameState */
 
 // [row, column] steps for each kind of move. The order matters: it is the order of the lists below, which
@@ -16,18 +16,6 @@ const KNIGHT_JUMPS = [[2, 1], [2, -1], [-2, 1], [-2, -1], [1, 2], [1, -2], [-1, 
 // How many squares getPotentialMoves has looked at along the lines, steps and jumps: with state.js copiesMade, the
 // computer opponent's measure of work (search.js Level work)
 let squaresLooked = 0;
-
-// The destinations the piece on `coords` could move to as every one of its waves (types): the squares it is
-// certain to be able to reach, whichever it turns out to be.
-/** @param {GameState} state */
-function getCertainMoves(state, coords) {
-	const piece = state.board[coords[0]][coords[1]];
-	if (piece === null) {
-		return [];
-	}
-	const [first = [], ...others] = [...piece.waves()].map(wave => getPotentialMoves(state, coords, wave));
-	return first.filter(to => others.every(moves => ismember(to, moves)));
-}
 
 // Every square the piece on `coords` could move to (not counting castling: see castling.js) as at least one of
 // `waves` (default: all its waves), e.g. getPotentialMoves(state, [6, 4], "P") for its pawn moves only.
@@ -69,7 +57,8 @@ function getPotentialMoves(state, coords, waves) {
 	};
 
 	if (waves.includes("K")) {
-		KING_STEPS.forEach(step);
+		// (not onto the other side's known king: a king can't take a king. See check.js)
+		KING_STEPS.filter(([dr, dc]) => state.board[r + dr]?.[c + dc]?.waves() != "K").forEach(step);
 	}
 	if (waves.includes("P")) {
 		const forward = piece.color == "w" ? -1 : 1;
@@ -117,4 +106,4 @@ function enPassantVictim(state, coords, color) {
 	return piece !== null && piece.color == state.epColor && piece.waves().includes("P") ? piece : null;
 }
 
-export { squaresLooked, getPotentialMoves, getCertainMoves, enPassantVictim };
+export { squaresLooked, getPotentialMoves, enPassantVictim };

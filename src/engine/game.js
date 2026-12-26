@@ -16,8 +16,8 @@
 
 import { isequal, ismember, coords2text, isSquare } from "./utils.js";
 import { cloneState, oppColor, getPieces, pieceAt, defPiece, attPiece } from "./state.js";
-import { getPotentialMoves, getCertainMoves, enPassantVictim } from "./moves.js";
-import { findChecks, findPotentialKings, findPCAttackers } from "./check.js";
+import { getPotentialMoves, enPassantVictim } from "./moves.js";
+import { findChecks, findPotentialKings, findPCAttackers, couldAttackPossibleKing, surelyAttacksPossibleKing } from "./check.js";
 import { updateOptionsFromEntanglement } from "./entanglement.js";
 import { getCastlingMoves, getMoveDestinations } from "./castling.js";
 /** @typedef {import("./state.js").GameState} GameState */
@@ -247,7 +247,7 @@ function choosePCKing(state, kingCoords) {
 }
 
 // Add the piece at attackerCoords as an attacker of the potential-check king, collapsing it to the waves
-// that could make that capture.
+// that could make that capture. The king isn't one: a king can't attack a king (check.js).
 // Returns { ok: false, error } or { ok: true, movedIntoCheck }: the collapse can turn the attacker into a
 // true king and so put the mover in check, which makes the move invalid.
 /** @param {GameState} state */
@@ -257,10 +257,11 @@ function addPCAttacker(state, attackerCoords) {
 		return { ok: false, error: "no piece of the side to move on " + coords2text(attackerCoords) };
 	}
 	let defKing = defPiece(state, state.pcKing);
-	if (!ismember(defKing.coords(), getPotentialMoves(state, attackerCoords))) {
+	if (!couldAttackPossibleKing(state, attackerPiece, defKing.coords())) {
 		return { ok: false, error: coords2text(attackerCoords) + " can't attack the potential king" };
 	}
 	attackerPiece.updateOptionsByDest(state, defKing.coords());
+	attackerPiece.removewaves("K");
 	updateOptionsFromEntanglement(state, state.turnColor);
 	refreshChecks(state, state.turnColor);
 	return { ok: true, movedIntoCheck: state.autoCheck };
@@ -277,7 +278,7 @@ function pcMoveText(state) {
 		let piece = defPiece(state, state.pcKing);
 		txt = "<" + coords2text([piece.r, piece.c]) + "+";
 		for (const attacker of getPieces(state, state.turnColor)) {
-			if (attacker.captured == -1 && ismember(piece.coords(), getCertainMoves(state, attacker.coords()))) {
+			if (attacker.captured == -1 && surelyAttacksPossibleKing(state, attacker, piece.coords())) {
 				txt = txt + " " + coords2text(attacker.coords());
 			}
 		}
