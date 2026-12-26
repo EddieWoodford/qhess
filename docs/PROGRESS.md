@@ -424,8 +424,8 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 - State `selectPCAttackers` again (replaces `showPotentialCheck`): after the king, click each attacker
   (controller `selectPCAttacker`); a square with no piece that could still attack cancels the move; the only
   possible attacker is chosen by itself. Pieces certain to attack (every wave) count already, as before, so Submit
-  can show straight away. Formatting is the current one, not the old: red arrows from the attackers, no
-  `.potAttacker` highlight; cancel cursors on the other squares only at Captures (render view `pcAttackers`).
+  can show straight away. Red arrows from the chosen attackers; the chosen king keeps `.potKing` (every hint
+  level), and at Captures the other possible attackers get `.potAttacker` (back 2026-12-26, the user missed it); cancel cursors on the other squares only at Captures (render view `pcAttackers`).
 - `selectPCKing(king, attackers)` still adds a given list at once (demo, tests/generate.html).
 
 ## start.bat gets Node.js with fnm (2026-11-26)

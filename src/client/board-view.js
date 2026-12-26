@@ -378,6 +378,16 @@ function drawBoard(view) {
 			if (sqr.highlightPotKing == 1 && view.hintLevel == "captures") {
 				classes.add("potKing");
 			}
+			// Once it is chosen: that piece (at every hint level: the player chose it), and at the Captures hint level
+			// the pieces that could attack it too, besides those that do, which have an arrow
+			if (STATE == "selectPCAttackers") {
+				if (piece !== null && piece.color == game.pcColor && piece.i == game.pcKing) {
+					classes.add("potKing");
+				} else if (view.hintLevel == "captures" && ismember([r,c], view.pcAttackers ?? [])
+						&& !view.arrows.attacks.some(([from]) => isequal(from, [r,c]))) {
+					classes.add("potAttacker");
+				}
+			}
 
 			// (A check is shown by red arrows from its attackers to the king: controller.js draw)
 

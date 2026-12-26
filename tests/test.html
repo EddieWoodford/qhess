@@ -801,7 +801,8 @@ async function checkRestage(ctx) {
 
 // Add PC, then the king, then click each attacker: a red arrow runs from each chosen one to the king, at every hint
 // level (no outline on the attackers). The only piece that could attack is chosen by itself. At Captures the possible
-// kings are highlighted to choose from, and the squares that would cancel show it; below it, neither.
+// kings are highlighted to choose from, then the possible attackers not chosen yet, and the squares that would cancel
+// show it; below it, none of those. The chosen king is highlighted at every level.
 async function checkPotentialCheck(ctx) {
 	const problems = [];
 	const expect = (what, ok) => { if (!ok) { problems.push(what); } };
@@ -810,6 +811,7 @@ async function checkPotentialCheck(ctx) {
 	const level = value => doc.querySelector("#settingHintLevel [data-value=" + value + "]").click();
 	const count = sel => doc.querySelectorAll("#board " + sel).length;
 	const cancelsAt = (r, c) => doc.getElementById("square" + r + c)?.classList.contains("cancelOnClick");
+	const marked = sel => [...doc.querySelectorAll("#board ." + sel)].map(el => el.id.slice(-2)).sort().join();
 	const attackers = () => JSON.stringify(g.currentTurn().pcAttackers);
 	const declare = king => {
 		g.restoreGameHistory("0b.\n1w. (KQBNRP)e2e4(QRP)");
@@ -824,15 +826,19 @@ async function checkPotentialCheck(ctx) {
 	expect("At Captures the possible kings should be highlighted, " + shown.candidates + " are", shown.candidates > 0);
 	expect("With two possible attackers, none should be chosen yet, state " + g.ui.state + ", attackers " + attackers(),
 		g.ui.state == "selectPCAttackers" && attackers() == "[]" && count(".arrow-attacks .arrow-line") == 0);
+	expect("... a2 should be marked as the king (" + marked("potKing") + "), a7 and d5 as possible attackers (" + marked("potAttacker") + ")",
+		marked("potKing") == "60" && marked("potAttacker") == "10,33");
 	expect("... a7 can be clicked, h7 would cancel", !cancelsAt(1, 0) && cancelsAt(1, 7));
 	g.selectPCAttacker([3, 3]); // d5
 	expect("d5 chosen: one attacker and one arrow, " + attackers() + ", " + count(".arrow-attacks .arrow-line"),
 		g.ui.state == "selectPCAttackers" && attackers() == "[[3,3]]" && count(".arrow-attacks .arrow-line") == 1);
+	expect("... leaving a7 marked as a possible attacker, is " + marked("potAttacker"), marked("potAttacker") == "10" && marked("potKing") == "60");
 	g.selectPCAttacker([1, 0]); // a7
 	expect("a7 added: both, with an arrow each, " + attackers() + ", " + count(".arrow-attacks .arrow-line"),
 		attackers() == "[[3,3],[1,0]]" && count(".arrow-attacks .arrow-line") == 2);
 	expect("... and no outline on the attackers, has " + count(".checkAttacker"), count(".checkAttacker") == 0);
 	g.sideButton2Action();
+	expect("Submitted, the marks should go", marked("potKing") == "" && marked("potAttacker") == "");
 	expect("Submitted, it should be written with both, is '" + g.ui.record.at(-1) + "'", g.ui.record.at(-1)?.endsWith("<a2+ a7 d5>"));
 	expect("... and the arrows stay into White's move, has " + count(".arrow-attacks .arrow-line"), count(".arrow-attacks .arrow-line") == 2);
 	expect("... the only sign of the check: no outlines, has " + count(".checkKing, .checkAttacker"), count(".checkKing, .checkAttacker") == 0);
@@ -852,6 +858,7 @@ async function checkPotentialCheck(ctx) {
 		g.ui.state == "selectPCKing" && hidden.candidates == 0 && hidden.cancels == 0);
 	g.selectPCKing([6, 0]);
 	expect("... nor while choosing attackers, has " + count(".cancelOnClick"), count(".cancelOnClick") == 0);
+	expect("... where only the chosen king is marked", marked("potKing") == "60" && marked("potAttacker") == "");
 	g.selectPCAttacker([1, 0]); g.selectPCAttacker([3, 3]);
 	expect("... but the chosen attackers' arrows show at every level, has " + count(".arrow-attacks .arrow-line"),
 		g.ui.state == "selectPCAttackers" && count(".arrow-attacks .arrow-line") == 2);

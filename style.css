@@ -1484,6 +1484,11 @@ input.switch:focus-visible {
     box-shadow: 0 0 0 3px var(--piece-selectedStart-col) inset;
 }
 
+/* Choosing a potential check: a ring as well as the background below, which the pieces' tiles mostly cover in some
+   themes. (Before the staged move's rings, which win on its square.) */
+.potKing { box-shadow: 0 0 0 4px var(--piece-checkKing-col) inset; }
+.potAttacker { box-shadow: 0 0 0 4px var(--piece-checkAttacker-col) inset; }
+
 .selectedStart { /* player has clicked it as the start square */
     box-shadow: 0 0 0 var(--chosen-ring) var(--piece-selectedStart-col) inset;
 }
@@ -1501,8 +1506,12 @@ input.switch:focus-visible {
     cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><path d='M8 8 L24 24 M24 8 L8 24' fill='none' stroke='%23000' stroke-width='7' stroke-linecap='round'/><path d='M8 8 L24 24 M24 8 L8 24' fill='none' stroke='%23ff4444' stroke-width='4' stroke-linecap='round'/></svg>") 16 16, pointer;
 }
 
-.potKing { /* highlighted as a potential king to select */
+.potKing { /* a potential king to select, or the one selected */
     background-color: color-mix(in srgb, var(--piece-checkKing-col) 55%, transparent);
+}
+
+.potAttacker { /* a piece that could attack it too, to select */
+    background-color: color-mix(in srgb, var(--piece-checkAttacker-col) 55%, transparent);
 }
 
 
