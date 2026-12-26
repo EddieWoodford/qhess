@@ -42,16 +42,16 @@ function stampScript(source, version) {
 			start + quote + rel + "?v=" + version + quote + end);
 }
 
-// index.html with the versions in it: { scripts, style } stamped on its module scripts under src/ and on
-// style.css's link
+// A page (index.html, or admin/index.html, one folder down) with the versions in it: { scripts, style } stamped on
+// its module scripts under src/ and on style.css's link
 function stampIndex(html, { scripts, style }) {
-	if (!/<script type="module" src="src\//.test(html)) { throw new Error("index.html has no module script to stamp"); }
+	if (!/<script type="module" src="(\.\.\/)?src\//.test(html)) { throw new Error("the page has no module script to stamp"); }
 	return html
-		.replace(/(<script type="module" src=")(src\/[^"?]+\.js)"/g, (_all, start, rel) => start + rel + "?v=" + scripts + '"')
-		.replace(/(<link rel="stylesheet" href=")(style\.css)"/g, (_all, start, rel) => start + rel + "?v=" + style + '"');
+		.replace(/(<script type="module" src=")((?:\.\.\/)?src\/[^"?]+\.js)"/g, (_all, start, rel) => start + rel + "?v=" + scripts + '"')
+		.replace(/(<link rel="stylesheet" href=")((?:\.\.\/)?style\.css)"/g, (_all, start, rel) => start + rel + "?v=" + style + '"');
 }
 
-// Stamp the site in dir: every script under src/ and dir/index.html. Returns { scripts, style }: the versions.
+// Stamp the site in dir: every script under src/ and the two pages. Returns { scripts, style }: the versions.
 function stampSite(dir) {
 	const scripts = scriptsUnder(dir, "src");
 	const sources = Object.fromEntries(scripts.map(rel => [rel, readFileSync(path.join(dir, rel), "utf8")]));
@@ -62,8 +62,9 @@ function stampSite(dir) {
 	for (const rel of scripts) {
 		writeFileSync(path.join(dir, rel), stampScript(sources[rel], versions.scripts));
 	}
-	const index = path.join(dir, "index.html");
-	writeFileSync(index, stampIndex(readFileSync(index, "utf8"), versions));
+	for (const page of ["index.html", "admin/index.html"].map(rel => path.join(dir, rel))) {
+		writeFileSync(page, stampIndex(readFileSync(page, "utf8"), versions));
+	}
 	return versions;
 }
 

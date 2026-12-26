@@ -7,7 +7,8 @@ import { oppColor, getPieces } from "../engine/state.js";
 import { findChecks, findPotentialKings } from "../engine/check.js";
 import { pcMoveText } from "../engine/game.js";
 import { coords2text } from "../engine/utils.js";
-import { COLOR_NAMES, levelName } from "./computer-view.js";
+import { COLOR_NAMES } from "./computer-view.js";
+import { levelName } from "./level-info.js";
 import { dom, setVisible } from "./dom.js";
 
 // What the status bar shows at each step of the turn (the controller.js STATE).
@@ -119,6 +120,13 @@ const REPLAY = { button1: "Resume from here", button2: "Back to game" };
 const REPLAY_MULTIPLAYER = {
 	button1: ctx => ctx.multiplayer?.phase == "playing" && ctx.multiplayer.opponent != "waiting" ? "Resume from here" : null,
 	button2: "Back to game",
+};
+
+// ... and reviewing a saved game: there is no game to go back to until it has been resumed, and none to resume at the
+// end of one that is over
+const REPLAY_REVIEW = {
+	button1: ctx => ctx.result ? null : "Resume from here",
+	button2: ctx => ctx.reviewResumed ? "Back to game" : null,
 };
 
 // While a rewind request is open (multiplayer only), the prompt and buttons are about it instead.
@@ -233,11 +241,12 @@ function drawStatus(view) {
 		: hintRequest && !hintRequest.mine ? HINT_ASKED : null;
 	ctx.replaying = view.replayNumber > -1;
 	ctx.tour = view.tour;
+	ctx.reviewResumed = view.review?.resumed;
 	dom.prompt.replaceChildren(prompt, " — " + value((requestStep ?? step).prompt));
 
-	drawMultiplayerBadge(view.multiplayer, view.computer);
+	drawMultiplayerBadge(view.multiplayer, view.computer, view.review);
 
-	const buttons = requestStep ?? (view.replayNumber > -1 ? (view.multiplayer ? REPLAY_MULTIPLAYER : REPLAY) : step);
+	const buttons = requestStep ?? (view.replayNumber > -1 ? (view.multiplayer ? REPLAY_MULTIPLAYER : view.review ? REPLAY_REVIEW : REPLAY) : step);
 	setButton(dom.sideButton1, value(buttons.button1));
 	setButton(dom.sideButton2, value(buttons.button2));
 	// During the demo play-through the buttons show what the player would press, but the tour presses them
@@ -276,10 +285,16 @@ function drawGameOver(view) {
 }
 
 // The line above the prompt in a multiplayer game: the code, your colour, and how the connections are. Against the
-// computer: its level and your colour.
-function drawMultiplayerBadge(mp, cp) {
+// computer: its level and your colour. Reviewing a saved game: when it was played.
+function drawMultiplayerBadge(mp, cp, review) {
 	const badge = dom.mpBadge;
-	badge.hidden = !mp && !cp;
+	badge.hidden = !mp && !cp && !review;
+	if (review) {
+		badge.textContent = (review.resumed ? "New branch of the game of " : "Reviewing the game of ")
+			+ new Date(review.startedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+		badge.classList.remove("mp-badge-problem");
+		return;
+	}
 	if (cp) {
 		badge.textContent = "Computer · " + levelName(cp.level) + " · you are " + COLOR_NAMES[cp.color];
 		badge.classList.remove("mp-badge-problem");

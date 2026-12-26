@@ -5,6 +5,23 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## Every game saved, admin page, reviewing (2026-12-26)
+- server/archive.js: SQLite (node:sqlite, no package), one row per game: its plies as notation, `parent_id` + `fork_ply`
+  for a branch, `root_id` for the family. Writers send ALL the plies after each move with any id of the family;
+  `record()` decides: nothing new / the writer's own game goes on / a new branch, off the game that owns the position
+  left (not always the one being played). So resending is harmless, and nobody changes another writer's game.
+- Online: rooms.js `keep()` after each move (writer "online", which a browser can't claim). Single / computer: controller.js
+  `savePlayed` → game-log.js (ids per tab in sessionStorage; new id on Reset, Import, new computer game; retries while
+  the server is away). Not the demo. All from White's first move.
+- server/games-api.js: POST /games is open to anyone (replayed through the engine, size and rate limited, database capped
+  at 400 MB); GET needs QHESS_ADMIN_PASSWORD (Bearer), or this computer if none is set. CORS open: Pages uses it.
+- Reviewing: `?game=<id>` → controller.js startReview: ui.review, a LocalSession in replay at the end; doesn't touch the
+  tab's saved game. Each opening writes as a new writer, so playing on always branches, even from an unfinished end.
+- admin/index.html + src/client/admin.js. The level names and Elo moved to level-info.js (LEVEL_INFO).
+- Env: QHESS_DB (default data/games.db; start_test.bat uses :memory:; can't open → memory, with a warning).
+  Railway needs a volume and three variables (README): the user sets those.
+- Not done: deleting games, player names, live online games surviving a restart.
+
 ## Deploy tried twice (2026-12-23)
 - Two CI runs (2026-11-26, 2026-12-22) passed every test, then deploy-pages failed with "No artifacts named
   github-pages", half a second after the upload succeeded: GitHub's lag, not the code. pages.yml now waits 20 s and
@@ -16,7 +33,7 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   rest on it show as "?".
 - The main five sweep each other, so there are eight in between (search.js LEVELS: easy-50, hard-12k...). `ladder` plays
   each against the two next to it in ai-match.js LADDER. Append new LEVELS at the end (their index seeds games).
-- 2026-12-26: all 13 are in the game too (the user's wish; the names are "for now"): computer-view.js LEVEL_INFO has the
+- 2026-12-26: all 13 are in the game too (the user's wish; the names are "for now"): level-info.js LEVEL_INFO has the
   slider's order, names, Elo and notes. Update its `elo` by hand when new games change the ratings.
 - First run, 144 games, every pair of levels, **with the first work measure** (tools/level-results/games.jsonl; don't add
   to it): each level swept all below it, 14-0 or 16-0, but for Easy v Random 9-1-4 and Expert v Hard 15-1.

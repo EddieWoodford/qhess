@@ -90,6 +90,7 @@ const SETTINGS_CHECKS = {
 	"hint level: what each level shows before Submit": checkHintLevels,
 	"hint level: a multiplayer game plays at its creator's, changed if the opponent agrees": checkMultiplayerHintLevel,
 	"computer: plays its side, steps back to your turn, resumes, reloads, stops": checkComputerGame,
+	"every game is saved, and can be reviewed": checkSavedGames,
 	"side panel: the close button shows on every tab, and closes it": checkPanelClose,
 };
 
@@ -106,7 +107,7 @@ const SETTINGS_CHECKS = {
 // waits for the module's ready promise too.
 const GAME_MODULE_URL = new URL("../src/client/controller.js", location.href).href;
 const START_MS = 10000;
-function loadGame(frameId = "game", keepSeat = false, keepGame = false) {
+function loadGame(frameId = "game", keepSeat = false, keepGame = false, query = "") {
 	return new Promise((resolve, reject) => {
 		const frame = document.getElementById(frameId);
 		frame.onload = async () => {
@@ -136,7 +137,7 @@ function loadGame(frameId = "game", keepSeat = false, keepGame = false) {
 			sessionStorage.removeItem("qhess.game");
 			sessionStorage.removeItem("qhess.computer");
 		}
-		frame.src = "../index.html?t=" + Date.now();
+		frame.src = "../index.html?t=" + Date.now() + query;
 	});
 }
 
@@ -1113,6 +1114,73 @@ async function checkComputerGame(ctx) {
 	expect("Stopped, the bar should go", doc().getElementById("cpBar").offsetHeight == 0);
 	expect("Stopped, the board shouldn't be flipped", doc().querySelector(".flipped") === null);
 	expect("Stopped, the single-player game should be new: " + g().ui.record, g().ui.record.length == 0);
+	return problems;
+}
+
+// Every game is saved to the server as it is played, a rewind's new move as a branch. Opened from the admin page, a
+// saved game shows at its end; only playing on from it saves anything, as a branch of it.
+async function checkSavedGames(ctx) {
+	const problems = [];
+	const expect = (what, ok) => { if (!ok) { problems.push(what); } };
+	const saved = async (path = "") => (await fetch("/games" + path)).json();
+	const known = new Set((await saved()).games.map(g => g.id));
+	// The games saved since the check began, once there are n of them, the last with this many plies
+	const savedGames = async (n, plies) => {
+		for (let tries = 0; ; tries++) {
+			const games = (await saved()).games.filter(g => !known.has(g.id));
+			if (games.length == n && games.at(-1).plyCount == plies) { return games; }
+			if (tries == 50) { throw new Error("Expected " + n + " saved games, the last of " + plies + " plies, got " + JSON.stringify(games)); }
+			await new Promise(done => setTimeout(done, 100));
+		}
+	};
+	const pause = () => new Promise(done => setTimeout(done, 400)); // (long enough for a save that shouldn't happen)
+	const click = id => ctx.win.document.getElementById(id).click();
+	const shows = id => { const b = ctx.win.document.getElementById(id); return ctx.win.getComputedStyle(b).visibility == "visible" ? b.innerText : null; };
+	const play = (...squares) => { for (const [r, c] of [...squares, squares.at(-1)]) { click("square" + r + c); } };
+
+	click("sideButton2"); // Pass to white
+	play([6, 4], [4, 4]); // e2-e4
+	play([1, 4], [3, 4]); // e7-e5
+	const [original] = await savedGames(1, 3);
+	expect("It should be a single-player game, is " + original.kind, original.kind == "single" && original.parent === null);
+	click("back1");
+	click("sideButton1"); // Resume from here
+	play([1, 3], [3, 3]); // d7-d5
+	const branch = (await savedGames(2, 3))[1];
+	expect("The rewound game should be a branch from ply 2: " + JSON.stringify(branch), branch.parent == original.id && branch.forkPly == 2);
+	const own = sessionStorage.getItem("qhess.game");
+
+	// Review the original
+	ctx = await loadGame("game", false, true, "&game=" + original.id);
+	await until("the saved game to open", () => ctx.game.ui.review);
+	expect("It should show at its end: " + ctx.game.ui.record.join(" / ") + ", replay " + ctx.game.ui.replay,
+		ctx.game.ui.replay == 1.5 && ctx.game.ui.record.length == 3 && ctx.game.ui.record[2].includes("e7e5"));
+	expect("... with only Resume from here, shows " + shows("sideButton1") + " / " + shows("sideButton2"),
+		shows("sideButton1") == "Resume from here" && shows("sideButton2") === null);
+	expect("... and say it is a review: " + ctx.win.document.getElementById("mpBadge").textContent,
+		ctx.win.document.getElementById("mpBadge").textContent.startsWith("Reviewing the game of "));
+	click("back1");
+	click("sideButton1"); // Resume from here, after e4
+	play([1, 4], [3, 4]); // e7-e5 again: nothing new
+	await pause();
+	await savedGames(2, 3);
+	play([6, 3], [4, 3]); // d2-d4: new
+	const review = (await savedGames(3, 4))[2];
+	expect("Played on from, it should be a review branch of the original from its end: " + JSON.stringify(review),
+		review.kind == "review" && review.parent == original.id && review.forkPly == 3);
+	expect("The original should be as it was", (await saved("/" + original.id)).plies.length == 3);
+	await until("the address to follow the branch", () => ctx.win.location.search.includes(review.id));
+	expect("The tab's own game should be as it was", sessionStorage.getItem("qhess.game") === own);
+
+	// The admin page
+	const frame = document.getElementById("game");
+	await new Promise(done => { frame.onload = done; frame.src = "../admin/"; });
+	const link = id => frame.contentDocument.querySelector('a[href$="game=' + id + '"]');
+	await until("the admin page's list", () => link(original.id));
+	expect("Both branches should be nested under the original", [branch, review].every(g =>
+		link(g.id)?.closest("ul").closest("li") === link(original.id).closest("li")));
+	expect("The branch should say where it left: " + link(branch.id)?.parentElement.textContent,
+		link(branch.id)?.parentElement.textContent.includes("from 1b · Single player · 1 move · Unfinished"));
 	return problems;
 }
 

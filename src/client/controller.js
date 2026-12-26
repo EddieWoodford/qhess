@@ -35,6 +35,12 @@
 // Against the computer: the session is a ComputerSession (computer-session.js), and ui.computer says what the
 // Computer tab and status bar show. As in multiplayer, its moves arrive later (its "moved" event redraws), and
 // stepping through the history uses viewSession; Resume from here carries the computer game on from there.
+//
+// Reviewing (ui.review): a saved game opened from the admin page (admin.js), as a single-player game shown stepping
+// through its history from the end. Resume from here plays on from it, both sides on this screen, as a new branch of
+// it. The tab's own single-player game is left as it was.
+//
+// Every game is saved to the server as it is played (game-log.js savePlayed).
 
 import { isequal, ismember } from "../engine/utils.js";
 import { createInitialState, cloneState, oppColor } from "../engine/state.js";
@@ -50,6 +56,7 @@ import { showChoice } from "./modals.js";
 import { LocalSession } from "./session.js";
 import { SocketSession, savedSeat } from "./socket-session.js";
 import { ComputerSession } from "./computer-session.js";
+import { startNewGame, saveGame, reviewLog, readGames } from "./game-log.js";
 
 /**
  * @typedef {import("../engine/state.js").GameState} GameState
@@ -59,6 +66,7 @@ import { ComputerSession } from "./computer-session.js";
  * @typedef {{ depth: number, rating: number, ms: number, pondered: boolean, book: boolean }} SearchFigures
  * @typedef {{ color: "w" | "b", level: string, search?: SearchFigures }} ComputerView
  * @typedef {ReturnType<SocketSession["info"]> & { message: string }} MultiplayerView
+ * @typedef {{ startedAt: number, resumed: boolean, log: ReturnType<typeof reviewLog> }} ReviewView
  */
 
 let session;            // the official game: a LocalSession, a SocketSession in a multiplayer game, or a
@@ -101,6 +109,10 @@ const ui = {
 	// the search for its last move (computer-session.js "moved"; none until it has moved in this game).
 	/** @type {ComputerView | null} */
 	computer: null,
+	// null unless reviewing a saved game: when it was played, whether it has been resumed (played on from), and where
+	// what is played goes (game-log.js reviewLog)
+	/** @type {ReviewView | null} */
+	review: null,
 	// The Settings tab's Potential Check switch. Off: no Add PC, and Black's move 0 is passed by itself.
 	// A multiplayer game always uses the rule (see pcRule), as both players must play by the same rules.
 	potentialCheck: true,
@@ -337,6 +349,7 @@ function sideButton1Click() {
 		// When in replay mode, sideButton1 is 'Resume Game From Here': the moves up to the one shown become the game
 		const plies = 2 * ui.replay;
 		ui.replay = -1;
+		if (ui.review) { ui.review.resumed = true; }
 		restoreGameHistory(null, plies);
 	} else {
 		sideButton1Action();
@@ -427,6 +440,7 @@ function submitMove() {
 	}
 	if (!result.pending) {
 		followRecord();
+		savePlayed();
 	}
 	// Remember this move's squares so replay can highlight the last move
 	ui.lastStart = ui.start;
@@ -935,6 +949,8 @@ function importMoves() {
 	if (problem !== null) {
 		return problem;
 	}
+	endReview();
+	startNewGame(isComputer() ? "computer" : "single"); // (saved once it is played on from)
 	restoreGameHistory(dom.importText.value);
 	return null;
 }
@@ -1046,6 +1062,7 @@ function startMultiplayer(request, options = {}) {
 		session.leave();
 		ui.computer = null;
 	}
+	endReview();
 	clearSavedComputerGame(); // (a multiplayer game replaces it)
 	if (request.create) {
 		request = { ...request, hintLevel: ui.hintLevel }; // the creator's level is the game's
@@ -1179,6 +1196,8 @@ function startComputer({ color, level }, lines = []) {
 	if (isMultiplayer()) { return false; }
 	const mine = /** @type {"w" | "b"} */ (color == "random" ? (Math.random() < 0.5 ? "w" : "b") : color);
 	if (isComputer()) { session.leave(); }
+	endReview();
+	if (lines.length == 0) { startNewGame("computer"); }
 	const s = new ComputerSession({ color: oppColor(mine), level });
 	ui.computer = { color: mine, level };
 	ui.replay = -1;
@@ -1221,6 +1240,7 @@ function computerEvent(s, event) {
 	if (event.type == "error") {
 		debugPrint("The computer couldn't move: " + event.message);
 	}
+	if (event.type == "moved") { savePlayed(); }
 	if (event.type != "moved" || ui.replay > -1) {
 		draw();
 		return;
@@ -1247,6 +1267,67 @@ function tellStaged() {
 	if (staged === toldStaged) { return; }
 	toldStaged = staged;
 	session.stage(staged === null ? null : JSON.parse(staged));
+}
+
+////////////////////////////////
+// Saving every game, and reviewing a saved one
+////////////////////////////////
+
+// A move was played: save the game as it now is (not the demo's; a multiplayer game's server saves it itself)
+function savePlayed() {
+	if (isMultiplayer() || ui.tour) { return; }
+	const plies = parseRecord(session.getState().history);
+	if (ui.review) {
+		const review = ui.review;
+		review.log(plies, id => {
+			// The address follows it to the branch, so a reload shows that
+			if (ui.review === review) { showReviewAddress(id); }
+		});
+	} else if (ui.computer) {
+		saveGame("computer", plies, { level: ui.computer.level, color: ui.computer.color });
+	} else {
+		saveGame("single", plies);
+	}
+}
+
+const REVIEW_PARAM = "game"; // the page's address when reviewing: ?game=<id>
+
+/** @param {string | null} id */
+function showReviewAddress(id) {
+	const url = new URL(location.href);
+	if (id === null) {
+		url.searchParams.delete(REVIEW_PARAM);
+	} else {
+		url.searchParams.set(REVIEW_PARAM, id);
+	}
+	history.replaceState(null, "", url);
+}
+
+// Show a saved game at its end, to step back through. Without the admin password, off to the admin page to give it.
+/** @param {string} id */
+async function startReview(id) {
+	let saved;
+	try {
+		saved = await readGames(id);
+	} catch (/** @type {any} */ err) {
+		if (err.status == 401) {
+			location.href = new URL("admin/", location.href).href;
+			return;
+		}
+		debugPrint("Couldn't open the saved game: " + err.message);
+		return;
+	}
+	if (isLive() || ui.tour) { return; } // (started while it was loading)
+	ui.review = { startedAt: saved.startedAt, resumed: false, log: reviewLog(id) };
+	ui.record = saved.plies;
+	showPosition(saved.plies.length);
+}
+
+// Something else is played instead
+function endReview() {
+	if (!ui.review) { return; }
+	ui.review = null;
+	showReviewAddress(null);
 }
 
 ////////////////////////////////
@@ -1327,6 +1408,7 @@ function draw(animate = false) {
 		replayNumber: ui.replay,
 		record: ui.record,
 		multiplayer: ui.multiplayer,
+		review: ui.review,
 		computer: ui.computer && { ...ui.computer, thinking: session.thinking },
 		pcRule: pcRule(),
 		pcSetting: ui.potentialCheck,
@@ -1353,7 +1435,7 @@ const COMPUTER_STORAGE_KEY = "qhess.computer"; // JSON: { color, level, record }
 let savedRecord = null; // the record as last saved, so it is only written when it changes
 
 function saveRecord() {
-	if (isMultiplayer() || ui.tour) { return; }
+	if (isMultiplayer() || ui.tour || ui.review) { return; }
 	// A game against the computer is kept apart, so that stopping it goes back to the single-player game
 	const key = isComputer() ? COMPUTER_STORAGE_KEY : GAME_STORAGE_KEY;
 	const text = isComputer() ? JSON.stringify({ color: ui.computer?.color, level: ui.computer?.level, record: ui.record }) : ui.record.join("\n");
@@ -1379,9 +1461,10 @@ function markExported() {
 }
 
 // Whether Reset would lose moves that haven't been exported: the game has moves beyond an empty Black's move 0,
-// and they aren't what was last exported. Always false in a multiplayer game, which can't be reset.
+// and they aren't what was last exported. Always false in a multiplayer game, which can't be reset, and in a review,
+// which is saved.
 function hasUnexportedMoves() {
-	if (isMultiplayer()) { return false; }
+	if (isMultiplayer() || ui.review) { return false; }
 	const text = ui.record.join("\n");
 	if (text.trim() == "" || text.trim() == "0b.") { return false; }
 	try {
@@ -1428,9 +1511,9 @@ function resumeSavedGame() {
 	}
 }
 
-// The demo play-through (tour.js) starts or stops driving the board. Not in a multiplayer game.
+// The demo play-through (tour.js) starts or stops driving the board. Not in a multiplayer game, nor a review.
 function setTour(on) {
-	if (on && isLive()) { return false; }
+	if (on && (isLive() || ui.review)) { return false; }
 	ui.tour = on;
 	ui.replay = -1;
 	return true;
@@ -1469,7 +1552,10 @@ function init(joinCode = null) {
 	// Reloading the page during a multiplayer game goes back into it, as does opening that game's own join link
 	// again. A link to another game joins that one instead.
 	const seat = savedSeat();
-	if (joinCode && seat?.code != joinCode) {
+	const reviewId = new URL(location.href).searchParams.get(REVIEW_PARAM);
+	if (reviewId && !joinCode) {
+		startReview(reviewId);
+	} else if (joinCode && seat?.code != joinCode) {
 		startMultiplayer({ join: joinCode });
 	} else if (seat) {
 		startMultiplayer({ resume: seat });
@@ -1482,6 +1568,8 @@ function init(joinCode = null) {
 
 // Start a new game for the player: the Reset Game button, and when there's no saved game (see resumeSavedGame)
 function newGame() {
+	endReview();
+	startNewGame(isComputer() ? "computer" : "single");
 	if (isComputer()) {
 		// The real game, even if stepping through the history
 		ui.replay = -1;

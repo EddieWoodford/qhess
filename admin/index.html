@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<!-- The admin page: every game played, with its branches (src/client/admin.js). The games come from the
+     server, which asks for the admin password (server/games-api.js). -->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Qhess games</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        body { display: block; overflow-y: auto; text-align: left; }   /* unlike the game page, this one scrolls */
+        main { max-width: 60rem; margin: 0 auto; padding: 1rem; line-height: 1.5; }
+        a { color: var(--accent-text); }
+        [hidden] { display: none !important; }
+        #login { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+        #login button { flex: none; width: auto; padding: 0 1em; }
+        input, select { font: inherit; padding: 0.4em; color: var(--text); background: var(--bg-input); border: 1px solid var(--border-main); border-radius: var(--radius-sm); }
+        .game-tree, .game-tree ul { list-style: none; margin: 0; padding: 0; }
+        .game-tree { margin-top: 1rem; }
+        .game-tree > li { padding: 0.5rem 0; border-top: 1px solid var(--border-subtle); }
+        .game-tree ul { margin-left: 0.5rem; padding-left: 1rem; border-left: 2px solid var(--border-main); }
+        .game-tree ul > li { padding-top: 0.25rem; }
+        .game-tree a { white-space: nowrap; }
+    </style>
+    <script>
+        document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    </script>
+    <script type="module" src="../src/client/admin.js"></script>
+</head>
+
+<body>
+    <main>
+        <h1>Qhess games</h1>
+        <form id="login" hidden>
+            <label for="password">Admin password</label>
+            <input type="password" id="password" autocomplete="current-password" required>
+            <button class="historyButton">Show the games</button>
+        </form>
+        <p id="message" role="status">Loading…</p>
+        <div id="games" hidden>
+            <label>Show
+                <select id="filter">
+                    <option value="">All games</option>
+                    <option value="online">Online</option>
+                    <option value="computer">Against the computer</option>
+                    <option value="single">Single player</option>
+                    <option value="review">With reviews</option>
+                </select>
+            </label>
+            <ul class="game-tree" id="list"></ul>
+        </div>
+    </main>
+</body>
+
+</html>

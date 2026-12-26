@@ -29,6 +29,12 @@ function socketUrl(loc = globalThis.location) {
 	return (loc.protocol == "https:" ? "wss://" : "ws://") + loc.host + SOCKET_PATH;
 }
 
+// The address of something else on that server, such as "games"
+/** @param {string} path @param {URL | Location} [loc] */
+function serverUrl(path, loc = globalThis.location) {
+	return usesHostedServer(loc) ? "https://" + HOSTED_SERVER + "/" + path : new URL("/" + path, loc.href).href;
+}
+
 // Start the hosted server waking up, if the page uses it. Any request wakes it; the answer isn't needed
 // ("no-cors": the browser doesn't let the page read it, but it is still sent).
 /** @param {URL | Location} [loc] */
@@ -54,4 +60,4 @@ function reloadOnServerRestart(loc = globalThis.location) {
 	};
 }
 
-export { HOSTED_SERVER, usesHostedServer, socketUrl, wakeServer, reloadOnServerRestart };
+export { HOSTED_SERVER, usesHostedServer, socketUrl, serverUrl, wakeServer, reloadOnServerRestart };

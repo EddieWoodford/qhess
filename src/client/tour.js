@@ -135,9 +135,10 @@ function stop(keep = false) {
 	holdSetting("showCoords");
 	game.setTour(false);
 	const text = keep ? shownGame : savedGame;
-	if (text.trim() == "") {
+	if (keep || text.trim() == "") {
 		game.newGame();
-	} else {
+	}
+	if (text.trim() != "") {
 		game.restoreGameHistory(text);
 	}
 }

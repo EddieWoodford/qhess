@@ -73,8 +73,8 @@ The page is hosted on GitHub Pages, and the multiplayer server on Railway
 - A page opened from GitHub Pages uses the Railway server for multiplayer
   (`src/client/server-address.js`), and wakes it as soon as the page loads, in case it is
   asleep (Railway's app sleeping); until it has started, the Multiplayer tab says the server
-  is starting. Games are kept only in memory, so a sleep, restart or deploy ends the games in
-  progress.
+  is starting. The games being played are kept only in memory, so a sleep, restart or deploy ends them (what was
+  played of them is saved: see below).
 - `.github/workflows/pages.yml` deploys the page on each push to `main`, once the tests pass (the repo's
   Settings > Pages > Source must be "GitHub Actions"). The deployed copy of `index.html` is stamped with each
   script's and the stylesheet's version (`deploy/stamp-versions.js`): Pages lets browsers keep files for 10 minutes,
@@ -97,7 +97,8 @@ src/client/    the page. controller.js runs the click flow; *-view.js draw it.
 src/shared/    protocol.js: the messages between page and server
 server/        server.js: serves the files and the websocket (/ws)
                rooms.js:  the referee. Checks every move with the engine.
-               store.js:  where games are kept (in memory)
+               store.js:  where the games being played are kept (in memory)
+               archive.js, games-api.js: every game played, saved for the admin page (admin/, src/client/admin.js)
                codes.js:  join codes
 ```
 
@@ -105,7 +106,24 @@ Only moves cross the network, never game states. The server replays each accepte
 the same engine and sends it to both players, along with a fingerprint of the resulting
 position so a page whose copy has drifted can ask for the whole game again.
 
-### Adding a database
+### Saved games and the admin page
+
+Every game played is saved, move by move: online ones by the server, single-player and computer ones sent to it by the
+page (`src/client/game-log.js`). Rewinding and playing something else makes a branch of the game, and leaves the
+original as it was. They are kept in a SQLite database (`server/archive.js`): `data/games.db`, or wherever `QHESS_DB` says.
+
+The admin page, `/admin/` (on GitHub Pages too, reading the Railway server's games), lists them all with their dates,
+branches nested under the game they left. Each opens at its end, to step back through; Resume from here plays on from it as
+a new branch. It asks for the password in `QHESS_ADMIN_PASSWORD`; while none is set, only a browser on the server's own
+computer can read the games. Games started from `start.bat` are saved on this computer, not on Railway.
+
+On Railway the service needs, besides the settings above:
+
+- a **volume** mounted at `/data` (without one the games are lost at each deploy, and the admin page says so)
+- the variables `QHESS_DB=/data/games.db`, `RAILWAY_RUN_UID=0` (the image's own user can't write to a volume) and
+  `QHESS_ADMIN_PASSWORD` (a long one: anyone can try it)
+
+### Keeping the games being played across restarts
 
 Everything the server keeps about a game is a plain JSON record (its code, the two seats'
 tokens and the list of moves), and it is only stored through `server/store.js`. To keep games

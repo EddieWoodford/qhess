@@ -224,6 +224,11 @@ if (joinCode) {
 	history.replaceState(null, "", urlWithoutJoin());
 }
 
+// Opened from the admin page to review a saved game: the step buttons are in the panel (on a tall screen it would
+// cover the board)
+const reviewing = new URL(location.href).searchParams.has("game");
+if (reviewing && !matchMedia("(max-aspect-ratio: 1)").matches) { setPanelOpen(true); }
+
 // Make the board's squares and start the first game
 game.init(joinCode);
 
@@ -232,7 +237,7 @@ onClick("tourButton", () => { setPanelOpen(false); tour.start(); });
 const DEMO_OFFERED_KEY = "qhess.demoOffered";
 let demoOffered = true;
 try { demoOffered = localStorage.getItem(DEMO_OFFERED_KEY) !== null; localStorage.setItem(DEMO_OFFERED_KEY, "1"); } catch {}
-if (!demoOffered && !joinCode && !game.isMultiplayer() && ["", "0b."].includes(game.loadSavedRecord().trim())) {
+if (!demoOffered && !joinCode && !reviewing && !game.isMultiplayer() && ["", "0b."].includes(game.loadSavedRecord().trim())) {
 	showChoice({ text: "New to Qhess? Watch a short demo game: it shows how the pieces work things out as they move.",
 		yes: "Watch the demo", no: "Just play" }, watch => { if (watch) { tour.start(); } });
 }

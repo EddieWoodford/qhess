@@ -36,6 +36,8 @@ import { dom } from "./dom.js";
 //                (controller.js ui.multiplayer)
 //   computer:    null unless playing the computer; else your colour, its level and whether it is thinking
 //                (controller.js ui.computer)
+//   review:      null unless reviewing a saved game; else when it was played and whether it has been played on from
+//                (controller.js ui.review)
 //   pcRule:      whether the player can declare potential checks (controller.js pcRule)
 //   pcSetting:   the Settings tab's Potential Check switch (controller.js ui.potentialCheck)
 //   tour:        the demo play-through is driving the board (tour.js): the side buttons can't be pressed
