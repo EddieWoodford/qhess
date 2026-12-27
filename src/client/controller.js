@@ -45,6 +45,7 @@
 import { isequal, ismember } from "../engine/utils.js";
 import { createInitialState, cloneState, oppColor } from "../engine/state.js";
 import { getPotentialMoves } from "../engine/moves.js";
+import { getMoveDestinations } from "../engine/castling.js";
 import { findChecks, findPotentialKings, findPCAttackers } from "../engine/check.js";
 import { declareNotAKing as engineDeclareNotAKing, startMove, choosePCKing, addPCAttacker, applyMove, getOfferedDestinations, getAttackersIfMoved } from "../engine/game.js";
 import { getHistoryLines, parseMoveText } from "../engine/notation.js";
@@ -266,6 +267,12 @@ function showsMoves() {
 	return hintLevel() == "moves" || hintLevel() == "captures";
 }
 
+// The squares the piece on `from` can be moved to. At the Captures hint level, not those where a king would be in check
+// (below it the player can try such a move, and is then shown that it isn't allowed)
+function destinations(state, from) {
+	return hintLevel() == "captures" ? getOfferedDestinations(state, from) : getMoveDestinations(state, from);
+}
+
 // The Settings tab's Hint Level changed. Takes effect straight away.
 function setHintLevel(level) {
 	ui.hintLevel = level;
@@ -478,16 +485,16 @@ function squareLeave(event) {
 let hovered = null; // the square the mouse is over
 
 // The arrows that show why a king can't go to the square under the pointer, from each piece that would attack it
-// there: while the king is picked or dragged (from the Moves hint level, as they tell where it can't go), or, once it
-// is checkmate, for the losing king, without picking it. A list of [from, to]
+// there: while the king is picked or dragged, or, once it is checkmate, for the losing king, without picking it.
+// At the Captures hint level only. A list of [from, to]
 function hoverAttacks() {
 	const to = ui.state == "dragging" ? drag?.over : hovered;
-	if (!to || ui.tour) { return []; }
+	if (!to || ui.tour || hintLevel() != "captures") { return []; }
 	/** @type {number[]} */
 	let from = [];
 	if (game.result == "checkmate") {
 		from = findChecks(game, game.turnColor).kingCoords;
-	} else if (showsMoves() && (ui.state == "showPartialMove" || ui.state == "dragging")) {
+	} else if (ui.state == "showPartialMove" || ui.state == "dragging") {
 		from = ui.start;
 	}
 	return from.length ? getAttackersIfMoved(game, from, to).map(attacker => [attacker, to]) : [];
@@ -533,12 +540,12 @@ const STAGED_STATES = ["showCompleteMove", "invalidMoveIntoCheck"];
 // this turn, and its own square (picks it up again). [] when no move is staged.
 function restageSquares() {
 	if (!STAGED_STATES.includes(ui.state) || !ui.start.length) { return []; }
-	return [ui.start, ...getOfferedDestinations(committed, ui.start).filter(to => !isequal(to, ui.end))];
+	return [ui.start, ...destinations(committed, ui.start).filter(to => !isequal(to, ui.end))];
 }
 
 // Mark the squares a piece could move to, with the direction of each move (for the arrow styling)
 function markDestinations(coords) {
-	let moves = getOfferedDestinations(game, coords);
+	let moves = destinations(game, coords);
 	for (let i=0; i < moves.length; i++) {
 		let delY = coords[0] - moves[i][0];
 		let delX = moves[i][1] - coords[1];
@@ -576,7 +583,7 @@ function pickPiece(coords) {
 // picks that one instead; clicking the picked piece again, or anywhere else, puts it back.
 function chooseDestination(coords) {
 	const piece = game.board[coords[0]][coords[1]];
-	if (ismember(coords, getOfferedDestinations(game, ui.start))) {
+	if (ismember(coords, destinations(game, ui.start))) {
 		showCompleteMove(coords);
 	} else if (piece !== null && piece.color == game.turnColor && !isequal(coords, ui.start)) {
 		setState("clear");
@@ -712,7 +719,7 @@ function dragMove(event) {
 		}
 		setState("clear"); // drop the hover preview, or a piece picked before
 		ui.start = drag.start;
-		drag.destinations = getOfferedDestinations(game, drag.start);
+		drag.destinations = destinations(game, drag.start);
 		markDestinations(drag.start);
 		drag.active = true;
 		setState("dragging");

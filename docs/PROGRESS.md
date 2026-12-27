@@ -6,13 +6,14 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
 ## A king isn't offered squares in check (2026-12-27)
-- The page's destinations (marks, clicks, drags) come from game.js getOfferedDestinations: for a known king, or the
+- All of this at the Captures hint level only (the user's choice); below it a king can be tried there, as other pieces.
+- The page's destinations (marks, clicks, drags) come from controller destinations -> game.js getOfferedDestinations: for a known king, or the
   possible king under potential check, without the squares where it would be in check. Other pieces' moves that leave
   the king in check are still offered, and shown as invalidMoveIntoCheck. The engine and search still use castling.js
   getMoveDestinations (unfiltered, faster). tests/node/offered-destinations.test.js, with the user's game.
-- Hovering such a square with the king picked or dragged (from the Moves hint level) adds red arrows to it from what
+- Hovering such a square with the king picked or dragged adds red arrows to it from what
   attacks it there: controller hoverAttacks -> game.js getAttackersIfMoved, into `arrows.attacks`. After checkmate the
-  same for the losing king, with nothing picked, at any hint level, and in replay / review at the final position.
+  same for the losing king, with nothing picked, and in replay / review at the final position.
   Mouse only (touch: by dragging). tests/test.html "hover: ...".
 
 ## Rule change: a known king is never beside a possible king (2026-12-27)

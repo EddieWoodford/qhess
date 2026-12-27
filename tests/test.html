@@ -899,9 +899,15 @@ async function checkHoverAttacks(ctx) {
 	expect("With the king picked, h8 should show the attack from g7 too, has " + hover(0, 7), hover(0, 7) == "16>06,16>07");
 	expect("... gone when the mouse leaves, has " + arrows(), arrows() == check);
 	expect("... and none for g7, where it can go, has " + hover(1, 6), hover(1, 6) == check);
-	doc.querySelector("#settingHintLevel [data-value=collapses]").click();
-	g.showPartialMove([0, 6]);
-	expect("Below the Moves hint level it shouldn't show, has " + hover(0, 7), hover(0, 7) == check);
+	const level = value => doc.querySelector("#settingHintLevel [data-value=" + value + "]").click();
+	const offered = () => { g.showPartialMove([0, 6]); return doc.getElementById("square07").classList.contains("destination"); };
+	expect("At Captures, h8 shouldn't be marked as a move", !offered());
+	level("moves");
+	expect("Below Captures, h8 should be marked as a move", offered());
+	expect("... with no arrows when hovered, has " + hover(0, 7), hover(0, 7) == check);
+	g.showCompleteMove([0, 7]);
+	expect("... and moving there should show it is into check, is at " + g.ui.state, g.ui.state == "invalidMoveIntoCheck");
+	level("captures");
 
 	g.restoreGameHistory(historyLines(ctx, await fetchText("../example_games/06_checkmate.txt")).join("\n")); // Black's king is on h8
 	expect("It should be checkmate, is at " + g.ui.state, g.ui.state == "gameOver");
@@ -909,6 +915,8 @@ async function checkHoverAttacks(ctx) {
 	const extra = [[0, 6], [1, 6], [1, 7]].map(([r, c]) => hover(r, c).split(",").filter(a => a.endsWith(">" + r + c)).length);
 	expect("After checkmate, the squares round the king should show what attacks them: " + extra, extra.some(n => n > 0));
 	expect("... gone when the mouse leaves", arrows() == mate);
+	level("moves");
+	expect("... and not below Captures", [[0, 6], [1, 6], [1, 7]].every(([r, c]) => hover(r, c) == mate));
 	return problems;
 }
 
