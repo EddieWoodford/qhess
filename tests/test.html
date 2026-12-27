@@ -836,6 +836,8 @@ async function checkPotentialCheck(ctx) {
 	g.selectPCAttacker([1, 0]); // a7
 	expect("a7 added: both, with an arrow each, " + attackers() + ", " + count(".arrow-attacks .arrow-line"),
 		attackers() == "[[3,3],[1,0]]" && count(".arrow-attacks .arrow-line") == 2);
+	const tips = [...doc.querySelectorAll("#board .arrow-attacks .arrow-line")].map(p => p.getAttribute("d").match(/ L([\d.]+ [\d.]+)/)[1]).sort().join();
+	expect("... which end at the edge of a2's square, at " + tips, tips == "0.500 6.000,1.000 6.000");
 	expect("... and no outline on the attackers, has " + count(".checkAttacker"), count(".checkAttacker") == 0);
 	g.sideButton2Action();
 	expect("Submitted, the marks should go", marked("potKing") == "" && marked("potAttacker") == "");

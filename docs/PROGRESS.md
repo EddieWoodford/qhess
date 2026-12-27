@@ -462,6 +462,7 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   `.checkKing` / `.checkAttacker`; their CSS is gone (the theme vars `--piece-checkKing-col` stays for `.potKing`;
   `--piece-checkAttacker-col` and the theme generator's previews of both are now unused). Snapshots re-recorded
   (6 games changed: the outline classes). tests/test.html potential-check test checks the arrows stay, then go.
+- They end at the edge of the king's square (board-view arrowPath `toEdge`), so that two don't overlap (2026-12-27).
 
 ## Demo: a thought per click, a pointer making the clicks (2026-11-24)
 - Script: each ply has one `> click: [place] text` thought per click a player makes for it, in order

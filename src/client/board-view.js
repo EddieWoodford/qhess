@@ -217,7 +217,8 @@ function squareAt(x, y) {
 ////////////////////////////////
 // The move arrows
 ////////////////////////////////
-// Arrows over the board (style.css 7.9), each from the centre of one square to the centre of another: a line with a
+// Arrows over the board (style.css 7.9), each from the centre of one square to the centre of another (or the
+// edge of it, for attacks on a king): a line with a
 // two-stroke head, drawn twice (a dark edge under a line) in an SVG laid over the 64 squares with a square as its
 // unit, in White's view (the CSS turns it for Black's). Two at once, styled apart: the last move played (under) and
 // the move being made (over).
@@ -244,7 +245,7 @@ function drawArrows(arrows) {
 	}
 	/** @type {Element} */ (svg.querySelector(".arrow-attacks")).replaceChildren(...(arrows?.attacks ?? []).flatMap(([from, to]) => {
 		const parts = arrowParts();
-		for (const path of parts) { path.setAttribute("d", arrowPath(from, to)); }
+		for (const path of parts) { path.setAttribute("d", arrowPath(from, to, true)); }
 		return parts;
 	}));
 	for (const which of ["last", "current"]) {
@@ -269,13 +270,15 @@ function arrowParts() {
 }
 
 // An arrow from square `from` to square `to` (each [r, c]) as SVG path data in square units: the line from the tail
-// to the tip, then the head's two strokes back from the tip
-function arrowPath(from, to) {
+// to the tip, then the head's two strokes back from the tip. toEdge: the tip is where the line meets the edge of
+// `to`, not its centre, so that several arrows to one square don't overlap there
+function arrowPath(from, to, toEdge = false) {
 	const HEAD_LENGTH = 0.22, HEAD_HALF_WIDTH = 0.13, TAIL_GAP = 0.12; // in squares
 	const [x0, y0] = [from[1] + 0.5, from[0] + 0.5];
 	const [x1, y1] = [to[1] + 0.5, to[0] + 0.5];
-	const length = Math.hypot(x1 - x0, y1 - y0);
-	const [ux, uy] = [(x1 - x0) / length, (y1 - y0) / length]; // along the arrow
+	const distance = Math.hypot(x1 - x0, y1 - y0);
+	const [ux, uy] = [(x1 - x0) / distance, (y1 - y0) / distance]; // along the arrow
+	const length = distance - (toEdge ? 0.5 / Math.max(Math.abs(ux), Math.abs(uy)) : 0);
 	const [nx, ny] = [-uy, ux];                                   // across it
 	const at = (along, across) => {
 		const x = x0 + ux * along + nx * across, y = y0 + uy * along + ny * across;
