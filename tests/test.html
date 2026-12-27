@@ -96,6 +96,7 @@ const SETTINGS_CHECKS = {
 	"hint level: a multiplayer game plays at its creator's, changed if the opponent agrees": checkMultiplayerHintLevel,
 	"computer: plays its side, steps back to your turn, resumes, reloads, stops": checkComputerGame,
 	"every game is saved, and can be reviewed": checkSavedGames,
+	"settings: page, board and pieces pick the theme, and are remembered": checkThemeSettings,
 	"side panel: the close button shows on every tab, and closes it": checkPanelClose,
 };
 
@@ -112,7 +113,7 @@ const SETTINGS_CHECKS = {
 // waits for the module's ready promise too.
 const GAME_MODULE_URL = new URL("../src/client/controller.js", location.href).href;
 const START_MS = 10000;
-function loadGame(frameId = "game", keepSeat = false, keepGame = false, query = "") {
+function loadGame(frameId = "game", keepSeat = false, keepGame = false, query = "", settings = null) {
 	return new Promise((resolve, reject) => {
 		const frame = document.getElementById(frameId);
 		frame.onload = async () => {
@@ -134,8 +135,9 @@ function loadGame(frameId = "game", keepSeat = false, keepGame = false, query = 
 			sessionStorage.removeItem("qhess.multiplayer");
 		}
 		// The Settings tab's switches start at their defaults (the snapshots were recorded with them):
-		// forget any this browser remembers (src/client/settings.js)
+		// forget any this browser remembers (src/client/settings.js), or have it remember the given ones
 		localStorage.removeItem("qhess.settings");
+		if (settings) { localStorage.setItem("qhess.settings", JSON.stringify(settings)); }
 		// The single-player game this tab saved would be carried on (controller.js resumeSavedGame): tests
 		// start with a new game, unless the test is reloading on purpose (keepGame)
 		if (!keepGame) {
@@ -1053,6 +1055,40 @@ async function checkNoPotentialCheck(ctx) {
 	g.newGame();
 	expect("Switched on, a new game should start at move 0, is at " + g.ui.state, g.ui.state == "move0");
 	expect("Switched on, Add PC should show at move 0", visible("sideButton1"));
+	return problems;
+}
+
+// Settings tab, Theme: each button changes the board at once, and the choice is back after a reload. The one theme
+// remembered from before the three choices becomes the nearest of them.
+async function checkThemeSettings() {
+	const problems = [];
+	const expect = (what, ok) => { if (!ok) { problems.push(what); } };
+	const look = win => {
+		const root = win.document.documentElement;
+		const pressed = [...win.document.querySelectorAll(".theme-choice [aria-pressed=true]")].map(b => b.dataset.value).join("-");
+		return { theme: root.dataset.boardTheme, page: root.dataset.theme, pressed,
+			square: win.getComputedStyle(win.document.querySelector(".board .blacksquare")).backgroundColor };
+	};
+	const same = (what, win, theme) => {
+		const now = look(win);
+		expect(what + ": should be " + theme + ", is " + JSON.stringify(now),
+			now.theme == theme && now.pressed == theme && now.page == theme.split("-")[0]);
+	};
+	const load = async settings => (await loadGame("game", false, false, "", settings)).win;
+	let win = await load({ theme: "dark-simple" });
+	same("The old Dark Simple", win, "dark-grey-simple");
+	const squares = new Set([look(win).square]);
+	for (const [id, value, theme] of [["settingBoard", "brown", "dark-brown-simple"], ["settingPieces", "distinct", "dark-brown-distinct"],
+		["settingPage", "light", "light-brown-distinct"], ["settingBoard", "grey", "light-grey-distinct"]]) {
+		win.document.querySelector("#" + id + " [data-value=" + value + "]").click();
+		same(value, win, theme);
+		squares.add(look(win).square);
+	}
+	expect("Each page and board should have its own squares, are " + [...squares].join(" / "), squares.size == 4);
+	win = await load(JSON.parse(localStorage.getItem("qhess.settings")));
+	same("After a reload", win, "light-grey-distinct");
+	win.document.getElementById("settingsReset").click();
+	same("Reset", win, (win.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") + "-brown-distinct");
 	return problems;
 }
 

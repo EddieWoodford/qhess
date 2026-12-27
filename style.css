@@ -4,7 +4,7 @@
 
    CONTENTS
      1. Design tokens
-        1.1 Board themes        (the Theme dialog's choices)
+        1.1 Board themes        (the Settings tab's Page, Board and Pieces)
      2. Base elements
      3. Page layout              (the grid: change layouts here and in 8)
      4. Menu button
@@ -114,7 +114,6 @@
     --gap: 0.5rem;                                /* padding around and between the page areas */
 
     /* ---- Around the board (the board's own colours come from the theme: 1.1) ---- */
-    --board-edge-col: #111;                /* coordinate labels and corners */
     --game-over-checkmate-col: #ff5a4f;     /* the game over banner (7.6) */
     --game-over-draw-col: #e9c46a;
 
@@ -123,8 +122,8 @@
 }
 
 
-/* The page around the board in light colours, for a theme whose --theme-page
-   is light (main.js sets data-theme="light" on <html>). The board's own
+/* The page around the board in light colours, when the Settings tab's Page is
+   Light (themes.js sets data-theme="light" on <html>). The board's own
    colours come from the theme (1.1). */
 :root[data-theme="light"] {
     color-scheme: light;
@@ -163,21 +162,19 @@
 
     --shadow-button: 0 2px 4px #0003;
     --shadow-button-hover: 0 4px 8px #0004;
-
-    --board-edge-col: #e0d6c0;
 }
 
 
 /* ---------- 1.1 Board themes ----------
-   Each theme is a file in themes/ (src/client/themes.js reads them all, as
-   listed in themes/index.json). Its rule, written .qhess-theme, is put under
-   [data-board-theme="{id}"]: main.js sets that on <html> for the chosen theme,
-   and each preview in the Theme dialog carries its own, so every theme sets
-   every one of these (tests/node/themes.test.js checks):
-     --theme-name                            its name in the Theme dialog
-     --theme-page                            dark or light: the page around the board (1)
+   Each theme is a file in themes/, {page}-{board}-{pieces}.css, for the three
+   choices in the Settings tab (src/client/themes.js reads them all). Its rule,
+   written .qhess-theme, is put under [data-board-theme="{id}"], which is set on
+   <html> for the chosen theme, so every theme sets every one of these
+   (tests/node/themes.test.js checks):
+     --theme-name / --theme-page             its name, and dark or light (only for tools/theme-generator.html)
      --board-white-col / --board-black-col   the squares
      --board-square-border                   the line round each square
+     --board-edge-col                        coordinate labels and corners (7.4)
      --white-K ... --white-P                 White's symbols, outline or filled (Black's are always filled)
      --glyph-*                               the box drawn round each piece symbol (initial or transparent: none)
      --uncollapsed-size                      the symbols of a piece with several types left
@@ -187,8 +184,8 @@
      --piece-dest-col                        moves (7.3)
      --piece-capture-col                     moves that take a piece (7.3)
      --piece-checkKing-col / --piece-checkAttacker-col   check (7.2)
-   To add a theme: tools/theme-generator.html, Export, and save the file in
-   themes/; or copy a theme file there and change it. */
+   To change a theme: edit its file, or save an Export of
+   tools/theme-generator.html over it. */
 :root {
     --outline-K: "\2654"; --outline-Q: "\2655"; --outline-R: "\2656";
     --outline-B: "\2657"; --outline-N: "\2658"; --outline-P: "\2659";
@@ -747,25 +744,25 @@ input:checked + .tabTitle {
     border-bottom: 1px solid var(--border-faint);
 }
 
-.hint-levels {
+.choice-buttons {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
     gap: 0.4em;
     margin-top: 0.5em;
 }
 
-.hint-levels > button {
+.choice-buttons > button {
     min-width: 0;
     padding-inline: 0.2em;
 }
 
-.hint-levels > button[aria-pressed="true"] {
+.choice-buttons > button[aria-pressed="true"] {
     background-color: var(--accent);
     color: var(--text-strong);
 }
 
 /* The level this player has asked a multiplayer opponent to change to */
-.hint-levels > button.hint-asked {
+.choice-buttons > button.hint-asked {
     outline: 2px dashed var(--accent);
     outline-offset: -4px;
 }
@@ -787,53 +784,33 @@ input:checked + .tabTitle {
 }
 
 /* The demo's level, or a multiplayer game's while not connected: shown, but it can't be changed */
-.hint-levels > button:disabled {
+.choice-buttons > button:disabled {
     cursor: default;
     opacity: 0.5;
     transform: none;
 }
 
-.hint-levels > button[aria-pressed="true"]:disabled {
+.choice-buttons > button[aria-pressed="true"]:disabled {
     opacity: 1;
 }
 
-/* The themes, in the Settings tab under the switches: a row per theme
-   (themes.js): its button, and a light and a dark square drawn in that theme */
-.theme-section {
-    display: flex;
-    flex-direction: column;
-    gap: 0.15em;
-    padding: 0.6em 0.5em;
-    border-bottom: 1px solid var(--border-faint);
-}
-
-.theme-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.6em;
-    margin-top: 0.6em;
-}
-
-.theme-option {
-    display: flex;
+/* The theme, in the Settings tab: a row per choice (its name, then its
+   buttons), and squares drawn in the theme (themes.js drawThemePreview) */
+.theme-choice {
+    display: grid;
+    grid-template-columns: 4em 1fr;
     align-items: center;
-    gap: 1em;
 }
 
-.theme-button {
-    flex: 1 1 auto;
-}
-
-/* The chosen theme */
-.theme-button[aria-pressed="true"] {
-    background-color: var(--accent);
-    color: var(--text-strong);
+.theme-choice > span {
+    margin-top: 0.5em; /* as its buttons (.choice-buttons) */
 }
 
 /* At this font size a square (3em) is about as big as on a small board */
 .theme-preview {
     display: flex;
-    flex: none;
+    justify-content: center;
+    margin-top: 0.6em;
     font-size: 1.3em;
 }
 
@@ -1472,8 +1449,9 @@ input.switch:focus-visible {
    ORDER MATTERS. Several of these set the same property (background-color or
    box-shadow) at equal specificity, so later rules win. Combined selectors
    like .selectedStart.potKing would be more specific and win regardless of order. */
+/* The fills are weak enough for the simple themes' pieces, which stand right on them, to keep their contrast */
 .hovered { /* mouse is over it */
-    background-color: color-mix(in srgb, var(--piece-selectedStart-col) 60%, transparent);
+    background-color: color-mix(in srgb, var(--piece-selectedStart-col) 35%, transparent);
 }
 
 :root {
@@ -1507,11 +1485,11 @@ input.switch:focus-visible {
 }
 
 .potKing { /* a potential king to select, or the one selected */
-    background-color: color-mix(in srgb, var(--piece-checkKing-col) 55%, transparent);
+    background-color: color-mix(in srgb, var(--piece-checkKing-col) 35%, transparent);
 }
 
 .potAttacker { /* a piece that could attack it too, to select */
-    background-color: color-mix(in srgb, var(--piece-checkAttacker-col) 55%, transparent);
+    background-color: color-mix(in srgb, var(--piece-checkAttacker-col) 35%, transparent);
 }
 
 
@@ -1752,7 +1730,7 @@ input.switch:focus-visible {
     filter: grayscale(1);
 }
 
-/* A light page (a theme's --theme-page): the white pieces' outline symbols are
+/* A light page (1): the white pieces' outline symbols are
    thin lines, which fade on a light square, so thicken them with a shadow of
    their own colour */
 :root[data-theme="light"] .glyph-w {

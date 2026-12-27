@@ -1,14 +1,14 @@
-/* Qhess board theme "Light Grey Simple": cool light greys, one colour per side, White drawn in outline.
-   .qhess-theme stands for this theme: the game puts the theme's own selector in its place. */
+/* Qhess board theme "Light Brown Simple": cream and tan, one colour per side, White drawn in outline.
+   .qhess-theme stands for this theme: the game (src/client/themes.js) puts the theme's own selector in its place. */
 .qhess-theme {
-    --theme-name: "Light Grey Simple";
+    --theme-name: "Light Brown Simple";
     --theme-page: light;
 
     /* Squares */
-    --board-white-col: #eceef1;
-    --board-black-col: #c2c7ce;
-    --board-square-border: #8d939c;
-    --board-edge-col: #d9dce1;             /* coordinate labels and corners (new to themes) */
+    --board-white-col: #f0e3cb;
+    --board-black-col: #d0b68e;
+    --board-square-border: #94805c;
+    --board-edge-col: #e3d4b8;             /* coordinate labels and corners */
 
     /* Pieces */
     --white-K: var(--outline-K); --white-Q: var(--outline-Q); --white-R: var(--outline-R);
@@ -23,12 +23,12 @@
     --uncollapsed-size: 1em;
     --collapsed-size: 2.7em;
 
-    --piece-wK: #a03c00;
-    --piece-wQ: #a03c00;
-    --piece-wR: #a03c00;
-    --piece-wB: #a03c00;
-    --piece-wN: #a03c00;
-    --piece-wP: #a03c00;
+    --piece-wK: #963300;
+    --piece-wQ: #963300;
+    --piece-wR: #963300;
+    --piece-wB: #963300;
+    --piece-wN: #963300;
+    --piece-wP: #963300;
     --piece-bK: #1b2030;
     --piece-bQ: #1b2030;
     --piece-bR: #1b2030;

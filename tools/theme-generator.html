@@ -2,9 +2,9 @@
 <html lang="en">
 <!--
   Qhess board theme generator. Standalone: open this file in a browser (or /tools/theme-generator.html on the
-  local server). Pick or generate the board's colours, then Export: save the file in the qhess folder's themes/
-  and reload the game (started with start.bat, which updates themes/index.json); the theme appears in
-  Settings > Theme under the name given here. Commit the file and themes/index.json to put it on GitHub Pages.
+  local server). Pick or generate the board's colours, then Export: save the file in the qhess folder's themes/ over
+  one of the eight there ({page}-{board}-{pieces}.css: name the theme "Dark Brown Distinct", say, and the file is
+  named to match) and reload the game. To start from one of them, Import it.
   The style and Light page are part of the theme: Distinct is a colour per type on boxes, Simple one colour per
   side with no boxes and White in outline; Light page sets the page around the board.
 
@@ -210,11 +210,11 @@ button.primary { background: var(--ui-accent); border-color: var(--ui-accent); c
 .whitesquare { background-color: var(--board-white-col); }
 .blacksquare { background-color: var(--board-black-col); }
 
-.hovered { background-color: color-mix(in srgb, var(--piece-selectedStart-col) 60%, transparent); }
+.hovered { background-color: color-mix(in srgb, var(--piece-selectedStart-col) 35%, transparent); }
 .selectable { box-shadow: 0 0 0 3px var(--piece-selectedStart-col) inset; }
 .selectedStart { box-shadow: 0 0 0 6px var(--piece-selectedStart-col) inset; }
 .selectedEnd { box-shadow: 0 0 0 6px var(--piece-dest-col) inset; }
-.potKing { background-color: color-mix(in srgb, var(--piece-checkKing-col) 55%, transparent); }
+.potKing { background-color: color-mix(in srgb, var(--piece-checkKing-col) 35%, transparent); }
 .checkKing { box-shadow: 0 0 0 6px var(--piece-checkKing-col) inset; }
 .checkAttacker { box-shadow: 0 0 0 6px var(--piece-checkAttacker-col) inset; }
 
@@ -389,7 +389,7 @@ button.primary { background: var(--ui-accent); border-color: var(--ui-accent); c
     <label title="Also check the colours for the three standard kinds of colour blindness (protanopia, deuteranopia, tritanopia), and generate themes that meet those checks">
         <input type="checkbox" id="cvd"> Colour-blind safe</label>
     <div class="segmented" id="cvdView" role="radiogroup" aria-label="Show the preview as seen with" hidden></div>
-    <button id="reset" title="Back to the Dark Distinct theme's colours">Reset to Dark Distinct</button>
+    <button id="reset" title="Back to the Dark Brown Distinct theme's colours">Reset to Dark Brown Distinct</button>
 </div>
 
 <div class="pickers" id="pickers">
@@ -422,35 +422,36 @@ button.primary { background: var(--ui-accent); border-color: var(--ui-accent); c
 // ---------- The colours: one picker each, in this order. var is the CSS variable the game reads. ----------
 const COLOURS = [
     { group: "Squares" },
-    { key: "light", var: "--board-white-col", name: "Light square", def: "#aa9988" },
-    { key: "dark", var: "--board-black-col", name: "Dark square", def: "#665544" },
-    { key: "border", var: "--board-square-border", name: "Square border", def: "#000000" },
+    { key: "light", var: "--board-white-col", name: "Light square", def: "#765f4b" },
+    { key: "dark", var: "--board-black-col", name: "Dark square", def: "#443428" },
+    { key: "border", var: "--board-square-border", name: "Square border", def: "#1c140e" },
+    { key: "edge", var: "--board-edge-col", name: "Coordinates strip", def: "#1f1813" },
     { group: "Boxes" },
-    { key: "wbox", var: "--glyph-w-bg", name: "White's box", def: "#4f3a26" },
-    { key: "bbox", var: "--glyph-b-bg", name: "Black's box", def: "#121a2a" },
+    { key: "wbox", var: "--glyph-w-bg", name: "White's box", def: "#3a424e" },
+    { key: "bbox", var: "--glyph-b-bg", name: "Black's box", def: "#0d111b" },
     { group: "White pieces" },
-    { key: "wK", var: "--piece-wK", name: "King", def: "#ffd700" },
-    { key: "wQ", var: "--piece-wQ", name: "Queen", def: "#ff69b4" },
-    { key: "wR", var: "--piece-wR", name: "Rook", def: "#1e90ff" },
-    { key: "wB", var: "--piece-wB", name: "Bishop", def: "#ff4500" },
-    { key: "wN", var: "--piece-wN", name: "Knight", def: "#ffa500" },
-    { key: "wP", var: "--piece-wP", name: "Pawn", def: "#32cd32" },
+    { key: "wK", var: "--piece-wK", name: "King", def: "#fee447" },
+    { key: "wQ", var: "--piece-wQ", name: "Queen", def: "#ff93dd" },
+    { key: "wR", var: "--piece-wR", name: "Rook", def: "#87baff" },
+    { key: "wB", var: "--piece-wB", name: "Bishop", def: "#fe8e86" },
+    { key: "wN", var: "--piece-wN", name: "Knight", def: "#fdbb71" },
+    { key: "wP", var: "--piece-wP", name: "Pawn", def: "#79f8a0" },
     { group: "Black pieces" },
-    { key: "bK", var: "--piece-bK", name: "King", def: "#f0e68c" },
-    { key: "bQ", var: "--piece-bQ", name: "Queen", def: "#ba55d3" },
-    { key: "bR", var: "--piece-bR", name: "Rook", def: "#87cefa" },
-    { key: "bB", var: "--piece-bB", name: "Bishop", def: "#ff6347" },
-    { key: "bN", var: "--piece-bN", name: "Knight", def: "#ffa07a" },
-    { key: "bP", var: "--piece-bP", name: "Pawn", def: "#90ee90" },
+    { key: "bK", var: "--piece-bK", name: "King", def: "#ffea5a" },
+    { key: "bQ", var: "--piece-bQ", name: "Queen", def: "#d8b0fd" },
+    { key: "bR", var: "--piece-bR", name: "Rook", def: "#639dfe" },
+    { key: "bB", var: "--piece-bB", name: "Bishop", def: "#ec6764" },
+    { key: "bN", var: "--piece-bN", name: "Knight", def: "#fda327" },
+    { key: "bP", var: "--piece-bP", name: "Pawn", def: "#6fde8e" },
     { group: "One colour per side", hint: "Exported in the Simple style." },
-    { key: "wSide", var: "--piece-white-side", name: "White", def: "#ffffff" },
-    { key: "bSide", var: "--piece-black-side", name: "Black", def: "#e8743b" },
+    { key: "wSide", var: "--piece-white-side", name: "White", def: "#fbf4e4" },
+    { key: "bSide", var: "--piece-black-side", name: "Black", def: "#ffa968" },
     { group: "Highlights" },
-    { key: "select", var: "--piece-selectedStart-col", name: "Side to move, chosen", def: "#3fd6e8" },
-    { key: "dest", var: "--piece-dest-col", name: "Moves", def: "#4f8f5a" },
-    { key: "capture", var: "--piece-capture-col", name: "Captures", def: "#da0b9c" },
-    { key: "checkKing", var: "--piece-checkKing-col", name: "King in check", def: "#7a1f1f" },
-    { key: "checkAttacker", var: "--piece-checkAttacker-col", name: "Checking piece", def: "#5a8fb5" },
+    { key: "select", var: "--piece-selectedStart-col", name: "Side to move, chosen", def: "#45dcee" },
+    { key: "dest", var: "--piece-dest-col", name: "Moves", def: "#62c878" },
+    { key: "capture", var: "--piece-capture-col", name: "Captures", def: "#ff62dc" },
+    { key: "checkKing", var: "--piece-checkKing-col", name: "King in check", def: "#ff6152" },
+    { key: "checkAttacker", var: "--piece-checkAttacker-col", name: "Checking piece", def: "#b3a4ff" },
 ].filter(Boolean);
 // Each colour, with the name of the group it is listed under
 const ENTRIES = COLOURS.reduce((list, c) => {
@@ -675,6 +676,8 @@ function candidate() {
         Math.max(0.05, light.l - (simple ? rnd(0.1, 0.2) : rnd(0.18, 0.32)))));
     const dark = toHsl(c.dark);
     pick("border", () => Math.random() < 0.4 ? "#000000" : hsl(dark.h, dark.s, Math.max(0, dark.l - rnd(0.12, 0.22))));
+    const page = document.getElementById("pageLight").checked;
+    pick("edge", () => hsl(dark.h, dark.s * 0.6, page ? 0.86 : 0.1)); // (its labels are the page's text colour)
 
     // Boxes: dark boxes for bright pieces, or light boxes for deep ones. The two sides differ in hue and lightness.
     let darkBoxes = Math.random() < 0.5;
@@ -1016,14 +1019,14 @@ function exportCss() {
     const line = (v, value, note) => "    " + (v + ":").padEnd(30) + value + ";" + (note ? "  /* " + note + " */" : "");
     const css = [
         "/* Qhess board theme \"" + name + "\", made with tools/theme-generator.html.",
-        "   The game lists every .css file in this folder (themes/index.json); see style.css 1.1 for what a theme sets.",
+        "   Save it over one of the files in themes/ to use it; see style.css 1.1 for what a theme sets.",
         "   .qhess-theme stands for this theme: the game puts the theme's own selector in its place. */",
         ".qhess-theme {",
-        line("--theme-name", '"' + name + '"', "its name in the Theme dialog"),
+        line("--theme-name", '"' + name + '"', "its name, for this page"),
         line("--theme-page", page, "the page around the board: dark or light"),
         "",
         "    /* Squares */",
-        ...["light", "dark", "border"].map(k => line(ENTRIES.find(e => e.key == k).var, c[k])),
+        ...["light", "dark", "border", "edge"].map(k => line(ENTRIES.find(e => e.key == k).var, c[k])),
         "",
         ...(simple ? [
             "    /* Pieces: White in outline, Black filled, no boxes */",

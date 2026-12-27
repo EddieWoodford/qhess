@@ -5,17 +5,17 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
-## Theme rework, proposed (2026-12-27; waiting for the user's review, the game is unchanged)
-- `tools/theme-review/index.html` (file:// or the server) shows eight proposed themes, files beside it: page (dark / light) x board
-  (grey / brown) x pieces (simple / distinct), instead of the four in themes/. The user's rule for Distinct: a grey board has
-  brown-tinted boxes, a brown board grey ones (Black's is near-black navy on both dark boards). Simple and Distinct share a board.
-- Two changes to the game go with them: `--board-edge-col` (the coordinate strip) is set by the theme, so style.css 1's
-  light-page value must go, being more specific; and the hovered / potKing / potAttacker fills are 35% (now 60 / 55 / 55),
-  else Simple's pieces fade on them (1.8:1). The review page has both already.
-- Measured: symbols on their boxes >= 4.5:1, Simple pieces on squares >= 3.1:1 and on fills >= 3.5:1, a side's types >= 3 OKLab dE for
-  every colour vision. A lighter red on the dark boards was tried: too near the green for deuteranopia.
-- To adopt: move the files to themes/, three settings in place of one list (old ids need mapping), defaultTheme, index.json,
-  arrow-tuner's theme paths; then delete tools/theme-review.
+## Themes: page x board x pieces (2026-12-27)
+- Three settings, `page` (dark / light; follows the device until chosen), `board` (grey / brown, default brown) and `pieces`
+  (simple / distinct, default distinct), instead of one list. themes.js: the id is `{page}-{board}-{pieces}`, a file each in themes/,
+  exactly those eight (tested). themes/index.json, the server's code for it, `qhess.themePage` and dropping in extra themes are gone.
+  settings.js `fromOldTheme` maps a remembered old theme.
+- The user's rule for Distinct: a grey board has brown-tinted boxes, a brown board grey ones (Black's is near-black navy on both dark
+  boards). Simple and Distinct share a board; highlights are per page.
+- `--board-edge-col` (the coordinate strip) is set by the theme now. The hovered / potKing / potAttacker fills are 35% (were 60 / 55 /
+  55), else Simple's pieces faded on them (1.8:1, now >= 3.5:1).
+- themes.test.js: pieces >= 4.5:1 on their boxes (Distinct), >= 3:1 on both squares (Simple). A side's types are >= 3 OKLab dE apart
+  for every colour vision. A lighter red on the dark boards was tried: too near the green for deuteranopia.
 
 ## Arrow tuner (2026-12-27)
 - `tools/arrow-tuner.html`: standalone page (file:// or the server) where the user tunes the arrows' look (shared head
@@ -536,8 +536,7 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 - Node 24 everywhere: `.nvmrc` (24) is the one place; package.json engines "24.x" + `.npmrc` engine-strict (npm
   install/ci fail EBADENGINE on another major; checked), CI `node-version-file: .nvmrc`, Dockerfile node:24-alpine,
   @types/node ^24. start.bat's fnm reads .nvmrc too. To move: change all four.
-- Dockerfile (`npm ci --omit=dev`, runs as `node`, which can't write the files: the themes list write already fails
-  quietly), .dockerignore, compose.yaml (port `${QHESS_PORT:-8000}`, no restart policy). For checking the image by
+- Dockerfile (`npm ci --omit=dev`, runs as `node`, which can't write the files), .dockerignore, compose.yaml (port `${QHESS_PORT:-8000}`, no restart policy). For checking the image by
   hand; development runs on Node (npm start / start.bat).
 - start.bat briefly ran Docker (start Docker Desktop, compose up, fall back to Node); reverted to the Node route
   only, with its version check reading .nvmrc. Why: on this PC (Docker Desktop 4.72 and 4.100, Windows Insider
@@ -783,24 +782,11 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   UI only: the engine still accepts a PC on a known king, because example game records contain such PCs.
 
 ## Board themes: one file each in themes/ (2026-11-18)
-- The Settings tab lists the themes under its switches (`.theme-section`, `#themeList`): one button per theme, with a
-  light and a dark example square in that theme. No Theme dialog, and no Light mode or Colour pieces by type
-  switches any more: both are part of a theme.
+- (The choices, ids and defaults: see "Themes: page x board x pieces" at the top, which replaced the one list of 2026-11-18.)
 - A theme is a CSS file in `themes/` with one rule, `.qhess-theme { … }`, setting every variable listed in style.css
-  1.1 (tests/node/themes.test.js checks), including `--theme-name` and `--theme-page: dark|light` (the page around
-  the board). One colour per side = all six of a side's `--piece-*` the same.
-- themes.js `loadThemes` (awaited at the top of main.js) fetches `themes/index.json`, then each file, and puts each
-  rule under `[data-board-theme="{file name without .css}"]` in one <style>. The theme setting's choices are the
-  loaded ids; its default follows the device: `light-distinct` / `dark-distinct`. Applying a theme sets
-  data-board-theme and data-theme (page) on <html>, and keeps the page mode in localStorage `qhess.themePage` for
-  index.html's early script.
-- `themes/index.json` (sorted file names): GitHub Pages can't list a folder, so the list is a file. The local server
-  answers /themes/index.json from the folder and rewrites the file when it differs (npm test does too, via the
-  server test); a node test fails if the list doesn't match the folder. So: drop a file in, reload (local server),
-  commit the file + index.json.
-- Built-in themes: Dark Simple / Light Simple (the old Classic, one colour per side, White in outline) and
-  Dark Distinct / Light Distinct (the old Pillbox, a colour per type, boxes). Old ids (classic, pillbox) fall back to
-  the default.
+  1.1 (tests/node/themes.test.js checks). One colour per side = all six of a side's `--piece-*` the same.
+- themes.js `loadThemes` (awaited at the top of main.js) fetches the files and puts each rule under
+  `[data-board-theme="{id}"]` in one <style>; applyTheme sets data-board-theme and data-theme (page) on <html>.
 - Piece symbols are drawn by CSS `::before` (glyph spans are empty), so a theme can choose White's symbols.
 
 ## Theme generator (2026-11-18)
@@ -852,7 +838,7 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   relative import, not an import map: see that section.)
   The repo's index.html is never stamped. Needs Settings > Pages > Source = "GitHub Actions" (the user's to set).
 - Left: index.html itself can be up to 10 minutes stale (an old page may then fetch a newly changed module).
-  Data (themes/*.css, index.json) is fetched with `cache: "no-store"`.
+  Data (themes/*.css) is fetched with `cache: "no-store"`.
 
 ## Board highlight colour (2026-11-17)
 - `--piece-selectedStart-col` (side-to-move ring, hover, chosen start) is cyan `#3fd6e8` in the dark themes and teal

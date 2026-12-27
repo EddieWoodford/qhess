@@ -144,8 +144,10 @@ textarea {
     <fieldset>
         <legend>Board theme</legend>
         <select id="style" aria-label="Board theme">
-            <option value="distinct">Distinct</option>
-            <option value="simple">Simple</option>
+            <option value="brown-distinct">Brown, distinct</option>
+            <option value="brown-simple">Brown, simple</option>
+            <option value="grey-distinct">Grey, distinct</option>
+            <option value="grey-simple">Grey, simple</option>
         </select>
     </fieldset>
     <fieldset>
@@ -212,12 +214,13 @@ const SLIDERS = {
 	depth: { label: "Start and end point", min: 0, max: 1, step: 0.05, ends: ["Edge of square", "Middle"] },
 };
 
-const DEFAULTS = { head: "triangle", opacity: 0.9, width: 0.07, glow: 0.12, depth: 0.5, glowColour: "own", style: "distinct",
+const DEFAULTS = { head: "triangle", opacity: 0.9, width: 0.07, glow: 0.12, depth: 0.5, glowColour: "own", style: "brown-distinct",
 	last: "#999999", current: "#ffffff", attacks: "#ff4444" };
 const STORED = "qhess.arrowTuner";
 let look = { ...DEFAULTS };
 try {
 	const saved = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORED)) };
+	if (!saved.style.includes("-")) { saved.style = "brown-" + saved.style; } // (from before the boards' two tones)
 	if (saved.head in ARROW_HEADS) { look = saved; }
 } catch {}
 

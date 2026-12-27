@@ -8,7 +8,7 @@ import * as tour from "./tour.js";
 import { setFlippedBoard, setCoordsShown } from "./board-view.js";
 import { setupModals, showModal, hideModal, showChoice } from "./modals.js";
 import { setupSettings, resetSettings } from "./settings.js";
-import { loadThemes, buildThemeList, themeById } from "./themes.js";
+import { loadThemes, applyTheme, drawThemePreview } from "./themes.js";
 import { dom } from "./dom.js";
 import { normalizeCode } from "../shared/protocol.js";
 import { wakeServer, reloadOnServerRestart } from "./server-address.js";
@@ -27,10 +27,14 @@ function onClick(id, handler) {
 
 setupModals();
 
-// Settings tab: what each switch does (settings.js). The themes are read from themes/ first, and the tab's list of
-// them filled, to show the theme on.
+// Settings tab: what each switch does (settings.js). The themes are read from themes/ first.
 await loadThemes();
-buildThemeList(dom.settings.theme);
+drawThemePreview(dom.settings.themePreview);
+const theme = { page: "dark", board: "brown", pieces: "distinct" }; // as chosen (setupSettings sets each at once)
+const setTheme = part => value => {
+	theme[part] = value;
+	applyTheme(theme);
+};
 setupSettings({
 	// (the demo's bubble moves to its square's new place once the board has turned round)
 	blackView: on => setFlippedBoard(on).then(() => tour.refresh()),
@@ -40,14 +44,10 @@ setupSettings({
 	showCoords: on => setCoordsShown(on),
 	// Against the computer: the bar and text under the board (computer-view.js; style.css 6.1)
 	showRating: on => document.body.classList.toggle("hide-rating", !on),
-	// The board's colours and how the pieces are drawn (style.css 1.1), and the page around it light or dark
-	// (style.css 1, :root[data-theme="light"]). The page's mode is kept for index.html, to draw it before this runs.
-	theme: id => {
-		const page = themeById(id)?.page ?? "dark";
-		document.documentElement.dataset.boardTheme = id;
-		document.documentElement.dataset.theme = page;
-		try { localStorage.setItem("qhess.themePage", page); } catch {}
-	},
+	// The page around the board light or dark, the board's colours, and how the pieces are drawn (themes.js)
+	page: setTheme("page"),
+	board: setTheme("board"),
+	pieces: setTheme("pieces"),
 });
 
 // Side panel: hidden until the menu button (☰) opens it.
@@ -163,7 +163,7 @@ dom.settings.hintLevel.addEventListener("click", e => {
 }, true);
 onClick("hintWithdraw", () => game.cancelHintLevel());
 
-// Settings tab: every setting back to its default (the theme follows the device again)
+// Settings tab: every setting back to its default (the page follows the device again)
 onClick("settingsReset", () => resetSettings());
 
 // Rules dialog (modals.js opens it from the Info tab)

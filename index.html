@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-board-theme="dark-distinct">
+<html lang="en">
 
 <head>
     <meta charset="UTF-8">
@@ -8,16 +8,12 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="arrows.css">
-    <!-- The page light or dark, as the last theme had it, before the page is drawn, so it doesn't flash the other
-         first. The themes themselves are in themes/ (src/client/themes.js reads them); main.js sets them properly. -->
+    <!-- The page light or dark, as chosen or as the device is set, before the page is drawn, so it doesn't flash the
+         other first. main.js sets the whole theme (src/client/themes.js). -->
     <script>
         try {
-            const saved = JSON.parse(localStorage.getItem("qhess.settings"));
-            const page = localStorage.getItem("qhess.themePage");
-            const light = typeof saved?.theme == "string" && page ? page == "light"
-                : matchMedia("(prefers-color-scheme: light)").matches;
-            document.documentElement.dataset.theme = light ? "light" : "dark";
-            if (typeof saved?.theme == "string") { document.documentElement.dataset.boardTheme = saved.theme; }
+            document.documentElement.dataset.theme = JSON.parse(localStorage.getItem("qhess.settings"))?.page
+                ?? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
         } catch {}
     </script>
     <script type="module" src="src/client/main.js"></script>
@@ -507,7 +503,7 @@
                             <span class="setting-name">Hint Level</span>
                             <span class="setting-note">How much the board shows before you press Submit. A
                                 multiplayer game starts at its creator's level; changing it asks your opponent.</span>
-                            <div class="hint-levels" id="settingHintLevel" role="group" aria-label="Hint Level">
+                            <div class="choice-buttons" id="settingHintLevel" role="group" aria-label="Hint Level">
                                 <button class="historyButton" data-value="none" aria-pressed="false"
                                         title="No hints: where a piece can go, and what the move collapses, show only once it is submitted">None</button>
                                 <button class="historyButton" data-value="collapses" aria-pressed="false"
@@ -523,17 +519,37 @@
                                 <button class="historyButton" id="hintWithdraw">Withdraw</button>
                             </div>
                         </div>
-                        <!-- The themes: one button per file in themes/, with a light and a dark square drawn in it
-                             (src/client/themes.js fills the list, settings.js shows which is chosen) -->
-                        <div class="theme-section">
+                        <!-- The theme: three choices, each combination a file in themes/ (src/client/themes.js), and some
+                             squares drawn in it, as the panel can cover the board -->
+                        <div class="setting-choice">
                             <span class="setting-name">Theme</span>
-                            <span class="setting-note">The colours of the board and pieces, and of the page around
-                                them.</span>
-                            <div class="theme-list" id="themeList"></div>
+                            <span class="setting-note">The colours of the page, the board and the pieces.</span>
+                            <div class="theme-choice">
+                                <span id="settingPageName">Page</span>
+                                <div class="choice-buttons" id="settingPage" role="group" aria-labelledby="settingPageName">
+                                    <button class="historyButton" data-value="dark" aria-pressed="false">Dark</button>
+                                    <button class="historyButton" data-value="light" aria-pressed="false">Light</button>
+                                </div>
+                            </div>
+                            <div class="theme-choice">
+                                <span id="settingBoardName">Board</span>
+                                <div class="choice-buttons" id="settingBoard" role="group" aria-labelledby="settingBoardName">
+                                    <button class="historyButton" data-value="grey" aria-pressed="false">Grey</button>
+                                    <button class="historyButton" data-value="brown" aria-pressed="false">Brown</button>
+                                </div>
+                            </div>
+                            <div class="theme-choice">
+                                <span id="settingPiecesName">Pieces</span>
+                                <div class="choice-buttons" id="settingPieces" role="group" aria-labelledby="settingPiecesName">
+                                    <button class="historyButton" data-value="simple" aria-pressed="false" title="One colour for each side">Simple</button>
+                                    <button class="historyButton" data-value="distinct" aria-pressed="false" title="A colour for each type of piece, on a box for its side">Distinct</button>
+                                </div>
+                            </div>
+                            <div class="theme-preview" id="themePreview" aria-hidden="true"></div>
                         </div>
                         <div class="button-row settings-buttons">
                             <button class="historyButton" id="settingsReset"
-                                    title="Put every setting back to how it started. The theme follows the device's own light or dark setting again.">Reset to defaults</button>
+                                    title="Put every setting back to how it started. The page follows the device's own light or dark setting again.">Reset to defaults</button>
                         </div>
                     </div>
                 </div>

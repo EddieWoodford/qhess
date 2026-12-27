@@ -1,8 +1,8 @@
 "use strict";
 
 // The Settings tab: one switch (a checkbox in index.html) per setting, and a button to put them all back to default.
-// The theme is a setting too, chosen from a list of buttons (themes.js) in the Theme dialog. Until one is chosen
-// it follows the device's own light / dark setting.
+// The theme is three settings, each chosen from buttons: the page (dark or light), the board and the pieces
+// (themes.js). Until the page is chosen it follows the device's own light / dark setting.
 //
 // To add a setting: add its switch in index.html (see the comment there) and in dom.js settings, add it to
 // SETTINGS below, and give main.js setupSettings what to do when it changes.
@@ -11,7 +11,7 @@
 // The others start at their default every time.
 
 import { dom } from "./dom.js";
-import { THEMES, defaultTheme } from "./themes.js";
+import { THEME_CHOICES } from "./themes.js";
 import { HINT_LEVELS } from "../shared/protocol.js";
 
 // The device's own light / dark setting
@@ -32,9 +32,10 @@ const SETTINGS = {
 	showRating: { default: true, remember: true }, // its switch is in the Computer tab
 	// How much the board shows before Submit. render.js drawSettings shows a multiplayer game's level instead.
 	hintLevel: { default: "captures", remember: true, choices: () => HINT_LEVELS },
-	// The themes are read from themes/ (themes.js loadThemes) before setupSettings runs
-	theme: { default: () => defaultTheme(devicePrefersLight()), remember: true,
-		choices: () => THEMES.map(theme => theme.id) },
+	// The theme (themes.js)
+	page: { default: () => devicePrefersLight() ? "light" : "dark", remember: true, choices: () => THEME_CHOICES.page },
+	board: { default: "brown", remember: true, choices: () => THEME_CHOICES.board },
+	pieces: { default: "distinct", remember: true, choices: () => THEME_CHOICES.pieces },
 };
 
 const STORAGE_KEY = "qhess.settings";
@@ -49,10 +50,17 @@ function defaultValue(setting) {
 	return typeof setting.default == "function" ? setting.default() : setting.default;
 }
 
+// The choices nearest to one of the four themes there were before 2026-12-27 ("dark-simple", ...)
+function fromOldTheme(theme) {
+	const [, page, pieces] = /^(dark|light)-(simple|distinct)$/.exec(theme) ?? [];
+	return page ? { page, pieces, board: theme == "dark-simple" ? "grey" : "brown" } : {};
+}
+
 // The remembered settings, as { name: value }. Empty if there are none, or the browser won't keep them.
 function loadRemembered() {
 	try {
-		return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") ?? {};
+		const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") ?? {};
+		return { ...fromOldTheme(saved.theme), ...saved };
 	} catch {
 		return {};
 	}
@@ -138,15 +146,15 @@ function setupSettings(apply) {
 			input.addEventListener("change", () => change(name, input.checked));
 		}
 	}
-	// Until a theme is chosen, it follows the device, even when the device changes while the page is open
+	// Until the page is chosen, it follows the device, even when the device changes while the page is open
 	lightQuery?.addEventListener?.("change", () => {
-		if (!isRemembered("theme")) {
-			set("theme", defaultValue(SETTINGS.theme));
+		if (!isRemembered("page")) {
+			set("page", defaultValue(SETTINGS.page));
 		}
 	});
 }
 
-// Every setting back to its default, and nothing remembered, so the theme follows the device again.
+// Every setting back to its default, and nothing remembered, so the page follows the device again.
 // A setting that can't be changed just now (Black's view in a multiplayer game) is left as it is.
 function resetSettings() {
 	try {
