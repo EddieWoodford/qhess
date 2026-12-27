@@ -5,6 +5,18 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## Theme rework, proposed (2026-12-27; waiting for the user's review, the game is unchanged)
+- `tools/theme-review/index.html` (file:// or the server) shows eight proposed themes, files beside it: page (dark / light) x board
+  (grey / brown) x pieces (simple / distinct), instead of the four in themes/. The user's rule for Distinct: a grey board has
+  brown-tinted boxes, a brown board grey ones (Black's is near-black navy on both dark boards). Simple and Distinct share a board.
+- Two changes to the game go with them: `--board-edge-col` (the coordinate strip) is set by the theme, so style.css 1's
+  light-page value must go, being more specific; and the hovered / potKing / potAttacker fills are 35% (now 60 / 55 / 55),
+  else Simple's pieces fade on them (1.8:1). The review page has both already.
+- Measured: symbols on their boxes >= 4.5:1, Simple pieces on squares >= 3.1:1 and on fills >= 3.5:1, a side's types >= 3 OKLab dE for
+  every colour vision. A lighter red on the dark boards was tried: too near the green for deuteranopia.
+- To adopt: move the files to themes/, three settings in place of one list (old ids need mapping), defaultTheme, index.json,
+  arrow-tuner's theme paths; then delete tools/theme-review.
+
 ## Arrow tuner (2026-12-27)
 - `tools/arrow-tuner.html`: standalone page (file:// or the server) where the user tunes the arrows' look (shared head
   style, opacity, width, glow, start/end point; a colour per kind) on a dark and a light board, and downloads

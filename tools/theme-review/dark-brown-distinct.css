@@ -1,0 +1,46 @@
+/* Qhess board theme "Dark Brown Distinct": walnut browns, each type of piece in its own colour, on a box per side
+   (White steel grey, Black near-black navy).
+   .qhess-theme stands for this theme: the game puts the theme's own selector in its place. */
+.qhess-theme {
+    --theme-name: "Dark Brown Distinct";
+    --theme-page: dark;
+
+    /* Squares */
+    --board-white-col: #765f4b;
+    --board-black-col: #443428;
+    --board-square-border: #1c140e;
+    --board-edge-col: #1f1813;             /* coordinate labels and corners (new to themes) */
+
+    /* Pieces */
+    --white-K: var(--filled-K); --white-Q: var(--filled-Q); --white-R: var(--filled-R);
+    --white-B: var(--filled-B); --white-N: var(--filled-N); --white-P: var(--filled-P);
+    --glyph-w-bg: #3a424e;
+    --glyph-b-bg: #0d111b;
+    --glyph-radius: 0.25em;
+    --glyph-padding: 0;
+    --glyph-margin: 2px;
+    --glyph-shadow: 0 0 0 1px #ffffff2e, 1px 1px 3px #000a;
+    --glyph-line-height: 1;
+    --uncollapsed-size: 0.9em;
+    --collapsed-size: 2.2em;
+
+    --piece-wK: #fee447;
+    --piece-wQ: #ff93dd;
+    --piece-wR: #87baff;
+    --piece-wB: #fe8e86;
+    --piece-wN: #fdbb71;
+    --piece-wP: #79f8a0;
+    --piece-bK: #ffea5a;
+    --piece-bQ: #d8b0fd;
+    --piece-bR: #639dfe;
+    --piece-bB: #ec6764;
+    --piece-bN: #fda327;
+    --piece-bP: #6fde8e;
+
+    /* Highlights */
+    --piece-selectedStart-col: #45dcee;     /* side to move, hover, chosen piece */
+    --piece-dest-col: #62c878;              /* moves */
+    --piece-capture-col: #ff62dc;           /* moves that take a piece */
+    --piece-checkKing-col: #ff6152;         /* king in check, could be the king */
+    --piece-checkAttacker-col: #b3a4ff;     /* checking piece, could be attacking */
+}

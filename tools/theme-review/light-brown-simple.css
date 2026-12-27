@@ -1,0 +1,45 @@
+/* Qhess board theme "Light Brown Simple": cream and tan, one colour per side, White drawn in outline.
+   .qhess-theme stands for this theme: the game puts the theme's own selector in its place. */
+.qhess-theme {
+    --theme-name: "Light Brown Simple";
+    --theme-page: light;
+
+    /* Squares */
+    --board-white-col: #f0e3cb;
+    --board-black-col: #d0b68e;
+    --board-square-border: #94805c;
+    --board-edge-col: #e3d4b8;             /* coordinate labels and corners (new to themes) */
+
+    /* Pieces */
+    --white-K: var(--outline-K); --white-Q: var(--outline-Q); --white-R: var(--outline-R);
+    --white-B: var(--outline-B); --white-N: var(--outline-N); --white-P: var(--outline-P);
+    --glyph-w-bg: transparent;
+    --glyph-b-bg: transparent;
+    --glyph-radius: 0;
+    --glyph-padding: 0;
+    --glyph-margin: 0;
+    --glyph-shadow: none;
+    --glyph-line-height: initial;
+    --uncollapsed-size: 1em;
+    --collapsed-size: 2.7em;
+
+    --piece-wK: #963300;
+    --piece-wQ: #963300;
+    --piece-wR: #963300;
+    --piece-wB: #963300;
+    --piece-wN: #963300;
+    --piece-wP: #963300;
+    --piece-bK: #1b2030;
+    --piece-bQ: #1b2030;
+    --piece-bR: #1b2030;
+    --piece-bB: #1b2030;
+    --piece-bN: #1b2030;
+    --piece-bP: #1b2030;
+
+    /* Highlights */
+    --piece-selectedStart-col: #006a7e;     /* side to move, hover, chosen piece */
+    --piece-dest-col: #226a36;              /* moves */
+    --piece-capture-col: #b8066e;           /* moves that take a piece */
+    --piece-checkKing-col: #c22222;         /* king in check, could be the king */
+    --piece-checkAttacker-col: #5a45c8;     /* checking piece, could be attacking */
+}
