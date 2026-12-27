@@ -14,6 +14,7 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 - The page and board can be opposite, so nothing on the board uses the page's colours (style.css 1) or the other way round. The theme
   has `--board-edge-col` (frame, coordinates, and behind the captured pieces in the panel), `--board-text-col` (coordinates, demo
   bubble) and `--board-ground-col` (what the fills mix with, demo bubble). The game over card is the page's, over any board.
+- Text on the orange accent is `--on-accent` (black, 9.5:1; white was 2.2:1); orange text on a light page is `--accent-text` #9f4707.
 - The user's rule for Distinct: a grey board has brown-tinted boxes, a brown board grey ones (Black's is near-black navy on both dark
   boards). Simple and Distinct share a board; highlights are per shade.
 - The hovered / potKing / potAttacker fills are 35% (were 60 / 55 /

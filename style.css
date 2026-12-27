@@ -82,6 +82,7 @@
 
     /* ---- Accent ---- */
     --accent: #ff9500;
+    --on-accent: #000;            /* text on the accent colour (white is only 2.2:1 on it) */
     --accent-text: #ff9500;       /* accent-coloured text, which needs more contrast in light mode */
     --text-problem: #ff8a65;      /* errors and connection problems */
 
@@ -148,7 +149,7 @@
     --border-subtle: #cfcfd5;
     --border-main: #b5b5bd;
 
-    --accent-text: #b45309;
+    --accent-text: #9f4707;
     --text-problem: #c2410c;
 
     --bg-icon-button: #e2e2e6;
@@ -518,7 +519,7 @@ body:not(.hide-rating) .play-area:has(.cp-bar:not([hidden])) {
     .sidebutton:hover,
     .historyButton:hover {
         background-color: var(--accent);
-        color: var(--text-strong);
+        color: var(--on-accent);
         transform: scale(1.05);
         box-shadow: var(--shadow-button-hover);
     }
@@ -528,7 +529,7 @@ body:not(.hide-rating) .play-area:has(.cp-bar:not([hidden])) {
 .sidebutton:active,
 .historyButton:active {
     background-color: var(--accent);
-    color: var(--text-strong);
+    color: var(--on-accent);
 }
 
 /* (such as Share before there is a game to link to) */
@@ -764,7 +765,7 @@ input:checked + .tabTitle {
 
 .choice-buttons > button[aria-pressed="true"] {
     background-color: var(--accent);
-    color: var(--text-strong);
+    color: var(--on-accent);
 }
 
 /* The level this player has asked a multiplayer opponent to change to */
@@ -1999,7 +2000,7 @@ input.switch:focus-visible {
 
 .sidebutton.tour-press {
     background-color: var(--accent);
-    color: var(--text-strong);
+    color: var(--on-accent);
 }
 
 /* ---------- 7.8 Dragging a piece ----------
