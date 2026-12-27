@@ -5,7 +5,7 @@
 //
 // Environment: PORT (the first port to try, as hosts such as Railway set it), QHESS_NO_BROWSER=1 (as --no-browser,
 // for a container), QHESS_DB (where every game played is kept: archive.js; default data/games.db),
-// QHESS_LAN_ADDRESS (see lanAddresses), QHESS_RESTARTABLE=1 (set by start.bat, which starts it
+// QHESS_LAN_ADDRESS (see lanAddresses), those for signing in (accounts.js accountsConfig), QHESS_RESTARTABLE=1 (set by start.bat, which starts it
 // again on exit code RESTART_EXIT_CODE: the 'r' key, and the pages' live reload).
 //
 // It listens on every network interface, so a friend on the same network can open the address it prints.
@@ -21,6 +21,8 @@ import { WebSocketServer } from "ws";
 import { GameServer } from "./rooms.js";
 import { GameArchive, openArchive } from "./archive.js";
 import { gamesApi, GAMES_PATH } from "./games-api.js";
+import { Accounts, accountsConfig, ACCOUNT_PATH, NO_ACCOUNTS } from "./accounts.js";
+import { isFromThisComputer } from "./http.js";
 import { SOCKET_PATH } from "../src/shared/protocol.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -44,7 +46,7 @@ const MIME = {
 // such as the server's own code, .git and node_modules, is refused. A path must start with one of these exactly as
 // written: on Windows other spellings reach the same file (".GIT", or the short name "GIT~1"), so a list of what
 // to hide can't be relied on.
-const PUBLIC = ["index.html", "style.css", "arrows.css", "favicon.svg", "games", "src", "tests", "example_games", "themes", "tools"];
+const PUBLIC = ["index.html", "style.css", "arrows.css", "favicon.svg", "games", "privacy", "src", "tests", "example_games", "themes", "tools"];
 
 // The only file a browser may write: the test page's "Record new snapshots" saves it. Only from this computer
 // (the server is open to the whole network), only JSON, and only up to this size.
@@ -100,8 +102,8 @@ async function serveFile(req, res, liveReload, openPages) {
 	if (rel == SERVER_START_PATH) {
 		return serveServerStart(req, res, liveReload, openPages);
 	}
-	if (rel == "games") { // (the page's own links need the slash)
-		res.writeHead(302, { Location: "/games/" });
+	if (rel == "games" || rel == "privacy") { // (the page's own links need the slash)
+		res.writeHead(302, { Location: "/" + rel + "/" });
 		return res.end();
 	}
 	if (rel == "" || rel.endsWith("/")) { rel += "index.html"; }
@@ -157,24 +159,26 @@ async function writeSnapshots(req, res, rel, full) {
 	return sendText(res, 200, "Saved");
 }
 
-// Did the request come from this computer (not another one on the network)?
-function isFromThisComputer(req) {
-	return ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress);
-}
-
 // Start the server. Returns { port, gameServer, archive, hasOpenPage(), close() } once it's listening.
 // hasOpenPage: is a page open in a browser on this computer? (only known with liveReload)
 // options: port (0 = any free port), host, log, liveReload (see SERVER_START), archive (archive.js; default: one in
-// memory), and anything GameServer takes (store, emptyRoomMs, ...)
+// memory), accounts (accounts.js AccountsConfig; default: nobody can sign in), and anything GameServer takes (store,
+// emptyRoomMs, ...)
 function startServer(options = {}) {
 	const log = options.log ?? (() => {});
 	const archive = options.archive ?? new GameArchive();
 	const gameServer = new GameServer({ ...options, archive, log });
-	const games = gamesApi({ archive, log });
+	const accounts = options.accounts ? new Accounts({ archive, config: options.accounts, log }) : null;
+	const games = gamesApi({ archive, accounts, log });
+	const account = async (req, res) => {
+		if (accounts) { return accounts.handle(req, res); }
+		res.writeHead(200, { "Content-Type": MIME[".json"], "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" });
+		res.end(JSON.stringify(NO_ACCOUNTS));
+	};
 	const openPages = new Set();
 	const httpServer = http.createServer((req, res) => {
-		const isGames = req.url == GAMES_PATH || req.url?.startsWith(GAMES_PATH + "/");
-		(isGames ? games(req, res) : serveFile(req, res, !!options.liveReload, openPages)).catch(err => {
+		const isAt = base => req.url == base || req.url?.startsWith(base + "/") || req.url?.startsWith(base + "?");
+		(isAt(GAMES_PATH) ? games(req, res) : isAt(ACCOUNT_PATH) ? account(req, res) : serveFile(req, res, !!options.liveReload, openPages)).catch(err => {
 			log("Error serving " + req.url + ": " + err);
 			if (!res.headersSent) { sendText(res, 500, "Server error"); }
 		});
@@ -230,6 +234,7 @@ function startServer(options = {}) {
 				port: /** @type {import("node:net").AddressInfo} */ (httpServer.address()).port,
 				gameServer,
 				archive,
+				accounts,
 				hasOpenPage: () => openPages.size > 0,
 				close() {
 					clearInterval(heartbeat);
@@ -286,7 +291,12 @@ async function main() {
 	let server;
 	try {
 		const archive = openArchive(process.env.QHESS_DB || path.join(ROOT, "data", "games.db"), log);
-		server = await startOnFreePort(firstPort, { log, liveReload: restartable, archive }, port => {
+		let accounts = accountsConfig(process.env, log);
+		if (accounts && !accounts.dev && !archive.persistent) {
+			log("Signing in is off: there's no database file, so the accounts would be lost");
+			accounts = null;
+		}
+		server = await startOnFreePort(firstPort, { log, liveReload: restartable, archive, accounts }, port => {
 			console.log("Port " + port + " is in use or reserved by Windows; trying " + (port + 1));
 		});
 	} catch (/** @type {any} */ err) {

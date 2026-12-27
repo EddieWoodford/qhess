@@ -2,8 +2,10 @@
 
 // The games page (games/index.html): every saved game, newest first, with the branches made by rewinding nested
 // under the game they left. Each links to the game page, which shows it at its end (controller.js startReview).
+// A signed-in player can see just their own (games/?mine), with who they played: nobody else is shown that.
 
 import { readGames } from "./game-log.js";
+import { onAccount, loadAccount, readMyGames } from "./account.js";
 import { levelName } from "./level-info.js";
 import { reloadOnServerRestart } from "./server-address.js";
 
@@ -14,8 +16,13 @@ reloadOnServerRestart();
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 const COLORS = { w: "White", b: "Black" };
 
+/** @typedef {Awaited<ReturnType<typeof readMyGames>>[number]} MyGame */
+
 /** @type {SavedGame[]} */
 let games = [];
+/** @type {MyGame[] | null} */
+let mine = null; // once asked for
+const filterBox = /** @type {HTMLSelectElement} */ ($("filter"));
 
 async function load() {
 	$("message").textContent = "Loading… (the server can take up to a minute to wake)";
@@ -34,17 +41,15 @@ function draw() {
 	/** @type {Map<string | null, SavedGame[]>} */
 	const children = new Map();
 	for (const game of games) { children.set(game.parent, [...children.get(game.parent) ?? [], game]); }
+	if (filterBox.value == "mine") {
+		drawMine();
+		return;
+	}
 	const branches = (/** @type {SavedGame} */ game) => children.get(game.id) ?? [];
-	const filter = /** @type {HTMLSelectElement} */ ($("filter")).value;
+	const filter = filterBox.value;
 	const has = (/** @type {SavedGame} */ game) => !filter || game.kind == filter || branches(game).some(has);
 	const item = (/** @type {SavedGame} */ game) => {
-		const li = document.createElement("li");
-		const link = document.createElement("a");
-		link.href = "../?game=" + encodeURIComponent(game.id);
-		link.textContent = new Date(game.startedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
-		const about = document.createElement("span");
-		about.textContent = describe(game);
-		li.append(link, " ", about);
+		const li = gameItem(game, describe(game));
 		if (branches(game).length > 0) {
 			const ul = document.createElement("ul");
 			ul.append(...branches(game).map(item));
@@ -55,6 +60,48 @@ function draw() {
 	const shown = (children.get(null) ?? []).filter(has).reverse(); // (they come oldest first)
 	$("list").replaceChildren(...shown.map(item));
 	if (shown.length == 0) { $("list").textContent = "No games yet."; }
+}
+
+// A line of the list: the game's date, linking to it, and what is said about it
+/** @param {{ id: string, startedAt: number }} game @param {string} text */
+function gameItem(game, text) {
+	const li = document.createElement("li");
+	const link = document.createElement("a");
+	link.href = "../?game=" + encodeURIComponent(game.id);
+	link.textContent = new Date(game.startedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+	const about = document.createElement("span");
+	about.textContent = text;
+	li.append(link, " ", about);
+	return li;
+}
+
+// The signed-in player's own games
+async function drawMine() {
+	if (mine === null) {
+		$("list").textContent = "Loading…";
+		try {
+			mine = await readMyGames();
+		} catch (/** @type {any} */ err) {
+			$("list").textContent = err.message;
+			return;
+		}
+		if (filterBox.value != "mine") { return; }
+	}
+	$("list").replaceChildren(...mine.map(game => gameItem(game, describeMine(game))));
+	if (mine.length == 0) { $("list").textContent = "No games yet. The games you play while signed in are listed here."; }
+}
+
+/** @param {MyGame} game */
+function describeMine(game) {
+	if (game.kind != "online") { return describe(game); }
+	const opponent = game.opponent === null ? "someone not signed in" : game.opponent || "a deleted player";
+	return [COLORS[game.side ?? "w"] + " against " + opponent, movesPlayed(game), outcome(game)].join(" · ");
+}
+
+/** @param {{ plyCount: number }} game */
+function movesPlayed(game) {
+	const moves = Math.floor(game.plyCount / 2); // White's moves (the first ply is Black's move 0)
+	return moves + (moves == 1 ? " move" : " moves");
 }
 
 /** @param {SavedGame} game */
@@ -68,8 +115,7 @@ function describe(game) {
 	} else {
 		parts.push(game.kind == "review" ? "Review" : "Single player");
 	}
-	const moves = Math.floor(game.plyCount / 2); // White's moves (the first ply is Black's move 0)
-	parts.push(moves + (moves == 1 ? " move" : " moves"), outcome(game));
+	parts.push(movesPlayed(game), outcome(game));
 	return parts.join(" · ");
 }
 
@@ -86,5 +132,14 @@ function outcome(game) {
 	return COLORS[game.winner] + " won by " + (game.result == "resigned" ? "surrender" : "checkmate");
 }
 
-$("filter").addEventListener("change", draw);
+filterBox.addEventListener("change", draw);
+onAccount(({ user }) => {
+	const option = /** @type {HTMLOptionElement} */ ($("mine"));
+	option.hidden = option.disabled = user === null;
+	if (user && new URL(location.href).searchParams.has("mine")) {
+		filterBox.value = "mine";
+		draw();
+	}
+});
+loadAccount();
 load();

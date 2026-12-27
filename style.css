@@ -604,6 +604,15 @@ body:not(.hide-rating) .play-area:has(.cp-bar:not([hidden])) {
     grid-template-rows: auto minmax(0, 1fr);
 }
 
+/* ... and the Account tab, where one can sign in */
+.panels:has(#acTabTitle:not([hidden])) {
+    --tabs: 6;
+}
+
+.tabTitle[hidden] {
+    display: none;
+}
+
 .tab-panel {
     display: none;
     grid-column: 1 / -1;
@@ -686,6 +695,7 @@ input:checked + .tabTitle {
 #tabHistory:checked ~ #gameMetaTab,
 #tabComputer:checked ~ #computerTab,
 #tabMultiplayer:checked ~ #multiplayerTab,
+#tabAccount:checked ~ #accountTab,
 #tabInfo:checked ~ #infoTab,
 #tabSettings:checked ~ #settingsTab {
     display: flex;
@@ -1206,6 +1216,62 @@ p.mp-problem {
 
 .mp-badge.mp-badge-problem {
     color: var(--text-problem);
+}
+
+/* ---------- 6.7b Account tab ----------
+   Signing in, and the signed-in player. Its sections and notes are the
+   multiplayer tab's. */
+.account-tab {
+    overflow-y: auto;
+    text-align: left;
+    padding-left: 0.5em;
+    padding-right: 0.5em;
+}
+
+.account-tab [hidden] {
+    display: none;
+}
+
+.account-tab a {
+    color: var(--accent-text);
+}
+
+.account-tab p {
+    margin: 0;
+}
+
+.ac-name-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75em;
+}
+
+.ac-name-row > .historyButton {
+    flex: 0 0 6em;
+}
+
+.ac-name {
+    font-size: 1.3em;
+    color: var(--text-strong);
+    overflow-wrap: anywhere;
+}
+
+.ac-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 2.4em;
+    box-sizing: border-box;
+    padding: 0 0.6em;
+    font: inherit;
+    color: var(--text);
+    background-color: var(--bg-input);
+    border: 1px solid var(--border-main);
+    border-radius: var(--radius-md);
+}
+
+.ac-input::placeholder {
+    color: var(--placeholder);
 }
 
 /* ---------- 6.8 Info tab ----------

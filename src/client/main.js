@@ -15,6 +15,7 @@ import { wakeServer, reloadOnServerRestart } from "./server-address.js";
 import { codeFromUrl, urlWithoutJoin, networkHost, gameLink, GAME_PARAM } from "./join-link.js";
 import { setNetworkHost } from "./multiplayer-view.js";
 import { drawLevelChoice, chosenLevel } from "./computer-view.js";
+import { setupAccount } from "./account-view.js";
 
 // Opened from GitHub Pages: start the hosted multiplayer server waking now, so it's ready sooner
 wakeServer();
@@ -191,6 +192,9 @@ onClick("cpLeave", () => {
 			if (stop) { game.leaveComputer(); }
 		});
 });
+
+// Account tab
+setupAccount();
 
 // Multiplayer tab
 onClick("mpCreate", () => {

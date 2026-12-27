@@ -297,6 +297,11 @@
                     <label class="tabTitle" for="tabMultiplayer" id="mpTabTitle" title="Multiplayer">
                         <span class="tab-icon" aria-hidden="true">🌐</span><span class="tab-name">Multiplayer</span></label>
 
+                    <!-- only where one can sign in (src/client/account-view.js) -->
+                    <input class="hidden" id="tabAccount" type="radio" name="tabs">
+                    <label class="tabTitle" for="tabAccount" id="acTabTitle" title="Account" hidden>
+                        <span class="tab-icon" aria-hidden="true">👤</span><span class="tab-name">Account</span></label>
+
                     <input class="hidden" id="tabInfo" type="radio" name="tabs">
                     <label class="tabTitle" for="tabInfo" title="Info">
                         <span class="tab-icon" aria-hidden="true">ℹ️</span><span class="tab-name">Info</span></label>
@@ -447,6 +452,48 @@
                         </div>
                     </div>
 
+                    <!-- account tab - sign in; the signed-in player's name, rating and games (src/client/account-view.js) -->
+                    <div class="tab-panel account-tab" id="accountTab">
+                        <!-- not signed in -->
+                        <div class="mp-section" id="acOut">
+                            <h3>Sign in</h3>
+                            <p class="mp-note">To keep track of your games and have a rating. You can play without.
+                                Your real name and email address aren't kept.</p>
+                            <form class="mp-join" id="acDevForm" hidden>
+                                <input class="ac-input" id="acDevInput" placeholder="Pretend to be…" aria-label="Pretend sign-in: any word"
+                                       autocomplete="off" title="Only on this computer, for trying things out: any word signs you in as that player">
+                                <button class="historyButton">Sign in</button>
+                            </form>
+                        </div>
+                        <!-- signed in -->
+                        <div class="mp-section" id="acIn" hidden>
+                            <div class="ac-name-row" id="acNameRow">
+                                <span class="ac-name" id="acName"></span>
+                                <button class="historyButton" id="acEditName">Change</button>
+                            </div>
+                            <form id="acNameForm" hidden>
+                                <div class="mp-join">
+                                    <input class="ac-input" id="acNameInput" maxlength="20" aria-label="Your name in games" autocomplete="off" spellcheck="false">
+                                    <button class="historyButton">Save</button>
+                                    <button class="historyButton" type="button" id="acCancelName">Cancel</button>
+                                </div>
+                                <p class="mp-note">People you play see this, so it's best not to use your real name.</p>
+                            </form>
+                            <dl class="mp-facts">
+                                <dt>Rating</dt><dd id="acRating"></dd>
+                                <dt>Rated games</dt><dd id="acRatedGames"></dd>
+                                <dt>You sign in with</dt><dd id="acServices"></dd>
+                            </dl>
+                            <p><a href="games/?mine">My games</a></p>
+                            <div class="button-row">
+                                <button class="historyButton" id="acSignOut">Sign out</button>
+                                <button class="historyButton" id="acDelete">Delete my account</button>
+                            </div>
+                        </div>
+                        <p class="mp-problem" id="acMessage" role="status"></p>
+                        <p class="mp-note"><a href="privacy/">Privacy: what is kept, and what isn't</a></p>
+                    </div>
+
                     <!-- info tab - what Qhess is, and who made it -->
                     <div class="tab-panel info-tab" id="infoTab">
                         <h2>What is Qhess?</h2>
@@ -457,8 +504,9 @@
                             <button class="historyButton" id="rulesButton">Rules</button>
                         </div>
                         <p class="mp-note">Games played here are saved on the Qhess server, for its makers to look back
-                            on. Only the moves, the kind of game and the time are kept, nothing about who played. Anyone you
-                            send a game's link to can see it too.</p>
+                            on. The moves, the kind of game and the time are kept. If you sign in, your games are kept as yours, but
+                            nobody else is shown who played. Anyone you send a game's link to can see it too.
+                            <a href="privacy/">Privacy</a></p>
                         <h3>Credit</h3>
                         <ul>
                             <li>Thomas Bremner</li>

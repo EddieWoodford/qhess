@@ -76,6 +76,27 @@ const dom = {
 		tabTitle: $("mpTabTitle"),
 	},
 
+	// Account tab (account-view.js)
+	account: {
+		tabTitle: $("acTabTitle"),
+		out: $("acOut"),
+		in: $("acIn"),
+		devForm: $("acDevForm"),
+		devInput: /** @type {HTMLInputElement} */ ($("acDevInput")),
+		name: $("acName"),
+		nameRow: $("acNameRow"),
+		editName: $("acEditName"),
+		nameForm: $("acNameForm"),
+		nameInput: /** @type {HTMLInputElement} */ ($("acNameInput")),
+		cancelName: $("acCancelName"),
+		rating: $("acRating"),
+		ratedGames: $("acRatedGames"),
+		services: $("acServices"),
+		signOut: $("acSignOut"),
+		delete: $("acDelete"),
+		message: $("acMessage"),
+	},
+
 	// Settings tab: one switch (checkbox) per setting
 	settings: {
 		blackView: /** @type {HTMLInputElement} */ ($("settingBlackView")),

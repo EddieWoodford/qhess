@@ -7,9 +7,10 @@
 // server can't be reached it is tried again, less and less often, and the game is played on meanwhile.
 //
 // Each game has an id, made here, that says which game its moves belong to; the server works out what is a new
-// branch of it. The ids are kept in this tab, like the saved games (controller.js), so a reload goes on with them.
+// branch of it. A signed-in player's games are kept as theirs. The ids are kept in this tab, like the saved games (controller.js), so a reload goes on with them.
 
 import { serverUrl } from "./server-address.js";
+import { getAccount } from "./account.js";
 
 /** @typedef {{ id: string, writer: string, kind: "single" | "computer" | "review", level?: string, color?: string, plies: string[] }} SentGame */
 
@@ -85,7 +86,8 @@ async function post(game) {
 		// (as text: JSON sent to another address would first need the server's leave, a request more each time.
 		// keepalive: it still goes if the page is closed; browsers allow it up to 64 KB)
 		const body = JSON.stringify(game);
-		const res = await fetch(serverUrl("api/games"), { method: "POST", body, keepalive: body.length < 60000 });
+		const res = await fetch(serverUrl("api/games"), { method: "POST", body, keepalive: body.length < 60000,
+			credentials: getAccount().user ? "include" : "same-origin" });
 		if (res.ok) { return /** @type {string} */ ((await res.json()).id); }
 		return res.status == 429 || res.status >= 502 ? "retry" : null;
 	} catch {

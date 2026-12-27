@@ -21,6 +21,7 @@ class TestClient {
 		this.state = createInitialState(); // the copy of the game (see resetGame)
 		/** @type {object[]} */
 		this.moves = [];
+		this.connect = (/** @type {string} */ url) => new WebSocket(url); // (account-client.js: with a cookie)
 	}
 
 	resetGame() {
@@ -29,7 +30,7 @@ class TestClient {
 	}
 
 	open() {
-		this.ws = new WebSocket("ws://localhost:" + this.port + SOCKET_PATH);
+		this.ws = this.connect("ws://localhost:" + this.port + SOCKET_PATH);
 		this.closed = false;
 		this.ws.on("message", data => this.receive(JSON.parse(data.toString())));
 		this.ws.on("close", (code) => {

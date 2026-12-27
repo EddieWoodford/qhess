@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<!-- The privacy note, linked from the Account and Info tabs, and given to Google and Microsoft with the app's registration.
+     Keep it true to server/users.js, server/accounts.js and server/archive.js. -->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Qhess privacy</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        body { display: block; overflow-y: auto; text-align: left; }   /* unlike the game page, this one scrolls */
+        main { max-width: 42rem; margin: 0 auto; padding: 1rem; line-height: 1.5; }
+        a { color: var(--accent-text); }
+    </style>
+    <script>
+        document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    </script>
+</head>
+
+<body>
+    <main>
+        <h1>Privacy</h1>
+        <p>You can play Qhess without signing in. If you do sign in, it is to keep track of your games and rating, and Qhess keeps
+            as little about you as that needs.</p>
+
+        <h2>What is kept if you sign in</h2>
+        <ul>
+            <li>A name for you. It is made up, and you can change it. People you play see it, so it's best not to use your real name.</li>
+            <li>Your rating, and the results of your rated games.</li>
+            <li>Which saved games are yours.</li>
+            <li>Which service you sign in with, and a scrambled code that recognises you when you come back. The code can't be turned back
+                into your account there or your email address.</li>
+            <li>When you made the account, and a scrambled code for each browser you're signed in on, for up to 90 days after you last use it.</li>
+        </ul>
+
+        <h2>What isn't kept</h2>
+        <ul>
+            <li>Your real name, email address, picture or password. Google and Microsoft are only asked who you are as a number: they
+                aren't asked for your name or email address.</li>
+            <li>If you sign in by email, your address is used to send you a code and is not stored.</li>
+        </ul>
+
+        <h2>What others see</h2>
+        <ul>
+            <li>Every game played on Qhess is saved, and anyone can look through the moves on the <a href="../games/">games page</a>. It
+                doesn't say who played.</li>
+            <li>Google or Microsoft knows that you signed in to Qhess. If you sign in by email, the service that delivers the email sees your
+                address, and may keep a record of it for a while.</li>
+            <li>The companies that host the page and the server see your internet address, as with any website.</li>
+        </ul>
+
+        <h2>Cookies</h2>
+        <p>If you sign in, one cookie keeps you signed in, and another is used while you are signing in. There are no others, no
+            adverts and no tracking. Your settings and your current game are kept in your own browser.</p>
+
+        <h2>Deleting your account</h2>
+        <p>Use <b>Delete my account</b> in the Account tab. Your name, rating and sign-ins are deleted at once and for good. The games you played
+            stay, without anything that says they were yours; your opponents see “a deleted player”. If there are backups of the server,
+            they keep the old copy until they expire. Signing in again makes a new account.</p>
+
+        <p><a href="../">Back to Qhess</a></p>
+    </main>
+</body>
+
+</html>

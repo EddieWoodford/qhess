@@ -27,6 +27,8 @@ call node -e "const t = f => { try { return require('fs').statSync(f).mtimeMs } 
 rem QHESS_RESTARTABLE: the server restarts on the r key, exiting with 75 if a page is open (it reloads itself), or
 rem 76 if none is (the new server opens one)
 set "QHESS_RESTARTABLE=1"
+rem QHESS_DEV_LOGIN: the Account tab offers a pretend sign-in, on this computer only (server/accounts.js)
+set "QHESS_DEV_LOGIN=1"
 call node server\server.js %*
 :restart
 if %errorlevel% == 75 (
