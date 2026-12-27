@@ -45,9 +45,8 @@
 import { isequal, ismember } from "../engine/utils.js";
 import { createInitialState, cloneState, oppColor } from "../engine/state.js";
 import { getPotentialMoves } from "../engine/moves.js";
-import { getMoveDestinations } from "../engine/castling.js";
 import { findChecks, findPotentialKings, findPCAttackers } from "../engine/check.js";
-import { declareNotAKing as engineDeclareNotAKing, startMove, choosePCKing, addPCAttacker, applyMove } from "../engine/game.js";
+import { declareNotAKing as engineDeclareNotAKing, startMove, choosePCKing, addPCAttacker, applyMove, getOfferedDestinations } from "../engine/game.js";
 import { getHistoryLines, parseMoveText } from "../engine/notation.js";
 import { SquareView, buildBoard, setFlippedBoard, squareAt, liftPiece, moveLifted, dropLifted } from "./board-view.js";
 import { render, debugPrint } from "./render.js";
@@ -508,12 +507,12 @@ const STAGED_STATES = ["showCompleteMove", "invalidMoveIntoCheck"];
 // this turn, and its own square (picks it up again). [] when no move is staged.
 function restageSquares() {
 	if (!STAGED_STATES.includes(ui.state) || !ui.start.length) { return []; }
-	return [ui.start, ...getMoveDestinations(committed, ui.start).filter(to => !isequal(to, ui.end))];
+	return [ui.start, ...getOfferedDestinations(committed, ui.start).filter(to => !isequal(to, ui.end))];
 }
 
 // Mark the squares a piece could move to, with the direction of each move (for the arrow styling)
 function markDestinations(coords) {
-	let moves = getMoveDestinations(game, coords);
+	let moves = getOfferedDestinations(game, coords);
 	for (let i=0; i < moves.length; i++) {
 		let delY = coords[0] - moves[i][0];
 		let delX = moves[i][1] - coords[1];
@@ -551,7 +550,7 @@ function pickPiece(coords) {
 // picks that one instead; clicking the picked piece again, or anywhere else, puts it back.
 function chooseDestination(coords) {
 	const piece = game.board[coords[0]][coords[1]];
-	if (ismember(coords, getMoveDestinations(game, ui.start))) {
+	if (ismember(coords, getOfferedDestinations(game, ui.start))) {
 		showCompleteMove(coords);
 	} else if (piece !== null && piece.color == game.turnColor && !isequal(coords, ui.start)) {
 		setState("clear");
@@ -687,7 +686,7 @@ function dragMove(event) {
 		}
 		setState("clear"); // drop the hover preview, or a piece picked before
 		ui.start = drag.start;
-		drag.destinations = getMoveDestinations(game, drag.start);
+		drag.destinations = getOfferedDestinations(game, drag.start);
 		markDestinations(drag.start);
 		drag.active = true;
 		setState("dragging");

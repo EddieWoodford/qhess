@@ -382,6 +382,18 @@ function canMoveLegally(state, from, to) {
 	return false;
 }
 
+// The squares to offer the player for their piece on `from`: getMoveDestinations, but for a known king, or the
+// possible king under potential check, without those where it would be in check. (Another piece's move that leaves its
+// king in check is still offered: it can be looked at, to see why it isn't allowed.) Doesn't change the state.
+/** @param {GameState} state */
+function getOfferedDestinations(state, from) {
+	const moves = getMoveDestinations(state, from);
+	const piece = state.board[from[0]][from[1]]; // (null when the page redraws just after the piece moved away)
+	if (piece === null) { return moves; }
+	const underPC = state.pcColor == piece.color && state.pcKing == piece.i;
+	return piece.waves() == "K" || underPC ? moves.filter(to => canMoveLegally(state, from, to)) : moves;
+}
+
 // Does the side to move have any move that doesn't leave it in check?
 /** @param {GameState} state */
 function anyLegalMove(state) {
@@ -503,4 +515,4 @@ function playTurn(state, move, choices) {
 	return { ok: true };
 }
 
-export { refreshChecks, declareNotAKing, startMove, choosePCKing, addPCAttacker, pcMoveText, endTurn, applyMove, hasLegalTurn, gameResult };
+export { refreshChecks, declareNotAKing, startMove, choosePCKing, addPCAttacker, pcMoveText, endTurn, applyMove, getOfferedDestinations, hasLegalTurn, gameResult };

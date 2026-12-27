@@ -5,6 +5,12 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## A king isn't offered squares in check (2026-12-27)
+- The page's destinations (marks, clicks, drags) come from game.js getOfferedDestinations: for a known king, or the
+  possible king under potential check, without the squares where it would be in check. Other pieces' moves that leave
+  the king in check are still offered, and shown as invalidMoveIntoCheck. The engine and search still use castling.js
+  getMoveDestinations (unfiltered, faster). tests/node/offered-destinations.test.js, with the user's game.
+
 ## Rule change: a known king is never beside a possible king (2026-12-27)
 - The user's rules: K never beside K; two possible kings may be side by side; a known king never beside a possible one.
   The known king's side can't bring them together (moving into check: a possible king attacks with its king moves). If
