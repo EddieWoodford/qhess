@@ -78,9 +78,12 @@ const dom = {
 
 	// Account tab (account-view.js)
 	account: {
+		tab: /** @type {HTMLInputElement} */ ($("tabAccount")),
 		tabTitle: $("acTabTitle"),
 		out: $("acOut"),
 		in: $("acIn"),
+		signInButtons: $("acSignInButtons"), // (each with its data-service)
+		linkButtons: $("acLinkButtons"),
 		devForm: $("acDevForm"),
 		devInput: /** @type {HTMLInputElement} */ ($("acDevInput")),
 		name: $("acName"),

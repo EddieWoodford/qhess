@@ -1,13 +1,26 @@
 "use strict";
 
 // The Account tab: signing in, and the signed-in player's name, rating and buttons. The tab is only there where one can
-// sign in (account.js). setupAccount wires it all up; main.js calls it once.
+// sign in (account.js). setupAccount wires it all up; main.js calls it once. It returns whether the panel should open.
 
 import { onAccount, loadAccount, changeAccount } from "./account.js";
+import { serverUrl } from "./server-address.js";
 import { showChoice } from "./modals.js";
 import { dom } from "./dom.js";
 
 const SERVICE_NAMES = { google: "Google", microsoft: "Microsoft", email: "Email", dev: "Pretend sign-in" };
+
+// What the address says on the way back from a service (accounts.js), and what to tell the player about it
+const SIGN_IN_PARAM = "signin";
+const SIGN_IN_RESULTS = {
+	ok: "",
+	taken: "That already signs in another player. Sign out first to be that player.",
+	cancelled: "You didn't sign in.",
+	failed: "Signing in didn't work. Please try again.",
+};
+
+/** @param {HTMLElement} buttons @returns {HTMLButtonElement[]} */
+const serviceButtons = buttons => [...buttons.querySelectorAll("button")];
 
 /** @param {import("./account.js").Account} account */
 function drawAccount({ services, user }) {
@@ -16,6 +29,10 @@ function drawAccount({ services, user }) {
 	els.out.hidden = user !== null;
 	els.in.hidden = user === null;
 	els.devForm.hidden = !services.includes("dev");
+	for (const button of serviceButtons(els.signInButtons)) { button.hidden = !services.includes(button.dataset.service ?? ""); }
+	for (const button of serviceButtons(els.linkButtons)) {
+		button.hidden = !services.includes(button.dataset.service ?? "") || !!user?.services.includes(button.dataset.service ?? "");
+	}
 	if (user === null) { return; }
 	els.name.textContent = user.name;
 	els.rating.textContent = user.rating + (user.ratedGames == 0 ? " (to start with)" : "");
@@ -54,6 +71,10 @@ function editName(on) {
 function setupAccount() {
 	const els = dom.account;
 	onAccount(drawAccount);
+	for (const button of [...serviceButtons(els.signInButtons), ...serviceButtons(els.linkButtons)]) {
+		const path = "api/account/signin/" + button.dataset.service + (els.linkButtons.contains(button) ? "?link" : "");
+		button.addEventListener("click", () => { location.href = serverUrl(path); });
+	}
 	onSubmit(els.devForm, "dev", () => ({ as: els.devInput.value }));
 	els.editName.addEventListener("click", () => editName(true));
 	els.cancelName.addEventListener("click", () => editName(false));
@@ -66,6 +87,20 @@ function setupAccount() {
 		});
 	});
 	loadAccount();
+	return showSignInResult();
+}
+
+// Back from signing in with a service: show the tab, saying how it went, and take it out of the address. Returns whether
+// that was so.
+function showSignInResult() {
+	const url = new URL(location.href);
+	const result = url.searchParams.get(SIGN_IN_PARAM);
+	if (result === null) { return false; }
+	url.searchParams.delete(SIGN_IN_PARAM);
+	history.replaceState(null, "", url);
+	say(SIGN_IN_RESULTS[result] ?? "");
+	dom.account.tab.checked = true;
+	return true;
 }
 
 export { setupAccount };

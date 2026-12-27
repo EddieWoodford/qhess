@@ -194,7 +194,7 @@ onClick("cpLeave", () => {
 });
 
 // Account tab
-setupAccount();
+if (setupAccount()) { setPanelOpen(true); }
 
 // Multiplayer tab
 onClick("mpCreate", () => {

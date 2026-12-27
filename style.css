@@ -1240,6 +1240,12 @@ p.mp-problem {
     margin: 0;
 }
 
+.ac-services {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5em;
+}
+
 .ac-name-row {
     display: flex;
     align-items: center;

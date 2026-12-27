@@ -459,6 +459,11 @@
                             <h3>Sign in</h3>
                             <p class="mp-note">To keep track of your games and have a rating. You can play without.
                                 Your real name and email address aren't kept.</p>
+                            <!-- (these go to the server, which sends the browser on to the service) -->
+                            <div class="ac-services" id="acSignInButtons">
+                                <button class="historyButton" data-service="google" hidden>Continue with Google</button>
+                                <button class="historyButton" data-service="microsoft" hidden>Continue with Microsoft</button>
+                            </div>
                             <form class="mp-join" id="acDevForm" hidden>
                                 <input class="ac-input" id="acDevInput" placeholder="Pretend to be…" aria-label="Pretend sign-in: any word"
                                        autocomplete="off" title="Only on this computer, for trying things out: any word signs you in as that player">
@@ -485,6 +490,11 @@
                                 <dt>You sign in with</dt><dd id="acServices"></dd>
                             </dl>
                             <p><a href="games/?mine">My games</a></p>
+                            <!-- another way to sign in to the same account -->
+                            <div class="ac-services" id="acLinkButtons">
+                                <button class="historyButton" data-service="google" hidden>Also sign in with Google</button>
+                                <button class="historyButton" data-service="microsoft" hidden>Also sign in with Microsoft</button>
+                            </div>
                             <div class="button-row">
                                 <button class="historyButton" id="acSignOut">Sign out</button>
                                 <button class="historyButton" id="acDelete">Delete my account</button>

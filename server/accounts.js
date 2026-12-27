@@ -3,11 +3,14 @@
 //   GET  /api/account            { services, user }: how one can sign in here ([]: not at all), and who is signed in:
 //                                { name, rating, ratedGames, services } or null
 //   GET  /api/account/games      the signed-in player's games, newest first: { games }
+//   GET  /api/account/signin/google (or microsoft)   the browser goes here to sign in there (oidc.js). ?link: whoever is
+//                                signed in already can sign in this way too
+//   GET  /api/account/callback/google   ... and comes back here, which sends it on to the page, with ?signin= one of
+//                                "ok", "taken" (link: it's another player's), "cancelled", "failed"
 //   POST /api/account/name       { name }: change it. 400 { error } if it won't do
 //   POST /api/account/signout
 //   POST /api/account/delete     delete the account (users.js delete)
-//   POST /api/account/dev        { as, link }: the pretend sign-in (below). link: whoever is signed in already can
-//                                sign in this way too
+//   POST /api/account/dev        { as, link }: the pretend sign-in (below)
 //
 // Nothing personal is kept: what a sign-in service calls someone is scrambled (identityKey) before it is stored.
 //
@@ -22,6 +25,7 @@ import { createHmac } from "node:crypto";
 import { UserStore, DELETED, SESSION_MS } from "./users.js";
 import { readJson, readCookie, isFromThisComputer, TOO_LARGE } from "./http.js";
 import { Limit, addressOf } from "./limits.js";
+import { SignInServices } from "./oidc.js";
 
 /** @typedef {import("node:http").IncomingMessage} Request */
 /** @typedef {import("node:http").ServerResponse} Response */
@@ -30,6 +34,7 @@ import { Limit, addressOf } from "./limits.js";
  * @property {string} secret  scrambles the ids (see identityKey). Changing it loses everyone's account.
  * @property {string | null} [serverUrl]  this server's address, as the browser sees it; null: a localhost one
  * @property {string | null} [pageUrl]  the page's, if it is another
+ * @property {Record<string, import("./oidc.js").ServiceConfig>} [services]  google and microsoft: this app's registration there
  * @property {boolean} [dev]  offer the pretend sign-in
  */
 
@@ -43,6 +48,7 @@ const LOCAL_SECRET = "only for trying it out on this computer";
 //   QHESS_ID_SECRET    at least 32 characters, any
 //   QHESS_SERVER_URL   e.g. https://api.qhess.thimble.au
 //   QHESS_PAGE_URL     e.g. https://qhess.thimble.au
+//   QHESS_GOOGLE_CLIENT_ID, QHESS_GOOGLE_CLIENT_SECRET, and the same for MICROSOFT: this app's registration there
 //   QHESS_DEV_LOGIN=1  the pretend sign-in (start.bat sets it)
 /** @param {Record<string, string | undefined>} env @param {(text: string) => void} [log] @returns {AccountsConfig | null} */
 function accountsConfig(env, log = () => {}) {
@@ -53,7 +59,14 @@ function accountsConfig(env, log = () => {}) {
 		return null;
 	}
 	if (!secret && !dev) { return null; }
-	return { secret: secret || LOCAL_SECRET, serverUrl: env.QHESS_SERVER_URL || null, pageUrl: env.QHESS_PAGE_URL || null, dev };
+	/** @type {Record<string, import("./oidc.js").ServiceConfig>} */
+	const services = {};
+	for (const service of ["google", "microsoft"]) {
+		const clientId = env["QHESS_" + service.toUpperCase() + "_CLIENT_ID"], clientSecret = env["QHESS_" + service.toUpperCase() + "_CLIENT_SECRET"];
+		if (!clientId || !clientSecret) { continue; }
+		if (secret) { services[service] = { clientId, clientSecret }; } else { log("Signing in with " + service + " is off: it needs QHESS_ID_SECRET"); }
+	}
+	return { secret: secret || LOCAL_SECRET, services, serverUrl: env.QHESS_SERVER_URL || null, pageUrl: env.QHESS_PAGE_URL || null, dev };
 }
 
 class Accounts {
@@ -67,11 +80,13 @@ class Accounts {
 		this.log = log;
 		this.beforeDelete = beforeDelete;
 		this.users = new UserStore(archive);
+		this.external = new SignInServices(config.services ?? {});
 		this.requests = new Limit(REQUESTS_A_MINUTE);
 		this.origins = [config.serverUrl, config.pageUrl].flatMap(url => url ? [new URL(url).origin] : []);
 		// Over https the cookie is locked to this very address (__Host-), so no other app on the domain can read or set it
 		this.secure = config.serverUrl?.startsWith("https:") ?? false;
 		this.cookie = this.secure ? "__Host-qhess" : "qhess_session";
+		this.attemptCookie = this.cookie + "_signin"; // (while signing in with Google or Microsoft)
 	}
 
 	// What is stored in place of `id`, what a service calls someone
@@ -118,7 +133,8 @@ class Accounts {
 	// How this browser can sign in
 	/** @param {Request} req @returns {string[]} */
 	services(req) {
-		return this.config.dev && this.isLocal(req) ? ["dev"] : [];
+		const local = this.isLocal(req);
+		return [...(this.config.serverUrl || local ? Object.keys(this.external.services) : []), ...(this.config.dev && local ? ["dev"] : [])];
 	}
 
 	////////////////////////////////
@@ -145,6 +161,33 @@ class Accounts {
 		return true;
 	}
 
+	// GET signin/<service> and callback/<service>: the browser on its way to a service, and back
+	/** @param {Request} req @param {Response} res @param {URL} url @param {string} step @param {string} service */
+	async externalSignIn(req, res, url, step, service) {
+		const own = this.config.serverUrl ?? "http://" + req.headers.host;
+		const goTo = (/** @type {string} */ address) => {
+			res.writeHead(302, { Location: address, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+			res.end();
+		};
+		const toPage = (/** @type {string} */ result) => goTo(new URL("/?signin=" + result, this.config.pageUrl ?? own).href);
+		try {
+			if (step == "signin") {
+				const linkTo = url.searchParams.has("link") ? this.userOf(req, { safe: true })?.id ?? null : null;
+				const { url: there, attempt } = await this.external.start(service, new URL(ACCOUNT_PATH + "/callback/" + service, own).href, linkTo);
+				this.setCookie(res, this.attemptCookie, attempt, 10 * 60 * 1000);
+				return goTo(there);
+			}
+			const attempt = readCookie(req, this.attemptCookie);
+			this.setCookie(res, this.attemptCookie, "", 0);
+			if (url.searchParams.get("error") == "access_denied") { return toPage("cancelled"); }
+			const { id, linkTo } = await this.external.finish(service, attempt, url.search);
+			return toPage(this.finishSignIn(res, service, id, linkTo) ? "ok" : "taken");
+		} catch (/** @type {any} */ err) {
+			this.log("Signing in with " + service + " failed: " + (err?.code ?? "") + " " + err?.message);
+			return toPage("failed");
+		}
+	}
+
 	////////////////////////////////
 	// Requests
 	////////////////////////////////
@@ -166,6 +209,10 @@ class Accounts {
 			}
 			if (what == "games") {
 				return user ? answer(200, { games: this.gamesOf(user.id) }) : answer(401, { error: "You're not signed in" });
+			}
+			const [step, service] = what.split("/");
+			if ((step == "signin" || step == "callback") && this.external.services[service] && this.services(req).includes(service)) {
+				return this.externalSignIn(req, res, url, step, service);
 			}
 			return answer(404, { error: "Not found" });
 		}
