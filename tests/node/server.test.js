@@ -537,8 +537,17 @@ test("live reload: the server's start time on an open stream, only when asked fo
 	const live = await startServer({ port: 0, host: "127.0.0.1", liveReload: true });
 	let closed = false;
 	try {
+		// Whether a page is open: start.bat's r key opens one if not
+		assert.equal(live.hasOpenPage(), false);
+		const page = new AbortController();
+		await fetch("http://127.0.0.1:" + live.port + "/server-start", { signal: page.signal });
+		assert.equal(live.hasOpenPage(), true);
+		page.abort(); // the page is closed
+		while (live.hasOpenPage()) { await new Promise(done => setTimeout(done, 5)); }
+
 		const res = await fetch("http://127.0.0.1:" + live.port + "/server-start");
 		assert.equal(res.status, 200);
+		assert.equal(live.hasOpenPage(), true);
 		assert.match(res.headers.get("content-type") ?? "", /text\/event-stream/);
 		const reader = /** @type {ReadableStream<Uint8Array>} */ (res.body).getReader();
 		const { value } = await reader.read();

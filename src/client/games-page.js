@@ -5,6 +5,9 @@
 
 import { readGames } from "./game-log.js";
 import { levelName } from "./level-info.js";
+import { reloadOnServerRestart } from "./server-address.js";
+
+reloadOnServerRestart();
 
 /** @typedef {ReturnType<import("../../server/archive.js").GameArchive["list"]>[number]} SavedGame */
 

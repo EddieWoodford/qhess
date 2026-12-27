@@ -42,6 +42,10 @@ That needs the page to be served by the Qhess server (<code>start_test.bat</code
 <iframe id="mpA" class="mp"></iframe>
 <iframe id="mpB" class="mp"></iframe>
 
+<script type="module">
+import { reloadOnServerRestart } from "../src/client/server-address.js";
+reloadOnServerRestart(); // (start_test.bat's r key)
+</script>
 <script>
 "use strict";
 

@@ -54,8 +54,10 @@ const MAX_WRITE_BYTES = 1024 * 1024;
 // How often to check each websocket is still alive (a dead one is dropped, and its seat kept for a reconnect)
 const HEARTBEAT_MS = 15000;
 
-// The exit code that asks start.bat to start the server again (the 'r' key, in main)
+// The exit codes that ask start.bat to start the server again (the 'r' key, in main): with a page open on this
+// computer, which reloads itself, or with none, so that start.bat has the new server open one
 const RESTART_EXIT_CODE = 75;
+const RESTART_AND_OPEN_EXIT_CODE = 76;
 
 // The pages' live reload (src/client/server-address.js reloadOnServerRestart): an event stream that sends this
 // server's start time once. A page reloads when, after the connection drops, the server it reconnects to sends
@@ -63,12 +65,17 @@ const RESTART_EXIT_CODE = 75;
 const SERVER_START_PATH = "server-start";
 const SERVER_START = String(Date.now());
 
-function serveServerStart(res, liveReload) {
+// openPages: the streams open to pages on this computer, kept up to date here
+function serveServerStart(req, res, liveReload, openPages) {
 	if (!liveReload) {
 		res.writeHead(204, { "Cache-Control": "no-store" });
 		return res.end();
 	}
 	res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
+	if (req.socket.remoteAddress == req.socket.localAddress) { // (by localhost or its network address)
+		openPages.add(res);
+		res.on("close", () => openPages.delete(res));
+	}
 	// Kept open until the server stops (close() ends it); the page then tries again every 0.5 s
 	res.write("retry: 500\ndata: " + SERVER_START + "\n\n");
 }
@@ -78,7 +85,7 @@ function sendText(res, status, text) {
 	res.end(text);
 }
 
-async function serveFile(req, res, liveReload) {
+async function serveFile(req, res, liveReload, openPages) {
 	let rel;
 	try {
 		rel = decodeURIComponent(new URL(req.url, "http://localhost").pathname).replace(/^\/+/, "");
@@ -91,7 +98,7 @@ async function serveFile(req, res, liveReload) {
 		return res.end(JSON.stringify({ addresses: lanAddresses() }));
 	}
 	if (rel == SERVER_START_PATH) {
-		return serveServerStart(res, liveReload);
+		return serveServerStart(req, res, liveReload, openPages);
 	}
 	// The list of themes (src/client/themes.js), made from the files in themes/, and saved there too so that a
 	// commit takes it to GitHub Pages, which can't list a folder itself
@@ -181,7 +188,8 @@ function isFromThisComputer(req) {
 	return ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress);
 }
 
-// Start the server. Returns { port, gameServer, close() } once it's listening.
+// Start the server. Returns { port, gameServer, archive, hasOpenPage(), close() } once it's listening.
+// hasOpenPage: is a page open in a browser on this computer? (only known with liveReload)
 // options: port (0 = any free port), host, log, liveReload (see SERVER_START), archive (archive.js; default: one in
 // memory), and anything GameServer takes (store, emptyRoomMs, ...)
 function startServer(options = {}) {
@@ -189,9 +197,10 @@ function startServer(options = {}) {
 	const archive = options.archive ?? new GameArchive();
 	const gameServer = new GameServer({ ...options, archive, log });
 	const games = gamesApi({ archive, log });
+	const openPages = new Set();
 	const httpServer = http.createServer((req, res) => {
 		const isGames = req.url == GAMES_PATH || req.url?.startsWith(GAMES_PATH + "/");
-		(isGames ? games(req, res) : serveFile(req, res, !!options.liveReload)).catch(err => {
+		(isGames ? games(req, res) : serveFile(req, res, !!options.liveReload, openPages)).catch(err => {
 			log("Error serving " + req.url + ": " + err);
 			if (!res.headersSent) { sendText(res, 500, "Server error"); }
 		});
@@ -247,6 +256,7 @@ function startServer(options = {}) {
 				port: /** @type {import("node:net").AddressInfo} */ (httpServer.address()).port,
 				gameServer,
 				archive,
+				hasOpenPage: () => openPages.size > 0,
 				close() {
 					clearInterval(heartbeat);
 					gameServer.close();
@@ -295,7 +305,8 @@ async function main() {
 	};
 	const firstPort = Number(arg("--port") ?? process.env.PORT ?? 8000);
 	const log = text => console.log(new Date().toLocaleTimeString() + "  " + text);
-	// Run by start.bat in a window someone can type in: the 'r' key restarts it, and open pages reload then
+	// Run by start.bat in a window someone can type in: the 'r' key restarts it, and open pages
+	// reload then (or a new one opens, if there are none)
 	const restartable = !!process.env.QHESS_RESTARTABLE && !!process.stdin.isTTY;
 
 	let server;
@@ -315,7 +326,7 @@ async function main() {
 		console.log("  On your network:    http://" + address + ":" + server.port + "/");
 	}
 	console.log("  Games played:       " + url + "games/");
-	console.log("Press " + (restartable ? "r to restart, " : "") + "Ctrl+C to stop. Multiplayer games in progress"
+	console.log("Press " + (restartable ? "r to restart and refresh the browser, " : "") + "Ctrl+C to stop. Multiplayer games in progress"
 		+ " are lost when it stops.");
 
 	let stopping = false;
@@ -337,7 +348,9 @@ async function main() {
 		process.stdin.setRawMode(true);
 		process.stdin.on("data", data => {
 			const key = data.toString();
-			if (key == "r" || key == "R") { stop("Restarting...", RESTART_EXIT_CODE); }
+			if (key == "r" || key == "R") {
+				stop("Restarting...", server.hasOpenPage() ? RESTART_EXIT_CODE : RESTART_AND_OPEN_EXIT_CODE);
+			}
 			if (key == "\x03") { stop("Stopping (Ctrl+C)."); }
 		});
 	}
