@@ -2,6 +2,7 @@
 
 // The board: making its squares, and drawing the pieces and highlights on them.
 
+import { ARROW_HEADS, arrowPath } from "./arrow-path.js";
 import { isequal, ismember } from "../engine/utils.js";
 import { waveHTML } from "./glyphs.js";
 import { dom } from "./dom.js";
@@ -218,8 +219,8 @@ function squareAt(x, y) {
 // The move arrows
 ////////////////////////////////
 // Arrows over the board (style.css 7.9), each from the centre of one square to the centre of another (or the
-// edge of it, for attacks on a king): a line with a
-// two-stroke head, drawn twice (a dark edge under a line) in an SVG laid over the 64 squares with a square as its
+// edge of it, for attacks on a king), unless the CSS says otherwise (arrowLook): a line with a head
+// (arrow-path.js), drawn twice (a dark edge under a line) in an SVG laid over the 64 squares with a square as its
 // unit, in White's view (the CSS turns it for Black's). Two at once, styled apart: the last move played (under) and
 // the move being made (over).
 
@@ -243,16 +244,17 @@ function drawArrows(arrows) {
 		}
 		dom.board.append(svg);
 	}
+	const look = arrowLook(svg);
 	/** @type {Element} */ (svg.querySelector(".arrow-attacks")).replaceChildren(...(arrows?.attacks ?? []).flatMap(([from, to]) => {
 		const parts = arrowParts();
-		for (const path of parts) { path.setAttribute("d", arrowPath(from, to, true)); }
+		for (const path of parts) { path.setAttribute("d", arrowPath(from, to, true, look)); }
 		return parts;
 	}));
 	for (const which of ["last", "current"]) {
 		const move = arrows?.[which];
 		for (const path of svg.querySelectorAll(".arrow-" + which + " path")) {
 			if (move) {
-				path.setAttribute("d", arrowPath(move[0], move[1]));
+				path.setAttribute("d", arrowPath(move[0], move[1], false, look));
 			} else {
 				path.removeAttribute("d");
 			}
@@ -269,24 +271,12 @@ function arrowParts() {
 	});
 }
 
-// An arrow from square `from` to square `to` (each [r, c]) as SVG path data in square units: the line from the tail
-// to the tip, then the head's two strokes back from the tip. toEdge: the tip is where the line meets the edge of
-// `to`, not its centre, so that several arrows to one square don't overlap there
-function arrowPath(from, to, toEdge = false) {
-	const HEAD_LENGTH = 0.22, HEAD_HALF_WIDTH = 0.13, TAIL_GAP = 0.12; // in squares
-	const [x0, y0] = [from[1] + 0.5, from[0] + 0.5];
-	const [x1, y1] = [to[1] + 0.5, to[0] + 0.5];
-	const distance = Math.hypot(x1 - x0, y1 - y0);
-	const [ux, uy] = [(x1 - x0) / distance, (y1 - y0) / distance]; // along the arrow
-	const length = distance - (toEdge ? 0.5 / Math.max(Math.abs(ux), Math.abs(uy)) : 0);
-	const [nx, ny] = [-uy, ux];                                   // across it
-	const at = (along, across) => {
-		const x = x0 + ux * along + nx * across, y = y0 + uy * along + ny * across;
-		return x.toFixed(3) + " " + y.toFixed(3);
-	};
-	const base = length - HEAD_LENGTH;
-	return "M" + at(TAIL_GAP, 0) + " L" + at(length, 0)
-		+ " M" + at(base, HEAD_HALF_WIDTH) + " L" + at(length, 0) + " L" + at(base, -HEAD_HALF_WIDTH);
+// The arrows' shape, where the CSS sets one (style.css 7.9, made with tools/arrow-tuner.html); null if not
+function arrowLook(svg) {
+	const css = getComputedStyle(svg);
+	const value = name => css.getPropertyValue(name).trim();
+	const head = value("--arrow-head");
+	return head in ARROW_HEADS ? { head, width: Number(value("--arrow-width")), depth: Number(value("--arrow-depth")) } : null;
 }
 
 // The types a piece could be at the start of the turn (before: that state) that the move being made has ruled out,

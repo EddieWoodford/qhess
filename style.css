@@ -2095,6 +2095,9 @@ input.switch:focus-visible {
     stroke: #f44;
 }
 
+/* To change the arrows' look: open tools/arrow-tuner.html, and paste the CSS
+   it exports below, in place of any earlier one. It overrides the rules above. */
+
 
 /* ==========================================================================
    8. RESPONSIVE OVERRIDES

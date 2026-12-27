@@ -5,6 +5,16 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## Arrow tuner (2026-12-27)
+- `tools/arrow-tuner.html`: standalone page (file:// or the server) where the user tunes the arrows' look (shared head
+  style, opacity, width, glow, start/end point; a colour per kind) on a dark and a light board, and exports CSS to
+  paste at the end of style.css 7.9. The game keeps its old look until they do. Its boards use the real style.css and
+  themes/ (a shadow root each) and the exported CSS itself, so there is little to keep in step.
+- CSS can't shape a path, so board-view `arrowLook` reads `--arrow-head`, `--arrow-width`, `--arrow-depth` (0 the
+  square's edge, 1 its middle) off `.move-arrow`; unset: the old shape. The shape is in src/client/arrow-path.js, copied
+  into the tuner (tests/node/arrow-path.test.js checks). Exported lengths are in squares; the glow is `.arrow-edge` blurred.
+- tests/test.html checks the squares arrows run between (`arrowSquares`), not exact points, so it passes with any export.
+
 ## A king isn't offered squares in check (2026-12-27)
 - All of this at the Captures hint level only (the user's choice); below it a king can be tried there, as other pieces.
 - The page's destinations (marks, clicks, drags) come from controller destinations -> game.js getOfferedDestinations: for a known king, or the
