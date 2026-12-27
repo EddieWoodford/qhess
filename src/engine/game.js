@@ -390,8 +390,28 @@ function getOfferedDestinations(state, from) {
 	const moves = getMoveDestinations(state, from);
 	const piece = state.board[from[0]][from[1]]; // (null when the page redraws just after the piece moved away)
 	if (piece === null) { return moves; }
-	const underPC = state.pcColor == piece.color && state.pcKing == piece.i;
-	return piece.waves() == "K" || underPC ? moves.filter(to => canMoveLegally(state, from, to)) : moves;
+	return isKingToGuard(state, piece) ? moves.filter(to => canMoveLegally(state, from, to)) : moves;
+}
+
+// A known king, or the possible king under potential check
+/** @param {GameState} state */
+function isKingToGuard(state, piece) {
+	return piece.waves() == "K" || (state.pcColor == piece.color && state.pcKing == piece.i);
+}
+
+// Why getOfferedDestinations leaves out `to` for the king on `from`: the squares of the pieces that would attack it
+// there. [] if it isn't left out (or isn't such a king, or couldn't go there anyway). Also answers for the king that
+// has been checkmated. Doesn't change the state.
+/** @param {GameState} state @returns {number[][]} */
+function getAttackersIfMoved(state, from, to) {
+	const piece = state.board[from[0]][from[1]];
+	if (piece === null || !isKingToGuard(state, piece) || !ismember(to, getMoveDestinations(state, from))) { return []; }
+	const trial = cloneState(state);
+	trial.result = null; // (startMove refuses once the game is over)
+	if (canMoveLegally(trial, from, to)) { return []; }
+	startMove(trial, from, to, { ask: () => false });
+	const { kingCoords, attackerCoords } = findChecks(trial, piece.color);
+	return isequal(kingCoords, to) ? attackerCoords : [];
 }
 
 // Does the side to move have any move that doesn't leave it in check?
@@ -515,4 +535,4 @@ function playTurn(state, move, choices) {
 	return { ok: true };
 }
 
-export { refreshChecks, declareNotAKing, startMove, choosePCKing, addPCAttacker, pcMoveText, endTurn, applyMove, getOfferedDestinations, hasLegalTurn, gameResult };
+export { refreshChecks, declareNotAKing, startMove, choosePCKing, addPCAttacker, pcMoveText, endTurn, applyMove, getOfferedDestinations, getAttackersIfMoved, hasLegalTurn, gameResult };

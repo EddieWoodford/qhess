@@ -10,6 +10,10 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   possible king under potential check, without the squares where it would be in check. Other pieces' moves that leave
   the king in check are still offered, and shown as invalidMoveIntoCheck. The engine and search still use castling.js
   getMoveDestinations (unfiltered, faster). tests/node/offered-destinations.test.js, with the user's game.
+- Hovering such a square with the king picked or dragged (from the Moves hint level) adds red arrows to it from what
+  attacks it there: controller hoverAttacks -> game.js getAttackersIfMoved, into `arrows.attacks`. After checkmate the
+  same for the losing king, with nothing picked, at any hint level, and in replay / review at the final position.
+  Mouse only (touch: by dragging). tests/test.html "hover: ...".
 
 ## Rule change: a known king is never beside a possible king (2026-12-27)
 - The user's rules: K never beside K; two possible kings may be side by side; a known king never beside a possible one.

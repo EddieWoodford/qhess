@@ -4,10 +4,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createInitialState } from "../../src/engine/state.js";
-import { applyMove, getOfferedDestinations } from "../../src/engine/game.js";
+import { applyMove, getOfferedDestinations, getAttackersIfMoved } from "../../src/engine/game.js";
 import { getMoveDestinations } from "../../src/engine/castling.js";
 import { coords2text } from "../../src/engine/utils.js";
-import { sq, moveFromLine, position } from "./helpers.js";
+import { sq, move, moveFromLine, position } from "./helpers.js";
 
 const LINES = [
 	"0b. <h2+ c7 h7>",
@@ -48,4 +48,25 @@ test("nor is the possible king under potential check offered squares where it wo
 test("another piece is still offered moves that leave its king in check", () => {
 	const state = position("w", { w: { e1: "K", e2: "R" }, b: { e8: "R", a8: "K" } });
 	assert.ok(names(getOfferedDestinations(state, sq("e2"))).includes("d2"));
+});
+
+test("the attackers of a square that isn't offered, and none for one that is", () => {
+	const known = after(LINES.length);
+	assert.deepEqual(names(getAttackersIfMoved(known, sq("g8"), sq("h8"))), ["g7"]);
+	assert.deepEqual(getAttackersIfMoved(known, sq("g8"), sq("g7")), []);
+	assert.deepEqual(getAttackersIfMoved(known, sq("g8"), sq("g6")), []); // out of its reach
+	assert.deepEqual(getAttackersIfMoved(known, sq("h7"), sq("h5")), []); // not the king
+	const possible = after(2);
+	assert.deepEqual(names(getAttackersIfMoved(possible, sq("e7"), sq("e6"))), ["e2"]); // (d7 only if it is a queen)
+	assert.deepEqual(names(getAttackersIfMoved(possible, sq("e7"), sq("d6"))), ["d7"]);
+	assert.deepEqual(getAttackersIfMoved(possible, sq("e7"), sq("d7")), []);
+});
+
+test("... also after checkmate, through the king's own square", () => {
+	const state = position("w", { w: { g1: "K", a7: "R", b2: "R" }, b: { h8: "K" } });
+	assert.deepEqual(applyMove(state, move("b2", "b8")), { ok: true });
+	assert.equal(state.result, "checkmate");
+	assert.deepEqual(names(getAttackersIfMoved(state, sq("h8"), sq("g8"))), ["b8"]);
+	assert.deepEqual(names(getAttackersIfMoved(state, sq("h8"), sq("h7"))), ["a7"]);
+	assert.equal(state.result, "checkmate");
 });

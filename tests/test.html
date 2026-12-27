@@ -89,6 +89,7 @@ const SETTINGS_CHECKS = {
 	"potential check: every possible attacker attacks, with arrows at Captures": checkPotentialCheck,
 	"move markers: direction, knight hops, captures": checkMoveMarkers,
 	"move arrows: the last move, and the one being made": checkMoveArrow,
+	"hover: what attacks a square the king can't go to, also after checkmate": checkHoverAttacks,
 	"demo: the coordinates always show": checkDemoShowsCoords,
 	"demo: no Surrender between its moves": checkDemoNoSurrender,
 	"hint level: what each level shows before Submit": checkHintLevels,
@@ -869,6 +870,45 @@ async function checkPotentialCheck(ctx) {
 	expect("... but the chosen attackers' arrows show at every level, has " + count(".arrow-attacks .arrow-line"),
 		g.ui.state == "selectPCAttackers" && count(".arrow-attacks .arrow-line") == 2);
 	level("captures");
+	return problems;
+}
+
+// With the king picked, hovering a square it can't go to (it would be in check) shows red arrows to it from what
+// attacks it there; after checkmate the same, with nothing picked
+async function checkHoverAttacks(ctx) {
+	const problems = [];
+	const expect = (what, ok) => { if (!ok) { problems.push(what); } };
+	const g = ctx.game;
+	const doc = ctx.win.document;
+	const point = (type, r, c) => doc.getElementById("square" + r + c).dispatchEvent(new ctx.win.PointerEvent(type, { pointerType: "mouse" }));
+	// The squares the arrows start from and end at, as "rc>rc" (an arrow ends at its square's edge: go on a little)
+	const arrows = () => [...doc.querySelectorAll("#board .arrow-attacks .arrow-line")].map(p => {
+		const [x0, y0, x1, y1] = p.getAttribute("d").match(/[\d.]+/g).slice(0, 4).map(Number);
+		const far = Math.hypot(x1 - x0, y1 - y0);
+		return "" + Math.floor(y0) + Math.floor(x0) + ">" + Math.floor(y1 + 0.1 * (y1 - y0) / far) + Math.floor(x1 + 0.1 * (x1 - x0) / far);
+	}).sort().join();
+	const hover = (r, c) => { point("pointerenter", r, c); const shown = arrows(); point("pointerleave", r, c); return shown; };
+
+	g.restoreGameHistory(["0b. <h2+ c7 h7>", "1w. [h2](KQBNRP)d2xd7(QR)<e7+ d7 e2>", "1b. [e7](KQBNRP)f8e6(N)",
+		"2w. (KQBNRP)a2a3(KQRP)", "2b. (KQBNRP)g8h6(N)", "3w. (KQBNRP)b2b3(KQRP)", "3b. (KQBRP)g7g6(KQRP)",
+		"4w. (QR)d7d6(QR)", "4b. (KQBRP)e8g8(K) O-O", "5w. (KQBNRP)a1g7(QB)+"].join("\n"));
+	const check = arrows();
+	expect("The check from g7 should show, has " + check, check == "16>06");
+	expect("With no piece picked, h8 should show no more, has " + hover(0, 7), hover(0, 7) == check);
+	g.showPartialMove([0, 6]);
+	expect("With the king picked, h8 should show the attack from g7 too, has " + hover(0, 7), hover(0, 7) == "16>06,16>07");
+	expect("... gone when the mouse leaves, has " + arrows(), arrows() == check);
+	expect("... and none for g7, where it can go, has " + hover(1, 6), hover(1, 6) == check);
+	doc.querySelector("#settingHintLevel [data-value=collapses]").click();
+	g.showPartialMove([0, 6]);
+	expect("Below the Moves hint level it shouldn't show, has " + hover(0, 7), hover(0, 7) == check);
+
+	g.restoreGameHistory(historyLines(ctx, await fetchText("../example_games/06_checkmate.txt")).join("\n")); // Black's king is on h8
+	expect("It should be checkmate, is at " + g.ui.state, g.ui.state == "gameOver");
+	const mate = arrows();
+	const extra = [[0, 6], [1, 6], [1, 7]].map(([r, c]) => hover(r, c).split(",").filter(a => a.endsWith(">" + r + c)).length);
+	expect("After checkmate, the squares round the king should show what attacks them: " + extra, extra.some(n => n > 0));
+	expect("... gone when the mouse leaves", arrows() == mate);
 	return problems;
 }
 

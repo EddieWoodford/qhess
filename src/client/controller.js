@@ -46,7 +46,7 @@ import { isequal, ismember } from "../engine/utils.js";
 import { createInitialState, cloneState, oppColor } from "../engine/state.js";
 import { getPotentialMoves } from "../engine/moves.js";
 import { findChecks, findPotentialKings, findPCAttackers } from "../engine/check.js";
-import { declareNotAKing as engineDeclareNotAKing, startMove, choosePCKing, addPCAttacker, applyMove, getOfferedDestinations } from "../engine/game.js";
+import { declareNotAKing as engineDeclareNotAKing, startMove, choosePCKing, addPCAttacker, applyMove, getOfferedDestinations, getAttackersIfMoved } from "../engine/game.js";
 import { getHistoryLines, parseMoveText } from "../engine/notation.js";
 import { SquareView, buildBoard, setFlippedBoard, squareAt, liftPiece, moveLifted, dropLifted } from "./board-view.js";
 import { render, debugPrint } from "./render.js";
@@ -455,16 +455,42 @@ function submitMove() {
 // Nothing depends on it. A tap (or a click without hovering first) picks the piece straight away.
 function squareEnter(coords, event) {
 	if (event.pointerType == "touch" || ui.tour) {return}
+	hovered = coords;
 	if (ui.state == "clear") {
 		highlightPotentialMoves(coords);
+	} else if (hoverAttacks().length > 0) {
+		draw();
 	}
 }
 
 function squareLeave(event) {
 	if (event.pointerType == "touch") {return}
+	const attacked = hoverAttacks().length > 0;
+	hovered = null;
 	if (ui.state == "highlightPotentialMoves") {
 		setState("clear");
+	} else if (attacked) {
+		draw();
 	}
+}
+
+/** @type {number[] | null} */
+let hovered = null; // the square the mouse is over
+
+// The arrows that show why a king can't go to the square under the pointer, from each piece that would attack it
+// there: while the king is picked or dragged (from the Moves hint level, as they tell where it can't go), or, once it
+// is checkmate, for the losing king, without picking it. A list of [from, to]
+function hoverAttacks() {
+	const to = ui.state == "dragging" ? drag?.over : hovered;
+	if (!to || ui.tour) { return []; }
+	/** @type {number[]} */
+	let from = [];
+	if (game.result == "checkmate") {
+		from = findChecks(game, game.turnColor).kingCoords;
+	} else if (showsMoves() && (ui.state == "showPartialMove" || ui.state == "dragging")) {
+		from = ui.start;
+	}
+	return from.length ? getAttackersIfMoved(game, from, to).map(attacker => [attacker, to]) : [];
 }
 
 function squareClick(coords) {
@@ -1397,12 +1423,13 @@ function draw(animate = false) {
 	const end = (hover && drag?.over) ?? ui.end; // (a hover means it is over a square)
 	// The arrows: the last move played, the move being made once it has a destination, and a red one from each
 	// attacker to the king of a check, the only sign of it on the board: the check (or potential check) on the side
-	// to move until it is answered, or the potential check being declared (at every hint level)
+	// to move until it is answered, or the potential check being declared (at every hint level). Also those to a
+	// square under the pointer that the king can't go to (hoverAttacks)
 	const declared = findChecks(game, ui.state == "selectPCAttackers" ? oppColor(game.turnColor) : game.turnColor);
 	const arrows = {
 		last: ui.lastStart.length && ui.lastEnd.length ? [ui.lastStart, ui.lastEnd] : null,
 		current: ui.start.length && end.length ? [ui.start, end] : null,
-		attacks: declared ? declared.attackerCoords.map(from => [from, declared.kingCoords]) : [],
+		attacks: [...declared.attackerCoords.map(from => [from, declared.kingCoords]), ...hoverAttacks()],
 	};
 	render({
 		game: hover?.state ?? game,
