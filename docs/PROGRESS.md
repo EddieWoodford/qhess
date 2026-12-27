@@ -5,14 +5,18 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
-## Themes: page x board x pieces (2026-12-27)
-- Three settings, `page` (dark / light; follows the device until chosen), `board` (grey / brown, default brown) and `pieces`
-  (simple / distinct, default distinct), instead of one list. themes.js: the id is `{page}-{board}-{pieces}`, a file each in themes/,
+## Themes: page, and board shade x colour x pieces (2026-12-27; the shade apart from the page 2026-12-28)
+- Four settings: `page` and `shade` (the board's), each dark / light, following the device until chosen; `board` (grey / brown,
+  default brown) and `pieces` (simple / distinct, default distinct). themes.js: the id is `{shade}-{board}-{pieces}`, a file each in themes/,
   exactly those eight (tested). themes/index.json, the server's code for it, `qhess.themePage` and dropping in extra themes are gone.
-  settings.js `fromOldTheme` maps a remembered old theme.
+  settings.js `fromOldTheme` maps a remembered old theme; a remembered page without a shade is from when they were one, so choosing
+  a page remembers the shade as well.
+- The page and board can be opposite, so nothing on the board uses the page's colours (style.css 1) or the other way round. The theme
+  has `--board-edge-col` (frame, coordinates, and behind the captured pieces in the panel), `--board-text-col` (coordinates, demo
+  bubble) and `--board-ground-col` (what the fills mix with, demo bubble). The game over card is the page's, over any board.
 - The user's rule for Distinct: a grey board has brown-tinted boxes, a brown board grey ones (Black's is near-black navy on both dark
-  boards). Simple and Distinct share a board; highlights are per page.
-- `--board-edge-col` (the coordinate strip) is set by the theme now. The hovered / potKing / potAttacker fills are 35% (were 60 / 55 /
+  boards). Simple and Distinct share a board; highlights are per shade.
+- The hovered / potKing / potAttacker fills are 35% (were 60 / 55 /
   55), else Simple's pieces faded on them (1.8:1, now >= 3.5:1).
 - themes.test.js: pieces >= 4.5:1 on their boxes (Distinct), >= 3:1 on both squares (Simple). A side's types are >= 3 OKLab dE apart
   for every colour vision. A lighter red on the dark boards was tried: too near the green for deuteranopia.

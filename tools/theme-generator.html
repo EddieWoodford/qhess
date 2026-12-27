@@ -3,10 +3,10 @@
 <!--
   Qhess board theme generator. Standalone: open this file in a browser (or /tools/theme-generator.html on the
   local server). Pick or generate the board's colours, then Export: save the file in the qhess folder's themes/ over
-  one of the eight there ({page}-{board}-{pieces}.css: name the theme "Dark Brown Distinct", say, and the file is
+  one of the eight there ({shade}-{board}-{pieces}.css: name the theme "Dark Brown Distinct", say, and the file is
   named to match) and reload the game. To start from one of them, Import it.
-  The style and Light page are part of the theme: Distinct is a colour per type on boxes, Simple one colour per
-  side with no boxes and White in outline; Light page sets the page around the board.
+  The style and Light board are part of the theme: Distinct is a colour per type on boxes, Simple one colour per
+  side with no boxes and White in outline; Light board thickens White's outlines and sets the text on the board.
 
   Colour-blind safe (top bar) adds checks that the colours still work for the three standard kinds of colour
   blindness (colour-vision.js simulates them), steers Generate towards meeting them, and shows the preview as each
@@ -385,7 +385,7 @@ button.primary { background: var(--ui-accent); border-color: var(--ui-accent); c
             <input type="radio" name="style" id="distinct" value="distinct" checked> Distinct</label>
     </div>
     <label title="Part of the theme: the page around the board light, not dark">
-        <input type="checkbox" id="pageLight"> Light page</label>
+        <input type="checkbox" id="pageLight"> Light board</label>
     <label title="Also check the colours for the three standard kinds of colour blindness (protanopia, deuteranopia, tritanopia), and generate themes that meet those checks">
         <input type="checkbox" id="cvd"> Colour-blind safe</label>
     <div class="segmented" id="cvdView" role="radiogroup" aria-label="Show the preview as seen with" hidden></div>
@@ -676,8 +676,8 @@ function candidate() {
         Math.max(0.05, light.l - (simple ? rnd(0.1, 0.2) : rnd(0.18, 0.32)))));
     const dark = toHsl(c.dark);
     pick("border", () => Math.random() < 0.4 ? "#000000" : hsl(dark.h, dark.s, Math.max(0, dark.l - rnd(0.12, 0.22))));
-    const page = document.getElementById("pageLight").checked;
-    pick("edge", () => hsl(dark.h, dark.s * 0.6, page ? 0.86 : 0.1)); // (its labels are the page's text colour)
+    const lightBoard = document.getElementById("pageLight").checked;
+    pick("edge", () => hsl(dark.h, dark.s * 0.6, lightBoard ? 0.86 : 0.1));
 
     // Boxes: dark boxes for bright pieces, or light boxes for deep ones. The two sides differ in hue and lightness.
     let darkBoxes = Math.random() < 0.5;
@@ -1013,7 +1013,7 @@ function exportCss() {
     const raw = document.getElementById("themeName").value.trim() || "Custom";
     const name = raw.replace(/["\\\n\r]|\*\//g, "");
     const { simple, byType } = mode();
-    const page = document.getElementById("pageLight").checked ? "light" : "dark";
+    const shade = document.getElementById("pageLight").checked ? "light" : "dark";
     const c = state.colours;
     const piece = (side, t) => byType ? c[side + t] : c[side + "Side"];
     const line = (v, value, note) => "    " + (v + ":").padEnd(30) + value + ";" + (note ? "  /* " + note + " */" : "");
@@ -1023,10 +1023,12 @@ function exportCss() {
         "   .qhess-theme stands for this theme: the game puts the theme's own selector in its place. */",
         ".qhess-theme {",
         line("--theme-name", '"' + name + '"', "its name, for this page"),
-        line("--theme-page", page, "the page around the board: dark or light"),
+        line("--theme-shade", shade, "a dark or a light board"),
         "",
         "    /* Squares */",
         ...["light", "dark", "border", "edge"].map(k => line(ENTRIES.find(e => e.key == k).var, c[k])),
+        line("--board-text-col", shade == "light" ? "#3f3f45" : "#d6d6d6"),
+        line("--board-ground-col", shade == "light" ? "#fafafa" : "#1a1a1a"),
         "",
         ...(simple ? [
             "    /* Pieces: White in outline, Black filled, no boxes */",
@@ -1126,7 +1128,7 @@ function importCss(css, fileName) {
     }
     const name = (values["--theme-name"] ?? values["--custom-theme-name"])?.replace(/^["']|["']$/g, "");
     if (found && name) { document.getElementById("themeName").value = name; }
-    if (found) { setToggles(simple, values["--theme-page"] == "light"); }
+    if (found) { setToggles(simple, (values["--theme-shade"] ?? values["--theme-page"]) == "light"); }
 
     const status = document.getElementById("importStatus");
     status.classList.toggle("warn", found < needed.length);
@@ -1166,7 +1168,7 @@ document.getElementById("generate").addEventListener("click", generate);
 document.getElementById("export").addEventListener("click", exportCss);
 document.getElementById("reset").addEventListener("click", () => { defaults(); setToggles(false, false); refresh(); });
 document.getElementById("themeName").addEventListener("input", () => refresh());
-// The style (Simple or Distinct) and Light page, part of the theme (see exportCss): set them and show them in the
+// The style (Simple or Distinct) and Light board, part of the theme (see exportCss): set them and show them in the
 // preview
 function setToggles(simple, pageLight) {
     document.getElementById(simple ? "simple" : "distinct").checked = true;

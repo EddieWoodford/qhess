@@ -30,7 +30,7 @@ setupModals();
 // Settings tab: what each switch does (settings.js). The themes are read from themes/ first.
 await loadThemes();
 drawThemePreview(dom.settings.themePreview);
-const theme = { page: "dark", board: "brown", pieces: "distinct" }; // as chosen (setupSettings sets each at once)
+const theme = { page: "dark", shade: "dark", board: "brown", pieces: "distinct" }; // as chosen (setupSettings sets each at once)
 const setTheme = part => value => {
 	theme[part] = value;
 	applyTheme(theme);
@@ -44,8 +44,9 @@ setupSettings({
 	showCoords: on => setCoordsShown(on),
 	// Against the computer: the bar and text under the board (computer-view.js; style.css 6.1)
 	showRating: on => document.body.classList.toggle("hide-rating", !on),
-	// The page around the board light or dark, the board's colours, and how the pieces are drawn (themes.js)
+	// The page around the board light or dark, the board light or dark, its colour, and how the pieces are drawn (themes.js)
 	page: setTheme("page"),
+	shade: setTheme("shade"),
 	board: setTheme("board"),
 	pieces: setTheme("pieces"),
 });

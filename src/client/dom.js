@@ -86,7 +86,8 @@ const dom = {
 		hintRequest: $("hintRequest"),    // ... and under them, an open request to change a multiplayer game's level
 		hintRequestText: $("hintRequestText"),
 		hintWithdraw: $("hintWithdraw"),
-		page: $("settingPage"),     // the theme's three choices (data-value: themes.js THEME_CHOICES)
+		page: $("settingPage"),     // the theme's choices (data-value: themes.js THEME_CHOICES)
+		shade: $("settingShade"),   // (the board's)
 		board: $("settingBoard"),
 		pieces: $("settingPieces"),
 		themePreview: $("themePreview"), // ... and under them, example squares (themes.js drawThemePreview)

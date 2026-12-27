@@ -519,8 +519,8 @@
                                 <button class="historyButton" id="hintWithdraw">Withdraw</button>
                             </div>
                         </div>
-                        <!-- The theme: three choices, each combination a file in themes/ (src/client/themes.js), and some
-                             squares drawn in it, as the panel can cover the board -->
+                        <!-- The theme: the page, and the board and pieces, whose every combination is a file in themes/ (src/client/themes.js), and
+                             some squares drawn in it, as the panel can cover the board -->
                         <div class="setting-choice">
                             <span class="setting-name">Theme</span>
                             <span class="setting-note">The colours of the page, the board and the pieces.</span>
@@ -532,8 +532,12 @@
                                 </div>
                             </div>
                             <div class="theme-choice">
-                                <span id="settingBoardName">Board</span>
-                                <div class="choice-buttons" id="settingBoard" role="group" aria-labelledby="settingBoardName">
+                                <span>Board</span>
+                                <div class="choice-buttons" id="settingShade" role="group" aria-label="Board, dark or light">
+                                    <button class="historyButton" data-value="dark" aria-pressed="false">Dark</button>
+                                    <button class="historyButton" data-value="light" aria-pressed="false">Light</button>
+                                </div>
+                                <div class="choice-buttons" id="settingBoard" role="group" aria-label="Board, grey or brown">
                                     <button class="historyButton" data-value="grey" aria-pressed="false">Grey</button>
                                     <button class="historyButton" data-value="brown" aria-pressed="false">Brown</button>
                                 </div>
@@ -549,7 +553,7 @@
                         </div>
                         <div class="button-row settings-buttons">
                             <button class="historyButton" id="settingsReset"
-                                    title="Put every setting back to how it started. The page follows the device's own light or dark setting again.">Reset to defaults</button>
+                                    title="Put every setting back to how it started. The page and board follow the device's own light or dark setting again.">Reset to defaults</button>
                         </div>
                     </div>
                 </div>

@@ -2,13 +2,15 @@
    .qhess-theme stands for this theme: the game (src/client/themes.js) puts the theme's own selector in its place. */
 .qhess-theme {
     --theme-name: "Dark Grey Simple";
-    --theme-page: dark;
+    --theme-shade: dark;
 
     /* Squares */
     --board-white-col: #5e6166;
     --board-black-col: #34373b;
     --board-square-border: #17181a;
-    --board-edge-col: #1b1c1f;             /* coordinate labels and corners */
+    --board-edge-col: #1b1c1f;             /* the frame, coordinates and corners */
+    --board-text-col: #d6d6d6;             /* the coordinates, and other text over the board */
+    --board-ground-col: #1a1a1a;           /* what the filled highlights are mixed with */
 
     /* Pieces */
     --white-K: var(--outline-K); --white-Q: var(--outline-Q); --white-R: var(--outline-R);

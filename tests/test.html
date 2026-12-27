@@ -96,7 +96,7 @@ const SETTINGS_CHECKS = {
 	"hint level: a multiplayer game plays at its creator's, changed if the opponent agrees": checkMultiplayerHintLevel,
 	"computer: plays its side, steps back to your turn, resumes, reloads, stops": checkComputerGame,
 	"every game is saved, and can be reviewed": checkSavedGames,
-	"settings: page, board and pieces pick the theme, and are remembered": checkThemeSettings,
+	"settings: page, the board's shade and colour, and pieces pick the theme, and are remembered": checkThemeSettings,
 	"side panel: the close button shows on every tab, and closes it": checkPanelClose,
 };
 
@@ -1072,23 +1072,31 @@ async function checkThemeSettings() {
 	const same = (what, win, theme) => {
 		const now = look(win);
 		expect(what + ": should be " + theme + ", is " + JSON.stringify(now),
-			now.theme == theme && now.pressed == theme && now.page == theme.split("-")[0]);
+			now.pressed == theme && now.page + "-" + now.theme == theme); // (page-shade-board-pieces)
 	};
 	const load = async settings => (await loadGame("game", false, false, "", settings)).win;
 	let win = await load({ theme: "dark-simple" });
-	same("The old Dark Simple", win, "dark-grey-simple");
+	same("The old Dark Simple", win, "dark-dark-grey-simple");
 	const squares = new Set([look(win).square]);
-	for (const [id, value, theme] of [["settingBoard", "brown", "dark-brown-simple"], ["settingPieces", "distinct", "dark-brown-distinct"],
-		["settingPage", "light", "light-brown-distinct"], ["settingBoard", "grey", "light-grey-distinct"]]) {
+	for (const [id, value, theme] of [["settingBoard", "brown", "dark-dark-brown-simple"], ["settingPieces", "distinct", "dark-dark-brown-distinct"],
+		["settingPage", "light", "light-dark-brown-distinct"], ["settingShade", "light", "light-light-brown-distinct"],
+		["settingPage", "dark", "dark-light-brown-distinct"], ["settingBoard", "grey", "dark-light-grey-distinct"]]) {
 		win.document.querySelector("#" + id + " [data-value=" + value + "]").click();
 		same(value, win, theme);
 		squares.add(look(win).square);
 	}
-	expect("Each page and board should have its own squares, are " + [...squares].join(" / "), squares.size == 4);
+	expect("Each shade and colour of board should have its own squares, are " + [...squares].join(" / "), squares.size == 4);
 	win = await load(JSON.parse(localStorage.getItem("qhess.settings")));
-	same("After a reload", win, "light-grey-distinct");
+	same("After a reload", win, "dark-light-grey-distinct");
+	win = await load({ page: "light", board: "grey" });
+	same("A page from before the board had its own shade", win, "light-light-grey-distinct");
+	win = await load({});
+	const device = win.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark", other = device == "light" ? "dark" : "light";
+	win.document.querySelector("#settingPage [data-value=" + other + "]").click();
+	win = await load(JSON.parse(localStorage.getItem("qhess.settings")));
+	same("Only the page chosen, after a reload", win, other + "-" + device + "-brown-distinct");
 	win.document.getElementById("settingsReset").click();
-	same("Reset", win, (win.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") + "-brown-distinct");
+	same("Reset", win, device + "-" + device + "-brown-distinct");
 	return problems;
 }
 

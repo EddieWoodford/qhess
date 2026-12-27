@@ -1,8 +1,9 @@
 "use strict";
 
 // The Settings tab: one switch (a checkbox in index.html) per setting, and a button to put them all back to default.
-// The theme is three settings, each chosen from buttons: the page (dark or light), the board and the pieces
-// (themes.js). Until the page is chosen it follows the device's own light / dark setting.
+// The theme is four settings, each chosen from buttons: the page (dark or light), the board's shade (dark or light)
+// and colour, and the pieces (themes.js). Until the page or shade is chosen it follows the device's own light / dark
+// setting.
 //
 // To add a setting: add its switch in index.html (see the comment there) and in dom.js settings, add it to
 // SETTINGS below, and give main.js setupSettings what to do when it changes.
@@ -17,9 +18,9 @@ import { HINT_LEVELS } from "../shared/protocol.js";
 // The device's own light / dark setting
 const lightQuery = window.matchMedia?.("(prefers-color-scheme: light)");
 
-// Whether the device asks for a light page
-function devicePrefersLight() {
-	return lightQuery?.matches ?? false;
+// Whether the device asks for light or dark
+function deviceShade() {
+	return lightQuery?.matches ? "light" : "dark";
 }
 
 // name: { default: its value (or a function giving it) when nothing is remembered, remember: whether to keep it
@@ -33,7 +34,8 @@ const SETTINGS = {
 	// How much the board shows before Submit. render.js drawSettings shows a multiplayer game's level instead.
 	hintLevel: { default: "captures", remember: true, choices: () => HINT_LEVELS },
 	// The theme (themes.js)
-	page: { default: () => devicePrefersLight() ? "light" : "dark", remember: true, choices: () => THEME_CHOICES.page },
+	page: { default: deviceShade, remember: true, choices: () => THEME_CHOICES.page },
+	shade: { default: deviceShade, remember: true, choices: () => THEME_CHOICES.shade },
 	board: { default: "brown", remember: true, choices: () => THEME_CHOICES.board },
 	pieces: { default: "distinct", remember: true, choices: () => THEME_CHOICES.pieces },
 };
@@ -57,10 +59,12 @@ function fromOldTheme(theme) {
 }
 
 // The remembered settings, as { name: value }. Empty if there are none, or the browser won't keep them.
+// A page without a shade is from when one choice was both (choosing a page now remembers the shade too: change).
 function loadRemembered() {
 	try {
 		const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") ?? {};
-		return { ...fromOldTheme(saved.theme), ...saved };
+		const settings = { ...fromOldTheme(saved.theme), ...saved };
+		return settings.page ? { shade: settings.page, ...settings } : settings;
 	} catch {
 		return {};
 	}
@@ -124,6 +128,7 @@ function holdSetting(name, value) {
 // The player changed a setting
 function change(name, value) {
 	if (SETTINGS[name].remember) {
+		if (name == "page") { remember("shade", shown("shade")); } // (see loadRemembered)
 		remember(name, value);
 	}
 	set(name, value);
@@ -146,15 +151,15 @@ function setupSettings(apply) {
 			input.addEventListener("change", () => change(name, input.checked));
 		}
 	}
-	// Until the page is chosen, it follows the device, even when the device changes while the page is open
+	// Until they are chosen, the page and the board's shade follow the device, even when it changes while the page is open
 	lightQuery?.addEventListener?.("change", () => {
-		if (!isRemembered("page")) {
-			set("page", defaultValue(SETTINGS.page));
+		for (const name of ["page", "shade"]) {
+			if (!isRemembered(name)) { set(name, deviceShade()); }
 		}
 	});
 }
 
-// Every setting back to its default, and nothing remembered, so the page follows the device again.
+// Every setting back to its default, and nothing remembered, so the page and board follow the device again.
 // A setting that can't be changed just now (Black's view in a multiplayer game) is left as it is.
 function resetSettings() {
 	try {

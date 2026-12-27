@@ -1,8 +1,9 @@
 "use strict";
 
-// The board themes: one CSS file in themes/ for each combination of the Settings tab's three choices, named
-// {page}-{board}-{pieces}.css. A theme sets the board's colours and how the pieces are drawn (style.css 1.1 lists
-// what it sets); the page choice also makes the page around the board light or dark (style.css 1).
+// The board themes: one CSS file in themes/ for each combination of the Settings tab's choices for the board and
+// pieces, named {shade}-{board}-{pieces}.css. A theme sets the board's colours and how the pieces are drawn
+// (style.css 1.1 lists what it sets). The page around the board is light or dark by a choice of its own (style.css
+// 1), so nothing on the board may take its colours from the page, nor the page from the board.
 //
 // To change a theme: make one with tools/theme-generator.html (Export) and save it over the file, or edit the file.
 
@@ -10,15 +11,16 @@ import { waveHTML } from "./glyphs.js";
 
 // The values of each choice
 const THEME_CHOICES = {
-	page: ["dark", "light"],     // the page, and whether the board's colours are dark or light
+	page: ["dark", "light"],
+	shade: ["dark", "light"], // the board's
 	board: ["grey", "brown"],
 	pieces: ["simple", "distinct"], // one colour per side, or one per type on a box per side
 };
 
-const themeId = (page, board, pieces) => page + "-" + board + "-" + pieces;
+const themeId = (shade, board, pieces) => shade + "-" + board + "-" + pieces;
 
-const THEME_IDS = THEME_CHOICES.page.flatMap(page => THEME_CHOICES.board.flatMap(board =>
-	THEME_CHOICES.pieces.map(pieces => themeId(page, board, pieces))));
+const THEME_IDS = THEME_CHOICES.shade.flatMap(shade => THEME_CHOICES.board.flatMap(board =>
+	THEME_CHOICES.pieces.map(pieces => themeId(shade, board, pieces))));
 
 // Read every theme file and add its CSS to the page, each under [data-board-theme="{id}"] in place of the file's
 // .qhess-theme, so the page shows whichever theme its attribute names.
@@ -38,9 +40,9 @@ async function loadThemes() {
 }
 
 // Show the theme for these choices
-function applyTheme({ page, board, pieces }) {
+function applyTheme({ page, shade, board, pieces }) {
 	document.documentElement.dataset.theme = page;
-	document.documentElement.dataset.boardTheme = themeId(page, board, pieces);
+	document.documentElement.dataset.boardTheme = themeId(shade, board, pieces);
 }
 
 // The Settings tab's example of the theme shown: a light square with a White bishop, a dark one with a Black piece
