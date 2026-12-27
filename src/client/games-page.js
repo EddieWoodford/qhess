@@ -93,9 +93,10 @@ async function drawMine() {
 
 /** @param {MyGame} game */
 function describeMine(game) {
-	if (game.kind != "online") { return describe(game); }
+	const rating = game.rating ? ["rating " + Math.round(game.rating.before) + " → " + Math.round(game.rating.after)] : [];
+	if (game.kind != "online") { return [describe(game), ...rating].join(" · "); }
 	const opponent = game.opponent === null ? "someone not signed in" : game.opponent || "a deleted player";
-	return [COLORS[game.side ?? "w"] + " against " + opponent, movesPlayed(game), outcome(game)].join(" · ");
+	return [COLORS[game.side ?? "w"] + " against " + opponent, movesPlayed(game), outcome(game), ...rating].join(" · ");
 }
 
 /** @param {{ plyCount: number }} game */
@@ -129,7 +130,9 @@ function plyLabel(i) {
 function outcome(game) {
 	if (game.result == "stalemate") { return "Draw by stalemate"; }
 	if (!game.winner) { return "Unfinished"; }
-	return COLORS[game.winner] + " won by " + (game.result == "resigned" ? "surrender" : "checkmate");
+	const loser = COLORS[game.winner == "w" ? "b" : "w"];
+	return COLORS[game.winner] + " won" + ({ resigned: " by surrender", checkmate: " by checkmate", left: ": " + loser + " left",
+		away: ": " + loser + " was disconnected", time: ": " + loser + " ran out of time" }[game.result ?? ""] ?? "");
 }
 
 filterBox.addEventListener("change", draw);

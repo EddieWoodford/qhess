@@ -47,6 +47,9 @@ const dom = {
 		levelNotes: $("cpLevelNotes"),
 		status: $("cpStatus"),
 		play: /** @type {HTMLButtonElement} */ ($("cpPlay")),
+		ratedChoice: $("cpRatedChoice"),
+		rated: /** @type {HTMLInputElement} */ ($("cpRated")),
+		ratedNote: $("cpRatedNote"),
 		leave: $("cpLeave"),
 		tabTitle: $("cpTabTitle"),
 		bar: $("cpBar"),       // beside the board: who is ahead
@@ -55,6 +58,7 @@ const dom = {
 
 	// Multiplayer tab (multiplayer-view.js), and the line above the prompt in a multiplayer game
 	mpBadge: $("mpBadge"),
+	turnTime: $("turnTime"),
 	mp: {
 		start: $("mpStart"),
 		game: $("mpGame"),
@@ -70,6 +74,12 @@ const dom = {
 		joinError: $("mpJoinError"),
 		message: $("mpMessage"),
 		color: $("mpColor"),
+		codeLabel: $("mpCodeLabel"),
+		ratedChoice: $("mpRatedChoice"),
+		rated: /** @type {HTMLInputElement} */ ($("mpRated")),
+		ratedNote: $("mpRatedNote"),
+		time: $("mpTime"),
+		leave: $("mpLeave"),
 		opponent: $("mpOpponent"),
 		connection: $("mpConnection"),
 		endedText: $("mpEndedText"),

@@ -1240,6 +1240,12 @@ p.mp-problem {
     margin: 0;
 }
 
+.rated-choice[hidden],
+.mp-code[hidden],
+.mp-code-label[hidden] {
+    display: none;
+}
+
 .ac-services {
     display: flex;
     flex-direction: column;

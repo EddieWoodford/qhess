@@ -6,9 +6,13 @@
 //     id:        the game's id in the archive (archive.js)
 //     code:      "TIGER-42"
 //     createdAt, updatedAt:   milliseconds since 1970
-//     seats:     { w: { token } | null, b: { token } | null }   who holds each colour
+//     seats:     { w: { token, user } | null, b: { token, user } | null }   who holds each colour. user: a signed-in
+//                player's id (users.js), or null
 //     joinedColor: "w" | "b" | null   the seat the second player joined (rooms.js retakableSeat)
 //     hintLevel: "none" | "collapses" | "moves" | "captures"   the creator's Hint Level, for both players
+//     rated:     whether it changes the players' ratings
+//     bot:       null, or for a rated game against the computer { color, level, seed, engine } (bots.js)
+//     result:    null, or how a rated game ended (protocol.js "result")
 //     moves:     [ move, ... ]   every accepted move, in order (see src/shared/protocol.js)
 //   }
 // The game position is never stored: it is rebuilt by replaying the moves through the engine.

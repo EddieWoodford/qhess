@@ -90,7 +90,7 @@ const STEPS = {
 		button2: null,
 	},
 	waitOpponent: {
-		prompt: ctx => ctx.multiplayer?.opponent == "disconnected" ? "Opponent disconnected, waiting for them to come back" : "Waiting for your opponent",
+		prompt: ctx => ctx.multiplayer?.bot ? "The computer is thinking…" : ctx.multiplayer?.opponent == "disconnected" ? "Opponent disconnected, waiting for them to come back" : "Waiting for your opponent",
 		button1: null,
 		button2: null,
 	},
@@ -118,7 +118,7 @@ const STEPS = {
 const REPLAY = { button1: "Resume from here", button2: "Back to game" };
 // ... and in a multiplayer game, where resuming from an earlier position asks the opponent first (once there is one)
 const REPLAY_MULTIPLAYER = {
-	button1: ctx => ctx.multiplayer?.phase == "playing" && ctx.multiplayer.opponent != "waiting" ? "Resume from here" : null,
+	button1: ctx => ctx.multiplayer?.phase == "playing" && ctx.multiplayer.opponent != "waiting" && !ctx.multiplayer.rated ? "Resume from here" : null,
 	button2: "Back to game",
 };
 
@@ -228,7 +228,7 @@ function drawStatus(view) {
 
 	let heading = promptHeading(game, ctx.checks);
 	if (view.multiplayer?.color && view.replayNumber == -1) {
-		heading += game.turnColor == view.multiplayer.color ? " (you)" : " (opponent)";
+		heading += game.turnColor == view.multiplayer.color ? " (you)" : view.multiplayer.bot ? " (computer)" : " (opponent)";
 	} else if (view.computer && view.replayNumber == -1) {
 		heading += game.turnColor == view.computer.color ? " (you)" : " (computer)";
 	}
@@ -262,6 +262,14 @@ function drawStatus(view) {
 	drawGameOver(view);
 }
 
+// What a rated game did to the player's rating: "Your rating: 1000 → 1021", or "" if it isn't over
+/** @param {any} mp  controller.js ui.multiplayer */
+function ratingText(mp) {
+	if (!mp?.result) { return ""; }
+	const change = mp.result.ratings?.[mp.color];
+	return change ? "Your rating: " + Math.round(change.before) + " → " + Math.round(change.after) : "This game didn't change your rating";
+}
+
 // The banner over the board when the game has ended (style.css 7.6). It isn't shown while stepping through the
 // history, and once clicked away it stays away until the game changes.
 /** @type {string | null | undefined} */
@@ -282,6 +290,8 @@ function drawGameOver(view) {
 	dom.gameOver.classList.toggle("draw", !won);
 	dom.gameOverTitle.textContent = game.result == "resigned" ? "Surrender" : won ? "Checkmate" : "Draw";
 	dom.gameOverDetail.textContent = won ? (game.turnColor == "w" ? "Black" : "White") + " wins" : "Stalemate";
+	const rating = ratingText(view.multiplayer);
+	if (rating) { dom.gameOverDetail.textContent += ". " + rating; }
 }
 
 // The line above the prompt in a multiplayer game: the code, your colour, and how the connections are. Against the
@@ -301,9 +311,12 @@ function drawMultiplayerBadge(mp, cp, review) {
 		return;
 	}
 	if (!mp) { return; }
-	const parts = ["Multiplayer"];
-	if (mp.code) { parts.push(mp.code); }
+	const parts = [mp.rated ? "Rated" : "Multiplayer"];
+	if (mp.code && mp.opponent == "waiting") { parts.push(mp.code); }
 	if (mp.color) { parts.push("you are " + (mp.color == "w" ? "White" : "Black")); }
+	const opponent = mp.color && mp.players[mp.color == "w" ? "b" : "w"];
+	if (opponent) { parts.push("against " + opponent.name + " (" + opponent.rating + ")"); }
+	if (mp.code && mp.opponent != "waiting" && !mp.bot) { parts.push(mp.code); }
 	let problem = "";
 	if (mp.phase == "playing") {
 		if (mp.connection == "reconnecting") {
@@ -322,4 +335,4 @@ function drawMultiplayerBadge(mp, cp, review) {
 	badge.classList.toggle("mp-badge-problem", problem !== "");
 }
 
-export { drawStatus, HINT_NAMES };
+export { drawStatus, ratingText, HINT_NAMES };

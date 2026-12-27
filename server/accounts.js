@@ -26,6 +26,7 @@ import { UserStore, DELETED, SESSION_MS } from "./users.js";
 import { readJson, readCookie, isFromThisComputer, TOO_LARGE } from "./http.js";
 import { Limit, addressOf } from "./limits.js";
 import { SignInServices } from "./oidc.js";
+import { Ratings } from "./ratings.js";
 
 /** @typedef {import("node:http").IncomingMessage} Request */
 /** @typedef {import("node:http").ServerResponse} Response */
@@ -80,6 +81,7 @@ class Accounts {
 		this.log = log;
 		this.beforeDelete = beforeDelete;
 		this.users = new UserStore(archive);
+		this.ratings = new Ratings(this.users);
 		this.external = new SignInServices(config.services ?? {});
 		this.requests = new Limit(REQUESTS_A_MINUTE);
 		this.origins = [config.serverUrl, config.pageUrl].flatMap(url => url ? [new URL(url).origin] : []);
@@ -261,11 +263,12 @@ class Accounts {
 	}
 
 	// A user's games for their own page: with the opponent's name ("" if they have deleted their account, null if
-	// they weren't signed in)
+	// they weren't signed in), and what a rated one did to the user's rating
 	/** @param {string} userId */
 	gamesOf(userId) {
 		return this.archive.gamesOf(userId).map(game => ({
 			...game,
+			rating: this.ratings.changeOf(game.id, game.side ?? game.color),
 			opponent: game.opponent === null ? null : game.opponent == DELETED ? "" : this.users.get(game.opponent)?.name ?? "",
 		}));
 	}

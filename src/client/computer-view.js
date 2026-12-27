@@ -40,6 +40,7 @@ function drawComputer(view) {
 	els.game.hidden = cp === null;
 	els.tabTitle.classList.toggle("mp-live", cp !== null);
 	els.play.disabled = view.multiplayer !== null; // (leave the multiplayer game first)
+	els.ratedNote.hidden = !view.multiplayer?.bot;
 	els.bar.hidden = els.search.hidden = cp === null || view.tour;
 	if (cp === null) { return; }
 	els.color.textContent = COLOR_NAMES[cp.color];

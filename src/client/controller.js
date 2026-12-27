@@ -57,6 +57,7 @@ import { LocalSession } from "./session.js";
 import { SocketSession, savedSeat } from "./socket-session.js";
 import { ComputerSession } from "./computer-session.js";
 import { GAME_PARAM, MOVE_PARAM, moveShown, pliesToShow } from "./join-link.js";
+import { loadAccount } from "./account.js";
 import { startNewGame, saveGame, savedId, reviewLog, readGames } from "./game-log.js";
 
 /**
@@ -1084,8 +1085,9 @@ function exitReplay() {
 // Multiplayer
 ////////////////////////////////
 
-// Start a multiplayer game. request: { create: "w" | "b" | "random" }, { join: code } or
-// { resume: { code, token } } (see SocketSession start)
+// Start a multiplayer game. request: { create: "w" | "b" | "random", rated, level }, { join: code } or
+// { resume: { code, token } } (see SocketSession start). A rated game against the computer (level) is one too: the
+// computer plays on the server.
 function startMultiplayer(request, options = {}) {
 	if (ui.multiplayer !== null) {
 		if (ui.multiplayer.phase == "playing" || ui.multiplayer.phase == "connecting") { return; }
@@ -1139,6 +1141,7 @@ function multiplayerEvent(s, event) {
 		debugPrint(event.message);
 		if (event.fatal) { message = event.message; }
 	}
+	if (event.type == "result") { loadAccount(); } // (the rating has changed)
 	const wasColor = ui.multiplayer?.color;
 	ui.multiplayer = { ...s.info(), message };
 	if (s.color && s.color != wasColor) {

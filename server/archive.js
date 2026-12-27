@@ -110,6 +110,12 @@ class GameArchive {
 		return add(randomUUID(), known.root_id, parent.row.id, shared);
 	}
 
+	// A game ended some other way than by a move (protocol.js RESULT)
+	/** @param {string} id @param {{ result: string, winner: string }} end */
+	finish(id, { result, winner }) {
+		this.db.prepare("UPDATE games SET result = ?, winner = ?, updated_at = ? WHERE id = ? AND result IS NULL").run(result, winner, this.now(), id);
+	}
+
 	pagesUsed() {
 		const pragma = (/** @type {string} */ name) => Number(Object.values(this.db.prepare("PRAGMA " + name).get() ?? {})[0]);
 		return pragma("page_count") - pragma("freelist_count");

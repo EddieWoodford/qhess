@@ -16,6 +16,7 @@ import { codeFromUrl, urlWithoutJoin, networkHost, gameLink, GAME_PARAM } from "
 import { setNetworkHost } from "./multiplayer-view.js";
 import { drawLevelChoice, chosenLevel } from "./computer-view.js";
 import { setupAccount } from "./account-view.js";
+import { onAccount } from "./account.js";
 
 // Opened from GitHub Pages: start the hosted multiplayer server waking now, so it's ready sooner
 wakeServer();
@@ -172,11 +173,20 @@ onClick("settingsReset", () => resetSettings());
 // Rules dialog (modals.js opens it from the Info tab)
 onClick("rulesClose", () => hideModal("rules"));
 
+// A rated game can be chosen, in the Computer and Multiplayer tabs, while signed in
+const rated = els => !els.ratedChoice.hidden && els.rated.checked;
+onAccount(({ user }) => { dom.cp.ratedChoice.hidden = dom.mp.ratedChoice.hidden = user === null; });
+
 // Computer tab
 onClick("cpPlay", () => {
 	tour.stop();
 	const value = name => /** @type {HTMLInputElement | null} */ (document.querySelector("input[name=" + name + "]:checked"))?.value;
-	game.startComputer({ color: value("cpColor") ?? "random", level: chosenLevel() });
+	const color = value("cpColor") ?? "random";
+	if (rated(dom.cp)) {
+		game.startMultiplayer({ create: color, rated: true, level: chosenLevel() });
+	} else {
+		game.startComputer({ color, level: chosenLevel() });
+	}
 	setPanelOpen(false); // (to the board)
 });
 dom.cp.slider.addEventListener("input", drawLevelChoice);
@@ -200,7 +210,7 @@ if (setupAccount()) { setPanelOpen(true); }
 onClick("mpCreate", () => {
 	tour.stop();
 	const color = /** @type {HTMLInputElement | null} */ (document.querySelector("input[name=mpColor]:checked"))?.value ?? "random";
-	game.startMultiplayer({ create: color });
+	game.startMultiplayer({ create: color, rated: rated(dom.mp) });
 });
 function joinFromInput() {
 	const input = dom.mp.codeInput;
@@ -241,7 +251,15 @@ onClick("mpShareLink", () => {
 const knownNetworkHost = networkHost();
 knownNetworkHost.then(setNetworkHost);
 onClick("mpLeave", () => {
-	showChoice({ text: "Leave this game? It ends the game for your opponent too.", yes: "Leave game", no: "Stay" },
+	const mp = game.ui.multiplayer;
+	const over = mp?.rated && mp.result;
+	if (over || mp?.bot && mp.phase != "playing") {
+		game.leaveMultiplayer();
+		return;
+	}
+	const losing = mp?.rated && mp.opponent != "waiting";
+	showChoice({ text: losing ? "Leave this game? It is rated, so once both sides have moved, leaving loses it."
+		: "Leave this game? It ends the game for your opponent too.", yes: "Leave game", no: "Stay" },
 		leave => {
 			if (leave) { game.leaveMultiplayer(); }
 		});

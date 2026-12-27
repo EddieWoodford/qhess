@@ -254,6 +254,8 @@
                 <div class="status-text">
                     <!-- multiplayer only: the game code, your colour and the connections -->
                     <div class="mp-badge" id="mpBadge" hidden></div>
+                    <!-- a rated game's turn is running out (src/client/multiplayer-view.js) -->
+                    <div class="mp-badge mp-badge-problem" id="turnTime" hidden></div>
                     <div class="prompt" id="prompt"></div>
                     <div class="staged" id="thismove"></div>
                 </div>
@@ -362,6 +364,15 @@
                                 <div class="level-name" id="cpLevelName" aria-hidden="true"></div>
                             </div>
                             <ul class="mp-note level-notes" id="cpLevelNotes"></ul>
+                            <label class="setting rated-choice" id="cpRatedChoice" hidden>
+                                <span class="setting-text">
+                                    <span class="setting-name">Rated game</span>
+                                    <span class="setting-note">Changes your rating. You can't take moves back, and stopping loses the game.</span>
+                                </span>
+                                <input class="switch" id="cpRated" type="checkbox" role="switch">
+                            </label>
+                            <p class="mp-note" id="cpRatedNote" hidden>You're playing a rated game against the computer: see the
+                                Multiplayer tab.</p>
                             <div class="button-row">
                                 <button class="historyButton" id="cpPlay">Play the computer</button>
                             </div>
@@ -404,6 +415,13 @@
                                 <label><input type="radio" name="mpColor" value="b"> Black</label>
                                 <label><input type="radio" name="mpColor" value="random" checked> Random</label>
                             </div>
+                            <label class="setting rated-choice" id="mpRatedChoice" hidden>
+                                <span class="setting-text">
+                                    <span class="setting-name">Rated game</span>
+                                    <span class="setting-note">Changes both players' ratings. Your friend must sign in too.</span>
+                                </span>
+                                <input class="switch" id="mpRated" type="checkbox" role="switch">
+                            </label>
                             <div class="button-row">
                                 <button class="historyButton" id="mpCreate">Create game</button>
                             </div>
@@ -419,7 +437,7 @@
 
                         <!-- in a game (or connecting to one) -->
                         <div class="mp-section" id="mpGame" hidden>
-                            <div class="mp-code-label">Game code</div>
+                            <div class="mp-code-label" id="mpCodeLabel">Game code</div>
                             <div class="mp-code" id="mpCode"></div>
                             <p class="mp-note" id="mpMessage"></p>
                             <!-- three ways for a friend to join: read out the code, send the link, scan the QR code.
@@ -438,6 +456,10 @@
                                 <dt>Opponent</dt><dd id="mpOpponent"></dd>
                                 <dt>Connection</dt><dd id="mpConnection"></dd>
                             </dl>
+                            <p class="mp-note" id="mpTime" hidden></p>
+                            <p class="mp-note" id="mpRatedNote" hidden>This game is rated. It can't be rewound. Leaving loses it, as does
+                                taking over 15 minutes for a turn, or being disconnected for 5. It counts once both sides have
+                                moved.</p>
                             <div class="button-row">
                                 <button class="historyButton" id="mpLeave">Leave game</button>
                             </div>

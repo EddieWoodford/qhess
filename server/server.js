@@ -22,6 +22,8 @@ import { GameServer } from "./rooms.js";
 import { GameArchive, openArchive } from "./archive.js";
 import { SqliteGameStore } from "./store.js";
 import { gamesApi, GAMES_PATH } from "./games-api.js";
+import { Ratings } from "./ratings.js";
+import { Bots, engineVersion } from "./bots.js";
 import { Accounts, accountsConfig, ACCOUNT_PATH, NO_ACCOUNTS } from "./accounts.js";
 import { isFromThisComputer } from "./http.js";
 import { SOCKET_PATH } from "../src/shared/protocol.js";
@@ -168,9 +170,13 @@ async function writeSnapshots(req, res, rel, full) {
 async function startServer(options = {}) {
 	const log = options.log ?? (() => {});
 	const archive = options.archive ?? new GameArchive();
-	const gameServer = new GameServer({ store: new SqliteGameStore(archive), ...options, archive, log });
+	const accounts = options.accounts ? new Accounts({ archive, config: options.accounts, log,
+		beforeDelete: userId => gameServer.forgetUser(userId) }) : null;
+	const bots = accounts ? new Bots() : null;
+	// (rated games need players who sign in)
+	const rated = accounts ? { users: accounts.users, ratings: new Ratings(accounts.users), bots, engine: engineVersion() } : {};
+	const gameServer = new GameServer({ store: new SqliteGameStore(archive), ...rated, ...options, archive, log });
 	await gameServer.restore();
-	const accounts = options.accounts ? new Accounts({ archive, config: options.accounts, log }) : null;
 	const games = gamesApi({ archive, accounts, log });
 	const account = async (req, res) => {
 		if (accounts) { return accounts.handle(req, res); }
@@ -192,7 +198,7 @@ async function startServer(options = {}) {
 	// The websocket server repeats the HTTP server's errors (such as a port that can't be used); those are
 	// handled where the HTTP server starts listening, below
 	wss.on("error", () => {});
-	wss.on("connection", ws => {
+	wss.on("connection", (ws, req) => {
 		const conn = {
 			send(message) {
 				if (ws.readyState == ws.OPEN) { ws.send(JSON.stringify(message)); }
@@ -200,6 +206,7 @@ async function startServer(options = {}) {
 			close() {
 				ws.close(4000, "replaced");
 			},
+			user: () => accounts?.userOf(req) ?? null,
 		};
 		alive.add(ws);
 		ws.on("pong", () => { alive.add(ws); });
@@ -228,6 +235,7 @@ async function startServer(options = {}) {
 			// Couldn't start (e.g. the port is taken): tidy up so another port can be tried
 			clearInterval(heartbeat);
 			gameServer.close();
+			bots?.close();
 			wss.close();
 			reject(err);
 		});
@@ -241,6 +249,7 @@ async function startServer(options = {}) {
 				close() {
 					clearInterval(heartbeat);
 					gameServer.close();
+					bots?.close();
 					for (const ws of wss.clients) { ws.terminate(); }
 					wss.close();
 					const closed = new Promise(done => httpServer.close(() => done(undefined)));

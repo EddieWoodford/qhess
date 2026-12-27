@@ -76,7 +76,7 @@ function drawSettings(view) {
 	// and the request shows under the buttons, with Withdraw for this player's own.
 	const mp = view.multiplayer;
 	const request = mp?.hintRequest ?? null;
-	const locked = view.tour || (mp !== null && (mp.phase != "playing" || mp.connection != "connected"));
+	const locked = view.tour || (mp !== null && (mp.phase != "playing" || mp.connection != "connected" || (mp.rated && mp.opponent != "waiting")));
 	for (const button of /** @type {NodeListOf<HTMLButtonElement>} */ (dom.settings.hintLevel.querySelectorAll("[data-value]"))) {
 		button.disabled = locked;
 		button.setAttribute("aria-pressed", String(button.dataset.value == view.hintLevel));

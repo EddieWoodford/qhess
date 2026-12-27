@@ -1,15 +1,23 @@
 // Runs the browser regression tests (tests/test.html) headless, for CI and `npm run test:browser`: starts the
 // Qhess server on a free port, opens the page in Chromium (Playwright), presses Run tests and waits for the
 // result. Prints each test that didn't pass, and exits with 1 if any didn't (or the page threw).
+// Meanwhile, signing in and rated games are checked in pages of their own (accounts.js; with --shots <folder>, it keeps
+// screenshots there).
 
 import { chromium } from "playwright";
 import { startServer } from "../../server/server.js";
+import { checkAccounts } from "./accounts.js";
 
 const TIMEOUT_MS = 5 * 60 * 1000;
 
 const server = await startServer({ port: 0, host: "127.0.0.1" });
 const browser = await chromium.launch();
 let failed = true;
+const shots = process.argv.indexOf("--shots");
+const accounts = checkAccounts(browser, shots > -1 ? process.argv[shots + 1] : null).then(() => true, err => {
+	console.log("FAIL  accounts and rated games: " + (err?.stack ?? err));
+	return false;
+});
 try {
 	const page = await browser.newPage();
 	/** @type {string[]} */
@@ -27,7 +35,9 @@ try {
 	for (const problem of problems) { console.log("FAIL  " + problem); }
 	for (const message of pageErrors) { console.log("PAGE ERROR  " + message); }
 	console.log(passed + " / " + total + " browser tests passed");
-	failed = passed !== total || pageErrors.length > 0;
+	const accountsPassed = await accounts;
+	console.log("Accounts and rated games " + (accountsPassed ? "passed" : "FAILED"));
+	failed = passed !== total || pageErrors.length > 0 || !accountsPassed;
 } finally {
 	await browser.close();
 	await server.close();

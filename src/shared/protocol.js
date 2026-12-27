@@ -12,6 +12,8 @@
 //   { type: "create", color: "w" | "b" | "random", hintLevel }
 //                                                     start a game; the server picks a join code. hintLevel: one of
 //                                                     HINT_LEVELS, the hints both players get (default "captures")
+//   { type: "create", color, hintLevel, rated: true, level }   ... a rated game (below), against whoever joins, or
+//                                                     with level (search.js LEVELS), the computer
 //   { type: "join", code }                            take the free seat in a game
 //   { type: "resume", code, token }                   come back to your seat after a disconnect
 //   { type: "move", seq, move }                       play a turn. seq = the number of moves played before it,
@@ -28,13 +30,24 @@
 //   { type: "leave" }                                 leave the game (the other player is told)
 //   { type: "ping" }                                  keep-alive; the server answers "pong"
 //
+// A rated game changes its players' Elo ratings (server/ratings.js). Both must be signed in, and be different people, or
+// one is the computer, which plays on the server. It can't be rewound, and its hint level is fixed once both are there.
+// Leaving loses it, as does being disconnected or taking over a turn for too long (rooms.js awayMs, turnMs); but nothing counts
+// until each side has played a move after Black's move 0 (RATED_PLIES).
+//
 // Server -> browser
-//   { type: "welcome", id, code, token, color, moves, opponent, hintLevel }
+//   { type: "welcome", id, code, token, color, moves, opponent, hintLevel, rated, bot, players, turnLeft }
 //                     you're in the game (after create, join or resume). id: the game's among the saved ones
 //                     (server/archive.js), for a link to it. token is your seat's secret: keep it
 //                     to resume. moves: every move so far. opponent: one of OPPONENT below. hintLevel: the hint
-//                     level the creator chose (HINT_LEVELS), which both players play at.
-//   { type: "move", seq, move, color, hash }
+//                     level the creator chose (HINT_LEVELS), which both players play at. bot: the computer's level,
+//                     or null. players: see below. turnLeft: rated games: how long the side to move has left, in ms
+//                     (null: no limit, or not started)
+//   { type: "players", players, turnLeft }   who is playing: { w, b }, each { name, rating }, or null if they aren't signed in (or
+//                     nobody is there yet)
+//   { type: "result", winner, reason, ratings }   a rated game is over (RESULT; winner null: a draw). ratings: each side's
+//                     { before, after }, or null if it doesn't count. When nobody can play on, "ended" follows.
+//   { type: "move", seq, move, color, hash, turnLeft }
 //                     move number seq was played by color. Also the answer to your own move. hash is the
 //                     server's positionHash (src/engine/position-hash.js) after it, to catch copies that differ.
 //   { type: "rejected", seq, error }   your move wasn't accepted (the game is unchanged)
@@ -59,7 +72,11 @@
  * @typedef {{ notAKing: Square | null, from: Square | null, to: Square | null, enPassant: boolean,
  *   promotion: boolean, castle: boolean, pcKing: Square | null, pcAttackers: Square[], resign: boolean }} Move
  *
- * @typedef {{ type: "create", color: Color | "random", hintLevel: HintLevel }
+ * @typedef {{ name: string, rating: number }} PlayerInfo
+ * @typedef {{ w: PlayerInfo | null, b: PlayerInfo | null }} Players
+ * @typedef {{ before: number, after: number }} RatingChange
+ *
+ * @typedef {{ type: "create", color: Color | "random", hintLevel: HintLevel, rated?: boolean, level?: string }
  *   | { type: "join", code: string }
  *   | { type: "resume", code: string, token: string }
  *   | { type: "move", seq: number, move: Move }
@@ -69,8 +86,10 @@
  *   | { type: "hintLevel", level: HintLevel }} ClientMessage
  *
  * @typedef {{ type: "welcome", id: string, code: string, token: string, color: Color, moves: Move[], opponent: string,
- *     hintLevel: HintLevel }
- *   | { type: "move", seq: number, move: Move, color: Color, hash: string }
+ *     hintLevel: HintLevel, rated: boolean, bot: string | null, players: Players, turnLeft: number | null }
+ *   | { type: "players", players: Players, turnLeft: number | null }
+ *   | { type: "result", winner: Color | null, reason: string, ratings: { w: RatingChange, b: RatingChange } | null }
+ *   | { type: "move", seq: number, move: Move, color: Color, hash: string, turnLeft: number | null }
  *   | { type: "rejected", seq: number, error: string }
  *   | { type: "sync", moves: Move[] }
  *   | { type: "rewind", keep: number, by: Color }
@@ -99,7 +118,19 @@ const OPPONENT = {
 const ENDED = {
 	OPPONENT_LEFT: "opponent_left",
 	EXPIRED: "expired",           // nobody was connected for too long
+	RESULT: "result",             // a rated game was decided without a last move: "result" said how
+	NOT_COUNTED: "not_counted",   // a rated game stopped before both sides had moved, or by no fault of theirs
 };
+
+// result reason: the engine's own (state.result), or
+const RESULT = {
+	LEFT: "left",                 // the loser left
+	AWAY: "away",                 // ... was disconnected for too long
+	TIME: "time",                 // ... took too long over a turn
+};
+
+// A rated game counts once this many plies have been played: Black's move 0, then a move each
+const RATED_PLIES = 3;
 
 // rewindEnded result
 const REWIND = {
@@ -131,6 +162,7 @@ const ERRORS = {
 	BAD_TOKEN: "bad_token",
 	NOT_IN_GAME: "not_in_game",
 	REPLACED: "replaced",         // your seat was resumed from another tab or device
+	NOT_RATED: "not_rated",       // you can't play this rated game (the message says why)
 };
 
 // Join codes look like "TIGER-42": a short word and two digits, easy to read out and type.
@@ -142,4 +174,4 @@ function normalizeCode(text) {
 	return m ? m[1] + "-" + m[2] : null;
 }
 
-export { PROTOCOL_VERSION, SOCKET_PATH, OPPONENT, ENDED, REWIND, ERRORS, HINT_LEVELS, HINT_CHANGE, normalizeCode };
+export { PROTOCOL_VERSION, SOCKET_PATH, OPPONENT, ENDED, RESULT, RATED_PLIES, REWIND, ERRORS, HINT_LEVELS, HINT_CHANGE, normalizeCode };

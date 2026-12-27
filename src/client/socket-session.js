@@ -14,7 +14,7 @@
 // The seat is remembered in sessionStorage too, so reloading the page goes back into the game.
 //
 // Besides the LocalSession interface:
-//   start({ create: "w" | "b" | "random", hintLevel })  or  start({ join: code })  or  start({ resume: { code, token } })
+//   start({ create: "w" | "b" | "random", hintLevel, rated, level })  or  start({ join: code })  or  start({ resume: { code, token } })
 //   leave()               leave the game (the opponent is told) and close the connection
 //   requestRewind(keep)   ask the opponent to take the game back to its first keep moves; { ok } or { ok: false, error }
 //   answerRewind(agree)   answer the opponent's rewind request
@@ -25,6 +25,7 @@
 //   cancelHintLevel()     withdraw this player's hint level request
 //   onEvent(listener)     listener(event) for what the page should show:
 //                           { type: "status" }    something in info() changed
+//                           { type: "result" }    a rated game is over: see info().result
 //                           { type: "error", message, fatal }  fatal: the session is over (see info().phase)
 //                           { type: "rewindAsked", keep, mine }  a rewind request was made (mine: by this player)
 //                           { type: "rewindEnded", result, mine }  ... and is over (protocol.js REWIND); on
@@ -32,7 +33,12 @@
 //                           { type: "hintLevelEnded", result, mine, level }  a hint level request is over
 //                                                 (protocol.js HINT_CHANGE); on "agreed" info().hintLevel is level
 //   info()                { phase, code, color, opponent, connection, pending, serverStarting, rewind, hintLevel,
-//                           hintRequest }
+//                           hintRequest, rated, bot, players, result, turnEnds }
+//                           rated:      whether it changes the players' ratings; bot: the computer's level, or null
+//                           players:    { w, b }, each { name, rating } or null (protocol.js "players")
+//                           result:     how a rated game ended, with { mine }: "won", "lost" or "drawn" (protocol.js
+//                                       "result"), or null
+//                           turnEnds:   when the side to move in a rated game runs out of time (Date.now()), or null
 //                           hintLevel:  the game's hint level (protocol.js HINT_LEVELS), null until in the game
 //                           phase:      "connecting" (first connection, or creating/joining), "playing",
 //                                       "ended" (the game is over or couldn't be joined), "left"
@@ -49,7 +55,7 @@
 import { createInitialState, cloneState } from "../engine/state.js";
 import { applyMove } from "../engine/game.js";
 import { positionHash } from "../engine/position-hash.js";
-import { ERRORS, REWIND, HINT_CHANGE } from "../shared/protocol.js";
+import { ENDED, RESULT, ERRORS, REWIND, HINT_CHANGE } from "../shared/protocol.js";
 import { socketUrl, usesHostedServer } from "./server-address.js";
 
 const STORAGE_KEY = "qhess.multiplayer";
@@ -108,6 +114,15 @@ class SocketSession {
 		this.code = null;
 		this.token = null;
 		this.color = null;
+		this.rated = false;
+		/** @type {string | null} */
+		this.bot = null;
+		/** @type {import("../shared/protocol.js").Players} */
+		this.players = { w: null, b: null };
+		/** @type {{ winner: "w" | "b" | null, reason: string, ratings: any } | null} */
+		this.result = null;
+		/** @type {number | null} */
+		this.turnEnds = null;
 		this.hintLevel = null;   // the game's hint level, from the server
 		this.endedReason = null;
 		this.pending = null;     // { seq, move }
@@ -186,7 +201,8 @@ class SocketSession {
 		} else if (request.join !== undefined) {
 			this.request = { type: "join", code: request.join };
 		} else {
-			this.request = { type: "create", color: request.create, hintLevel: request.hintLevel ?? "captures" };
+			this.request = { type: "create", color: request.create, hintLevel: request.hintLevel ?? "captures",
+				...(request.rated ? { rated: true, ...(request.level ? { level: request.level } : {}) } : {}) };
 		}
 		this.startTimers.slow = setTimeout(() => {
 			if (this.phase != "connecting") { return; }
@@ -234,6 +250,9 @@ class SocketSession {
 		}
 		if (this.opponent == "waiting") {
 			return { ok: false, error: "Wait for your opponent to join" };
+		}
+		if (this.rated) {
+			return { ok: false, error: "A rated game can't be rewound" };
 		}
 		if (this.pending) {
 			return { ok: false, error: "Still sending the last move" };
@@ -286,6 +305,11 @@ class SocketSession {
 			code: this.code,
 			color: this.color,
 			hintLevel: this.hintLevel,
+			rated: this.rated,
+			bot: this.bot,
+			players: this.players,
+			result: this.result && { ...this.result, mine: this.result.winner === null ? "drawn" : this.result.winner == this.color ? "won" : "lost" },
+			turnEnds: this.turnEnds,
 			opponent: this.opponent,
 			connection: this.connection,
 			pending: this.pending !== null,
@@ -412,15 +436,42 @@ class SocketSession {
 			case "rewindEnded": return this.rewindEnded(message);
 			case "hintLevelAsked": return this.hintLevelAsked(message);
 			case "hintLevelEnded": return this.hintLevelEnded(message);
+			case "players":
+				this.players = message.players;
+				this.timeTurn(message.turnLeft);
+				return this.emit({ type: "status" });
+			case "result":
+				this.result = { winner: message.winner, reason: message.reason, ratings: message.ratings };
+				this.turnEnds = null;
+				this.emit({ type: "status" });
+				return this.emit({ type: "result" });
 			case "opponent":
 				this.opponent = message.status;
 				return this.emit({ type: "status" });
 			case "ended":
 				this.endedReason = message.reason;
-				this.emit({ type: "error", message: message.reason == "opponent_left" ? "Your opponent left the game." : "The game was closed.", fatal: true });
+				this.emit({ type: "error", message: this.endedText(message.reason), fatal: true });
 				return this.finish("ended");
 			case "error": return this.serverError(message);
 		}
+	}
+
+	// Why the game has been closed, for the player
+	endedText(reason) {
+		if (reason == ENDED.NOT_COUNTED) { return "The game was stopped, so it doesn't count."; }
+		if (reason == ENDED.OPPONENT_LEFT) { return "Your opponent left the game."; }
+		const mine = this.result?.winner == this.color;
+		const how = {
+			[RESULT.LEFT]: mine ? "your opponent left" : "you left",
+			[RESULT.AWAY]: (mine ? "your opponent was" : "you were") + " disconnected for too long",
+			[RESULT.TIME]: (mine ? "your opponent" : "you") + " ran out of time",
+		}[this.result?.reason ?? ""];
+		return how ? (mine ? "You won: " : "You lost: ") + how + "." : "The game was closed.";
+	}
+
+	/** @param {number | null | undefined} left  how long the side to move has left, in ms; null: no limit */
+	timeTurn(left) {
+		this.turnEnds = typeof left == "number" ? Date.now() + left : null;
 	}
 
 	welcome(message) {
@@ -429,6 +480,10 @@ class SocketSession {
 		this.token = message.token;
 		this.color = message.color;
 		this.hintLevel = message.hintLevel ?? "captures";
+		this.rated = message.rated === true;
+		this.bot = message.bot ?? null;
+		this.players = message.players ?? { w: null, b: null };
+		this.timeTurn(message.turnLeft);
 		this.opponent = message.opponent;
 		this.phase = "playing";
 		this.connection = "connected";
@@ -445,7 +500,8 @@ class SocketSession {
 		this.sendPending();
 	}
 
-	moveMessage({ seq, move, hash }) {
+	moveMessage({ seq, move, hash, turnLeft }) {
+		if (seq == this.moves.length) { this.timeTurn(turnLeft); }
 		if (seq < this.moves.length) {
 			// Already have it (e.g. the confirmation of a move that arrived in a sync)
 			if (this.pending && this.pending.seq == seq) { this.pending = null; this.notify(); }
