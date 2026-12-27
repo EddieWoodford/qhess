@@ -16,8 +16,8 @@
 
 import { isequal, ismember, coords2text, isSquare } from "./utils.js";
 import { cloneState, oppColor, getPieces, pieceAt, defPiece, attPiece } from "./state.js";
-import { getPotentialMoves, enPassantVictim } from "./moves.js";
-import { findChecks, findPotentialKings, findPCAttackers, couldAttackPossibleKing, surelyAttacksPossibleKing } from "./check.js";
+import { getPotentialMoves, getCertainMoves, enPassantVictim } from "./moves.js";
+import { findChecks, findPotentialKings, findPCAttackers } from "./check.js";
 import { updateOptionsFromEntanglement } from "./entanglement.js";
 import { getCastlingMoves, getMoveDestinations } from "./castling.js";
 /** @typedef {import("./state.js").GameState} GameState */
@@ -55,6 +55,24 @@ function declareNotAKing(state) {
 	state.pcColor = "";
 	refreshChecks(state, state.turnColor);
 	return { ok: true, square: [defKing.r, defKing.c] };
+}
+
+// A known king is never beside a piece that could be the other king (two pieces that only could be may be). The
+// known king's side can't make a turn that leaves it so: that is moving into check (check.js). When the other side
+// does, by a move or by a capture that shows which piece is the king, its pieces beside the king are shown not to be
+// its king: this rules that out, for the side to move.
+// Returns false if one of them must be the king, so the move can't be made (nothing is changed).
+/** @param {GameState} state */
+function ruleOutKingsBesideKing(state) {
+	const king = getPieces(state, oppColor(state.turnColor)).find(p => p.captured == -1 && p.waves() == "K");
+	if (!king) { return true; }
+	const couldBeKing = getPieces(state, state.turnColor).filter(p => p.captured == -1 && p.waves().includes("K"));
+	const beside = couldBeKing.filter(p => Math.max(Math.abs(p.r - king.r), Math.abs(p.c - king.c)) == 1);
+	if (beside.length == 0) { return true; }
+	if (beside.length == couldBeKing.length) { return false; }
+	beside.forEach(p => p.removewaves("K"));
+	updateOptionsFromEntanglement(state, state.turnColor);
+	return true;
 }
 
 // Move the piece on `from` to `to`, collapsing every piece's possibilities to match.
@@ -204,6 +222,8 @@ function startMove(state, from, to, choices = {}) {
 		}
 	}
 
+	const kingsApart = ruleOutKingsBesideKing(state);
+
 	// Finish move annotation
 	if (doEP) {
 		state.thisMove = state.thisMove + coords2text(to) + "(" + movingPiece.waves() + ")";
@@ -221,7 +241,7 @@ function startMove(state, from, to, choices = {}) {
 
 	const played = { enPassant: doEP === true, promotion: doPromotion === true, castle: doCastle };
 	// Has the mover put themselves in check? Then the move can be looked at but not submitted.
-	if (refreshChecks(state, state.turnColor).attackerCoords.length > 0) {
+	if (refreshChecks(state, state.turnColor).attackerCoords.length > 0 || !kingsApart) {
 		return { ok: true, movedIntoCheck: true, ...played };
 	}
 	// Has the mover put the opponent in check?
@@ -247,7 +267,7 @@ function choosePCKing(state, kingCoords) {
 }
 
 // Add the piece at attackerCoords as an attacker of the potential-check king, collapsing it to the waves
-// that could make that capture. The king isn't one: a king can't attack a king (check.js).
+// that could make that capture.
 // Returns { ok: false, error } or { ok: true, movedIntoCheck }: the collapse can turn the attacker into a
 // true king and so put the mover in check, which makes the move invalid.
 /** @param {GameState} state */
@@ -257,11 +277,10 @@ function addPCAttacker(state, attackerCoords) {
 		return { ok: false, error: "no piece of the side to move on " + coords2text(attackerCoords) };
 	}
 	let defKing = defPiece(state, state.pcKing);
-	if (!couldAttackPossibleKing(state, attackerPiece, defKing.coords())) {
+	if (!ismember(defKing.coords(), getPotentialMoves(state, attackerCoords))) {
 		return { ok: false, error: coords2text(attackerCoords) + " can't attack the potential king" };
 	}
 	attackerPiece.updateOptionsByDest(state, defKing.coords());
-	attackerPiece.removewaves("K");
 	updateOptionsFromEntanglement(state, state.turnColor);
 	refreshChecks(state, state.turnColor);
 	return { ok: true, movedIntoCheck: state.autoCheck };
@@ -278,7 +297,7 @@ function pcMoveText(state) {
 		let piece = defPiece(state, state.pcKing);
 		txt = "<" + coords2text([piece.r, piece.c]) + "+";
 		for (const attacker of getPieces(state, state.turnColor)) {
-			if (attacker.captured == -1 && surelyAttacksPossibleKing(state, attacker, piece.coords())) {
+			if (attacker.captured == -1 && ismember(piece.coords(), getCertainMoves(state, attacker.coords()))) {
 				txt = txt + " " + coords2text(attacker.coords());
 			}
 		}

@@ -5,15 +5,14 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
-## Rule change: a king can't attack a king (2026-12-26)
-- The user's rule: a possible king gives no check with its king moves (as its other types it does), nor declares a
-  potential check with them (declaring rules its K out). check.js top says it all. Nothing collapses when a possible king
-  is beside the known king; the user's argument, and it holds: any turn that would leave two known kings side by side
-  leaves the mover's own king in check. Random play from late positions: 0 in 2.3 million turns.
-- moves.js: no king move onto a known king (else a possible king beside it could take it, and no army fits after).
-- About 7% of the levels' checkmates relied on the old rule, so the ladder's games and Elo are of slightly other
-  rules, and 10% of them don't replay the same. The opening book was built with the old rule: 680 of its 1044 positions checked, every turn still legal.
-- tests/node/king-attack.test.js, with the user's game that showed it.
+## Rule change: a known king is never beside a possible king (2026-12-27)
+- The user's rules: K never beside K; two possible kings may be side by side; a known king never beside a possible one.
+  The known king's side can't bring them together (moving into check: a possible king attacks with its king moves). If
+  the other side does, its piece loses its K: game.js ruleOutKingsBesideKing, at the end of startMove, also when a
+  capture makes the opponent's king known. If no other piece could be its king: movedIntoCheck.
+- Replaced (reverted) the rule of 2026-12-26, that a possible king never attacks with its king moves. So potential
+  checks can again be declared with king moves. The opening book and the ladder's games and Elo were made before both.
+- tests/node/king-attack.test.js, with the user's game that showed the need; random-games.test.js checks it every ply.
 
 ## Every game saved, games page, reviewing (2026-12-26)
 - server/archive.js: SQLite (node:sqlite, no package), one row per game: its plies as notation, `parent_id` + `fork_ply`

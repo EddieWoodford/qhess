@@ -1,34 +1,25 @@
-// A king can't attack a king (src/engine/check.js): a piece that could be the king gives no check, and declares no
-// potential check, with its king moves. king-attack-game.txt is the game that showed the need: its last move,
-// d6-d7 by a king-or-pawn beside the known king on d8, used to be checkmate.
+// A known king is never beside a piece that could be the other king (src/engine/game.js ruleOutKingsBesideKing).
+// king-attack-game.txt is the game that showed the need: its last move, d6-d7 by a king-or-pawn beside the known
+// king on d8, was written as checkmate; it shows the piece to be a pawn.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createInitialState, cloneState } from "../../src/engine/state.js";
-import { applyMove, choosePCKing, addPCAttacker, refreshChecks } from "../../src/engine/game.js";
-import { findChecks, findPotentialKings, findPCAttackers } from "../../src/engine/check.js";
-import { getPotentialMoves } from "../../src/engine/moves.js";
+import { applyMove, startMove, refreshChecks } from "../../src/engine/game.js";
 import { getHistoryLines } from "../../src/engine/notation.js";
-import { legalTurns } from "../../src/engine/turns.js";
-import { positionHash } from "../../src/engine/position-hash.js";
 import { move, at, sq, moveFromLine } from "./helpers.js";
 
 const LINES = getHistoryLines(readFileSync(new URL("./king-attack-game.txt", import.meta.url), "utf8"));
 
-// The end of that game: White Bf5, b1 and g1 pawns, d7 and f1 king-or-pawn; Black Kd8, Ng5, Ra1; Black to move
-function endOfGame() {
+// That game before its last move: White Bf5, b1 and g1 pawns, d6 and f1 king-or-pawn; Black Kd8, Ng5, Ra1; White to
+// move. changes: pieces put elsewhere, as { square: new square, or null for off the board }.
+/** @param {Record<string, string | null>} [changes] @param {"w" | "b"} [turnColor] */
+function beforeLastMove(changes = {}, turnColor = "w") {
 	const state = createInitialState();
-	for (const line of LINES) { assert.deepEqual(applyMove(state, moveFromLine(line)), { ok: true }, line); }
-	return state;
-}
-
-// Pieces put elsewhere on that board, as { square: [new square or null (off the board), waves to rule out] }
-function arrange(changes) {
-	const state = endOfGame();
-	for (const [from, [to, ruledOut = ""]] of Object.entries(changes)) {
+	for (const line of LINES.slice(0, -1)) { assert.deepEqual(applyMove(state, moveFromLine(line)), { ok: true }, line); }
+	for (const [from, to] of Object.entries(changes)) {
 		const piece = at(state, from);
-		piece.removewaves(ruledOut);
 		state.board[piece.r][piece.c] = null;
 		if (to) {
 			[piece.r, piece.c] = sq(to);
@@ -37,83 +28,61 @@ function arrange(changes) {
 			piece.captured = 1;
 		}
 	}
-	refreshChecks(state, state.turnColor);
+	state.turnColor = turnColor;
+	refreshChecks(state, turnColor);
 	return state;
 }
 
-test("a possible king beside the known king gives no check: the game goes on", () => {
-	const state = endOfGame();
-	assert.equal(at(state, "d7").waves(), "KP");
-	assert.equal(state.result, null);
+test("a possible king moving beside the known king is shown not to be the king", () => {
+	const state = beforeLastMove();
+	assert.equal(at(state, "d6").waves(), "KP");
+	assert.deepEqual(applyMove(state, move("d6", "d7")), { ok: true });
+	assert.equal(at(state, "d7").waves(), "P");
+	assert.equal(at(state, "f1").waves(), "K"); // the only one left
 	assert.equal(state.autoCheck, false);
-	assert.match(state.history, /48w\. \(KP\)d6d7\(KP\)$/);
-	// The king may stay beside it, but not go where it attacks as a pawn, nor take it (the bishop guards it)
-	const kingMoves = legalTurns(state, { potentialChecks: false }).filter(t => String(t.move.from) == String(sq("d8"))).map(t => String(t.move.to));
-	assert.deepEqual(kingMoves.sort(), [sq("c7"), sq("e7")].map(String).sort());
+	assert.equal(state.result, null);
+	assert.match(state.history, /48w\. \(KP\)d6d7\(P\)$/);
 });
 
-test("as its other types it still gives check", () => {
-	assert.equal(arrange({ d7: ["e7"] }).autoCheck, true); // (a pawn on e7 attacks d8)
+test("the known king can't move beside a possible king", () => {
+	const state = beforeLastMove({ f5: "h1", d6: "b6" }, "b");
+	assert.match(applyMove(cloneState(state), move("d8", "c7")).error ?? "", /leaves the mover in check/);
+	assert.deepEqual(applyMove(state, move("d8", "d7")), { ok: true }); // two squares away
+	assert.equal(at(state, "b6").waves(), "KP");
 });
 
-test("a possible king can't take the known king beside it", () => {
-	const state = endOfGame();
-	assert.deepEqual(applyMove(state, move("d8", "c7")), { ok: true }); // beside the king-or-pawn on d7
-	assert.ok(!getPotentialMoves(state, sq("d7")).some(to => String(to) == String(sq("c7"))));
-	assert.equal(applyMove(cloneState(state), move("d7", "c7")).ok, false);
-	// Moving away beside it, or on as a pawn, are both still there
-	const tos = legalTurns(state).filter(t => String(t.move.from) == String(sq("d7"))).map(t => String(t.move.to));
-	assert.ok(tos.includes(String(sq("d8"))) && tos.includes(String(sq("e7"))), tos.join(" "));
+test("a piece that must be the king can't move beside the known king", () => {
+	const alone = beforeLastMove({ f1: "h1" });
+	at(alone, "h1").removewaves("K");
+	at(alone, "d6").removewaves("P");
+	const result = startMove(cloneState(alone), sq("d6"), sq("d7"));
+	assert.equal(result.movedIntoCheck, true);
+	assert.equal(applyMove(alone, move("d6", "d7")).ok, false);
 });
 
-test("nobody can make a possible king beside the known king the king", () => {
-	// Black taking White's other possible king would: its own king would be beside a king
-	const state = arrange({ a1: ["a1"], b1: [null] });
-	assert.equal(at(state, "f1").waves(), "KP");
-	const before = positionHash(state);
-	const taken = applyMove(cloneState(state), move("a1", "f1"));
-	assert.equal(taken.ok, false);
-	assert.match(taken.error ?? "", /leaves the mover in check/);
-	assert.equal(positionHash(state), before);
-	// Away from the king it can be done
-	const away = arrange({ d7: ["h2"], b1: [null] });
-	assert.deepEqual(applyMove(away, move("a1", "f1")), { ok: true });
-	assert.equal(at(away, "h2").waves(), "K");
+test("nor can the last possible kings all be beside it", () => {
+	const state = beforeLastMove({ f1: "c7", f5: "h3" }); // (not a position a game reaches)
+	const result = startMove(state, sq("d6"), sq("d7"));
+	assert.equal(result.ok, true);
+	assert.equal(result.movedIntoCheck, true);
 });
 
-test("two known kings still keep apart", () => {
-	const state = arrange({ d7: ["d6", "P"], f1: ["f2", "K"] }); // White's king on d6
-	assert.equal(at(state, "d6").waves(), "K");
-	assert.equal(findChecks(state, "b").autoCheck, false);
-	for (const to of ["c7", "d7", "e7"]) {
-		assert.equal(applyMove(cloneState(state), move("d8", to)).ok, false, to);
-	}
-});
+test("a capture that shows the king rules out the capturer's possible kings beside it", () => {
+	// Black's king could also be a pawn, as could a piece on h7
+	const state = beforeLastMove({ d6: "e2", d8: "d3" });
+	const king = at(state, "d3");
+	const spare = state.pieces.b.find(p => p.captured > -1 && p.waves() == "P" && !p.promoted);
+	assert.ok(spare);
+	spare.captured = -1;
+	[spare.r, spare.c] = sq("h7");
+	state.board[spare.r][spare.c] = spare;
+	king.optionBits = spare.optionBits = king.optionBits | spare.optionBits;
+	refreshChecks(state, "w");
+	assert.equal(at(state, "e2").waves(), "KP");
+	assert.equal(at(state, "d3").waves(), "KP"); // two possible kings side by side
 
-test("a potential check can't be declared with king moves, and rules the king out of its attackers", () => {
-	// White to move 2 of a new game: a piece of its own put beside, or in line with, a black possible king
-	const beside = (waves, on) => {
-		const state = createInitialState();
-		applyMove(state, move(null, null));
-		const piece = at(state, "e2");
-		state.board[piece.r][piece.c] = null;
-		[piece.r, piece.c] = sq(on);
-		state.board[piece.r][piece.c] = piece;
-		piece.removewaves([..."KQBNRP"].filter(w => !waves.includes(w)).join(""));
-		return state;
-	};
-	const kings = state => findPotentialKings(state).map(String);
-	assert.ok(!kings(beside("KP", "e6")).includes(String(sq("e7")))); // only a king could take straight ahead
-	const state = beside("KP", "e6");
-	assert.ok(kings(state).includes(String(sq("d7"))));
-	assert.equal(choosePCKing(state, sq("d7")).ok, true);
-	assert.ok(findPCAttackers(state).map(String).includes(String(sq("e6"))));
-	assert.equal(addPCAttacker(state, sq("e6")).ok, true);
-	assert.equal(at(state, "e6").waves(), "P");
-	assert.deepEqual(findChecks(state, "b").attackerCoords, [sq("e6")]);
-	// The king itself declares nothing
-	const king = beside("K", "e6");
-	assert.equal(choosePCKing(king, sq("d7")).ok, true); // (others could attack it, along lines e2 opened)
-	assert.ok(!findPCAttackers(king).map(String).includes(String(sq("e6"))));
-	assert.equal(addPCAttacker(king, sq("e6")).ok, false);
+	assert.deepEqual(applyMove(state, move("f5", "h7")), { ok: true });
+	assert.equal(at(state, "d3").waves(), "K");
+	assert.equal(at(state, "e2").waves(), "P");
+	assert.equal(at(state, "f1").waves(), "K");
 });
