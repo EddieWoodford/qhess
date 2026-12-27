@@ -9,7 +9,8 @@
 // under src/, and the computer opponent's worker (`new URL("…/worker.js", import.meta.url)`). It is one version for
 // all the scripts, a hash of them all: a deploy that changes any script gives every script a new address. (One per
 // script can't work: a script's address would have to include its imports' versions, and the scripts import each
-// other in a circle. An import map would, but Web Workers don't use the page's.) The stylesheet gets its own.
+// other in a circle. An import map would, but Web Workers don't use the page's.) The stylesheets
+// (style.css and arrows.css) share one of their own.
 
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
@@ -43,12 +44,12 @@ function stampScript(source, version) {
 }
 
 // A page (index.html, or games/index.html, one folder down) with the versions in it: { scripts, style } stamped on
-// its module scripts under src/ and on style.css's link
+// its module scripts under src/ and on the links to style.css and arrows.css
 function stampIndex(html, { scripts, style }) {
 	if (!/<script type="module" src="(\.\.\/)?src\//.test(html)) { throw new Error("the page has no module script to stamp"); }
 	return html
 		.replace(/(<script type="module" src=")((?:\.\.\/)?src\/[^"?]+\.js)"/g, (_all, start, rel) => start + rel + "?v=" + scripts + '"')
-		.replace(/(<link rel="stylesheet" href=")((?:\.\.\/)?style\.css)"/g, (_all, start, rel) => start + rel + "?v=" + style + '"');
+		.replace(/(<link rel="stylesheet" href=")((?:\.\.\/)?(?:style|arrows)\.css)"/g, (_all, start, rel) => start + rel + "?v=" + style + '"');
 }
 
 // Stamp the site in dir: every script under src/ and the two pages. Returns { scripts, style }: the versions.
@@ -57,7 +58,7 @@ function stampSite(dir) {
 	const sources = Object.fromEntries(scripts.map(rel => [rel, readFileSync(path.join(dir, rel), "utf8")]));
 	const versions = {
 		scripts: hashOf(...scripts.flatMap(rel => [rel, "\0", sources[rel], "\0"])),
-		style: hashOf(readFileSync(path.join(dir, "style.css"))),
+		style: hashOf(...["style.css", "arrows.css"].map(rel => readFileSync(path.join(dir, rel)))),
 	};
 	for (const rel of scripts) {
 		writeFileSync(path.join(dir, rel), stampScript(sources[rel], versions.scripts));
@@ -75,7 +76,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) == fileURLToPath(import.met
 		process.exit(1);
 	}
 	const versions = stampSite(dir);
-	console.log("Stamped the scripts (version " + versions.scripts + ") and style.css (" + versions.style + ") in " + dir);
+	console.log("Stamped the scripts (version " + versions.scripts + ") and stylesheets (" + versions.style + ") in " + dir);
 }
 
 export { stampScript, stampIndex, stampSite };

@@ -1,6 +1,6 @@
 "use strict";
 
-// The shape of the arrows over the board (board-view.js draws them, style.css 7.9 styles them).
+// The shape of the arrows over the board (board-view.js draws them, arrows.css styles them).
 // tools/arrow-tuner.html has a copy of what is between the two marks, as it also opens straight from the disk, where
 // a page can't import modules: tests/node/arrow-path.test.js checks that they are the same.
 

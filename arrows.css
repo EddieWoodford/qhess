@@ -1,0 +1,33 @@
+/* How the arrows over the board look (style.css 7.9 places them). To change it: open tools/arrow-tuner.html,
+   Download, and put its arrows.css here in place of this file. */
+
+/* A line with a two-stroke head: a light line on a slightly wider dark one,
+   which gives it a thin outline (the same width whatever the board's size) */
+.move-arrow path {
+    fill: none;
+    vector-effect: non-scaling-stroke;
+}
+
+.move-arrow .arrow-edge {
+    stroke: #000;
+    stroke-width: 4px;
+}
+
+.move-arrow .arrow-line {
+    stroke: #fff;
+    stroke-width: 2px;
+}
+
+.move-arrow .arrow-last {
+    opacity: 0.6;
+}
+
+.move-arrow .arrow-last .arrow-line {
+    stroke: #999;
+}
+
+/* An arrow from each attacker to the king, or to the hovered square it can't
+   go to */
+.move-arrow .arrow-attacks .arrow-line {
+    stroke: #f44;
+}

@@ -2,8 +2,7 @@
 <html lang="en">
 <!--
   Qhess arrow tuner. Standalone: open this file in a browser (or /tools/arrow-tuner.html on the local server).
-  Set how the board's arrows look, then Copy the CSS and paste it at the end of section 7.9 of style.css, in place of
-  any earlier export.
+  Set how the board's arrows look, then Download arrows.css and put it in the qhess folder, in place of the one there.
 
   The boards use the game's own style.css and themes/, and the arrows the very CSS that is exported, so they look as
   they will in the game. The arrows' shape is a copy of src/client/arrow-path.js (a test checks they match).
@@ -91,7 +90,7 @@ button, select {
 }
 
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
-#copy { background: var(--accent); border-color: var(--accent); color: #1a1000; font-weight: 600; }
+#download { background: var(--accent); border-color: var(--accent); color: #1a1000; font-weight: 600; }
 
 .hint { margin: 0 0 8px; color: var(--muted); font-size: 12px; line-height: 1.45; }
 
@@ -151,10 +150,9 @@ textarea {
     </fieldset>
     <fieldset>
         <legend>Export</legend>
-        <p class="hint">Paste at the end of section 7.9 of style.css, in place of any earlier export.</p>
+        <p class="hint">Put the downloaded arrows.css in the qhess folder, in place of the one there, and reload the game.</p>
         <div class="buttons">
-            <button type="button" id="copy">Copy CSS</button>
-            <button type="button" id="download">Download</button>
+            <button type="button" id="download">Download arrows.css</button>
             <button type="button" id="reset">Reset</button>
         </div>
         <textarea id="css" readonly spellcheck="false" aria-label="Exported CSS"></textarea>
@@ -228,14 +226,15 @@ try {
 ////////////////////////////////
 function exportCSS() {
 	const { filled } = ARROW_HEADS[look.head];
-	const all = ".move-arrow :is(.arrow-last, .arrow-attacks, .arrow-current)";
+	const all = ".move-arrow > g";
 	const round = x => Number(x.toFixed(3));
 	const colours = Object.keys(KINDS).map(kind => `.move-arrow .arrow-${kind} { --arrow-col: ${look[kind]}; }`).join("\n");
 	const edge = look.glow == 0 ? "    display: none;" : `    stroke: ${look.glowColour == "own" ? "var(--arrow-col)" : look.glowColour};
     fill: ${!filled ? "none" : look.glowColour == "own" ? "var(--arrow-col)" : look.glowColour};
     stroke-width: ${round(look.width + look.glow)}px;
     filter: blur(${round(look.glow * 0.35)}px);${look.glowColour == "own" ? "\n    opacity: 0.6; /* so the arrow stands out from it */" : ""}`;
-	return `/* Arrow look, from tools/arrow-tuner.html. The lengths are in squares
+	return `/* How the arrows over the board look, made with tools/arrow-tuner.html: put
+   this file in the qhess folder as arrows.css. The lengths are in squares
    (1px in the arrows' SVG is one square). board-view.js arrowLook reads the
    three --arrow- values here: the head style, the line's width, and how far
    into its squares an arrow starts and ends (0 the edge, 1 the middle). */
@@ -249,10 +248,6 @@ ${colours}
 
 ${all} {
     opacity: ${look.opacity};
-}
-
-.move-arrow path {
-    vector-effect: none;
 }
 
 /* The glow */
@@ -371,17 +366,6 @@ document.querySelector("form").addEventListener("input", ({ target }) => {
 	if (!(id in DEFAULTS)) { return; }
 	look[id] = id in SLIDERS ? Number(target.value) : target.value;
 	update();
-});
-
-$("copy").addEventListener("click", async () => {
-	try {
-		await navigator.clipboard.writeText($("css").value);
-	} catch {
-		$("css").select();
-		document.execCommand("copy");
-	}
-	$("copy").textContent = "Copied";
-	setTimeout(() => { $("copy").textContent = "Copy CSS"; }, 1500);
 });
 
 $("download").addEventListener("click", () => {

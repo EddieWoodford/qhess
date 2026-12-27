@@ -218,7 +218,7 @@ function squareAt(x, y) {
 ////////////////////////////////
 // The move arrows
 ////////////////////////////////
-// Arrows over the board (style.css 7.9), each from the centre of one square to the centre of another (or the
+// Arrows over the board (style.css 7.9, arrows.css), each from the centre of one square to the centre of another (or the
 // edge of it, for attacks on a king), unless the CSS says otherwise (arrowLook): a line with a head
 // (arrow-path.js), drawn twice (a dark edge under a line) in an SVG laid over the 64 squares with a square as its
 // unit, in White's view (the CSS turns it for Black's). Two at once, styled apart: the last move played (under) and
@@ -262,7 +262,7 @@ function drawArrows(arrows) {
 	}
 }
 
-// An arrow's two paths, a dark edge under its line (style.css 7.9)
+// An arrow's two paths, a dark edge under its line (arrows.css)
 function arrowParts() {
 	return ["arrow-edge", "arrow-line"].map(part => {
 		const path = document.createElementNS(SVG_NS, "path");
@@ -271,7 +271,7 @@ function arrowParts() {
 	});
 }
 
-// The arrows' shape, where the CSS sets one (style.css 7.9, made with tools/arrow-tuner.html); null if not
+// The arrows' shape, where the CSS sets one (arrows.css, made with tools/arrow-tuner.html); null if not
 function arrowLook(svg) {
 	const css = getComputedStyle(svg);
 	const value = name => css.getPropertyValue(name).trim();

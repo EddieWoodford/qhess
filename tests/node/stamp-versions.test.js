@@ -13,10 +13,11 @@ import { stampScript, stampIndex, stampSite } from "../../deploy/stamp-versions.
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
 test("stamps the page's module script and stylesheet", () => {
-	const html = '<head>\n    <link rel="stylesheet" href="style.css">\n    <script>/* plain */</script>\n'
+	const html = '<head>\n    <link rel="stylesheet" href="style.css">\n    <link rel="stylesheet" href="arrows.css">\n    <script>/* plain */</script>\n'
 		+ '    <script type="module" src="src/client/main.js"></script>\n</head>';
 	const out = stampIndex(html, { scripts: "aaa", style: "ccc" });
 	assert.match(out, /href="style\.css\?v=ccc"/);
+	assert.match(out, /href="arrows\.css\?v=ccc"/);
 	assert.match(out, /src="src\/client\/main\.js\?v=aaa"/);
 	assert.match(out, /<script>\/\* plain \*\/<\/script>/);
 	assert.doesNotMatch(out, /importmap/);
@@ -53,7 +54,7 @@ test("stamps a copy of the real site: every relative import of every script, one
 	const dir = mkdtempSync(path.join(tmpdir(), "qhess-stamp-"));
 	try {
 		cpSync(path.join(root, "src"), path.join(dir, "src"), { recursive: true });
-		for (const f of ["index.html", "style.css", "games"]) { cpSync(path.join(root, f), path.join(dir, f), { recursive: true }); }
+		for (const f of ["index.html", "style.css", "arrows.css", "games"]) { cpSync(path.join(root, f), path.join(dir, f), { recursive: true }); }
 		const versions = stampSite(dir);
 		assert.match(versions.scripts, /^[0-9a-f]{10}$/);
 		const html = readFileSync(path.join(dir, "index.html"), "utf8");
@@ -80,7 +81,7 @@ test("stamps a copy of the real site: every relative import of every script, one
 		const again = mkdtempSync(path.join(tmpdir(), "qhess-stamp-"));
 		try {
 			cpSync(path.join(root, "src"), path.join(again, "src"), { recursive: true });
-			for (const f of ["index.html", "style.css", "games"]) { cpSync(path.join(root, f), path.join(again, f), { recursive: true }); }
+			for (const f of ["index.html", "style.css", "arrows.css", "games"]) { cpSync(path.join(root, f), path.join(again, f), { recursive: true }); }
 			writeFileSync(path.join(again, "src/client/glyphs.js"), "// changed\n", { flag: "a" });
 			const changed = stampSite(again);
 			assert.notEqual(changed.scripts, versions.scripts);

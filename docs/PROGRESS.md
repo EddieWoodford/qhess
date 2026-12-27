@@ -7,8 +7,9 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 
 ## Arrow tuner (2026-12-27)
 - `tools/arrow-tuner.html`: standalone page (file:// or the server) where the user tunes the arrows' look (shared head
-  style, opacity, width, glow, start/end point; a colour per kind) on a dark and a light board, and exports CSS to
-  paste at the end of style.css 7.9. The game keeps its old look until they do. Its boards use the real style.css and
+  style, opacity, width, glow, start/end point; a colour per kind) on a dark and a light board, and downloads
+  `arrows.css`, which replaces the one in the repo's root: only the arrows' look is in it, all of it (the user wanted a
+  file to drop in, not CSS to paste). The committed one is the old look until they do. Its boards use the real style.css and
   themes/ (a shadow root each) and the exported CSS itself, so there is little to keep in step.
 - CSS can't shape a path, so board-view `arrowLook` reads `--arrow-head`, `--arrow-width`, `--arrow-depth` (0 the
   square's edge, 1 its middle) off `.move-arrow`; unset: the old shape. The shape is in src/client/arrow-path.js, copied
