@@ -56,13 +56,26 @@ problem.
 If a connection drops (Wi-Fi blip, laptop lid closed, page reloaded), the page reconnects by
 itself and catches up; the other player sees "opponent disconnected" until it's back. A move
 made while disconnected is sent once the connection returns, and is never played twice.
-**Leave game** ends the game for both players. Games are only kept while the server is
-running: stopping it ends them.
+**Leave game** ends the game for both players. A game being played carries on after the server restarts.
 
-The server has no accounts, and anyone with a code can join a game that is still waiting for
+Nobody needs an account, and anyone with a code can join a game that is still waiting for
 its second player. Until that second player has made a move, joining again with the code takes
 their seat over: a phone often opens a link in the messaging app's own browser first, and then
 again in its real browser. The creator's seat is never taken.
+
+## Accounts and rated games
+
+Signing in (the **Account** tab: Google, Microsoft or a code by email) keeps track of your games and gives you a rating. The server keeps a
+made-up name you can change, and a scrambled id, but no real name or email address; `privacy/` says exactly what. Setting it up on the live site:
+[docs/ACCOUNTS_SETUP.md](docs/ACCOUNTS_SETUP.md). Without that there is no Account tab.
+
+While signed in, the Multiplayer and Computer tabs offer a **Rated game**. All of them change one Elo rating, which starts at 1000:
+
+- both players must be signed in, or one is the computer (which then plays on the server, not in the page)
+- no rewinding, and the hint level is fixed once both are there
+- leaving loses, and so does being disconnected for 5 minutes, or taking over 15 minutes for a turn
+- a game that stops before both sides have moved doesn't count
+- winning against the computer with exactly the same game again doesn't count
 
 ## Online
 
@@ -73,8 +86,7 @@ The page is hosted on GitHub Pages, and the multiplayer server on Railway
 - A page opened from GitHub Pages uses the Railway server for multiplayer
   (`src/client/server-address.js`), and wakes it as soon as the page loads, in case it is
   asleep (Railway's app sleeping); until it has started, the Multiplayer tab says the server
-  is starting. The games being played are kept only in memory, so a sleep, restart or deploy ends them (what was
-  played of them is saved: see below).
+  is starting. The games being played are kept in the database, so they carry on after a sleep, restart or deploy.
 - `.github/workflows/pages.yml` deploys the page on each push to `main`, once the tests pass (the repo's
   Settings > Pages > Source must be "GitHub Actions"). The deployed copy of `index.html` is stamped with each
   script's and the stylesheet's version (`deploy/stamp-versions.js`): Pages lets browsers keep files for 10 minutes,
@@ -97,7 +109,9 @@ src/client/    the page. controller.js runs the click flow; *-view.js draw it.
 src/shared/    protocol.js: the messages between page and server
 server/        server.js: serves the files and the websocket (/ws)
                rooms.js:  the referee. Checks every move with the engine.
-               store.js:  where the games being played are kept (in memory)
+               store.js:  where the games being played are kept
+               accounts.js, users.js, names.js, oidc.js, email-codes.js: signing in, and who the players are
+               ratings.js: Elo.  bots.js, bot-worker.js: the computer in rated games
                archive.js, games-api.js: every game played, saved for the games page (games/, src/client/games-page.js)
                codes.js:  join codes
 ```
@@ -114,22 +128,13 @@ original as it was. They are kept in a SQLite database (`server/archive.js`): `d
 
 The games page, `/games/` (on GitHub Pages too, reading the Railway server's games), lists them all with their dates,
 branches nested under the game they left. Each opens at its end, to step back through; Resume from here plays on from it as
-a new branch. The History tab's **Share** button copies the same address (`?game=<id>`), adding the move being shown when that isn't the last (`&move=40w`), to open there. There is no password: anyone who opens the page sees every game (they hold no names).
+a new branch. The History tab's **Share** button copies the same address (`?game=<id>`), adding the move being shown when that isn't the last (`&move=40w`), to open there. There is no password: anyone who opens the page sees every game, without who played. Someone signed in can also see just their own.
 Games started from `start.bat` are saved on this computer, not on Railway.
 
 On Railway the service needs, besides the settings above:
 
-- a **volume** mounted at `/data` (without one the games are lost at each deploy, and the games page says so)
+- a **volume** mounted at `/data` (without one the games are lost at each deploy, the games page says so, and nobody can sign in)
 - the variables `QHESS_DB=/data/games.db` and `RAILWAY_RUN_UID=0` (the image's own user can't write to a volume)
-
-### Keeping the games being played across restarts
-
-Everything the server keeps about a game is a plain JSON record (its code, the two seats'
-tokens and the list of moves), and it is only stored through `server/store.js`. To keep games
-across restarts, write another class with the same four async methods (`get`, `save`,
-`delete`, `has`) backed by a database, and pass it in: `new GameServer({ store })` (or
-`startServer({ store })`). The server already rebuilds a game from its moves when it isn't
-in memory.
 
 ## Tests
 
@@ -151,6 +156,7 @@ runs the command-line tests:
   connections, resent moves, a second tab taking over a seat, joining again before the
   joiner has moved, leaving, and abandoned games
 - the page's SocketSession against the real server, including reconnects and lost messages
+- accounts, against pretend Google, Microsoft and email services, and rated games, with short time limits
 - join links: made, read back from the address, and their QR codes read with a real QR reader
 
 `start_test.bat` opens the browser test page (press **Run tests**). It replays the example

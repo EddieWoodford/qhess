@@ -6,7 +6,7 @@ FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production QHESS_NO_BROWSER=1 PORT=8000
 
-# The packages first, so a change to the game's files doesn't reinstall them. Only ws is needed to run.
+# The packages first, so a change to the game's files doesn't reinstall them. Only the "dependencies" are needed to run.
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 

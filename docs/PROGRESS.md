@@ -5,6 +5,29 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## Accounts and rated games (2026-12-28, branch `user-logins`)
+- What the user has to do on the live site: docs/ACCOUNTS_SETUP.md. Until the variables are set (accounts.js `accountsConfig`) there is no
+  Account tab, and the live site plays as before. start.bat sets QHESS_DEV_LOGIN=1: a pretend sign-in, email codes in the server's window.
+- Decisions of the user's: never store the email or other personal data; a name of their own; a privacy note (privacy/) and deleting
+  the account; one rating for games against people and the computer; the computer on the server for rated games, for now.
+- Who: users.js. An identity is HMAC(QHESS_ID_SECRET, service + id): change the secret and every account is lost. oidc.js asks for `openid`
+  only. email-codes.js: the address is only passed to the sender; attempts are in memory. Never log an address or a service's error text.
+- The cookie is the api address's own (`__Host-`, SameSite=Lax), so the page must be on the same site: server-address.js STATIC_HOSTS
+  `accounts` (not at github.io). Requests that use it check Origin exactly, websocket too (`accounts.userOf`).
+- Rated games: rules in protocol.js, refereed in rooms.js ("Rated games": inPlay, startTurn, startAway, settle, forfeit, callOff). A game counts
+  from RATED_PLIES on. After a restart the limits start afresh; if both players stay away, it is called off, not lost.
+  ratings.js: Elo from 1000, K 40 for 20 games, then 20; levels at their level-info.js Elo. rated_results keeps all that's needed to work the
+  ratings out again. The same win against the computer counts once (plies_hash).
+- The computer there: rooms.js botTurn → bots.js → bot-worker.js → src/engine/ai/seeded.js: a fresh search each turn, with random numbers from
+  the game's seed and turn, so a game can be checked by playing it again (seed and engineVersion are kept with the result). That is
+  what would let it move into the page later, with the server checking. Unrated computer games are in the page as before.
+  One rated computer game at a time per user.
+- For the page, a rated computer game is a multiplayer game whose opponent is `info().bot`.
+- Games being played are in the database (store.js SqliteGameStore) and carry on after a restart.
+- Tests: accounts, oidc, names, ratings, rated, bots, restart; account-client.js is a signed-in player. tests/browser/accounts.js runs beside
+  the page tests (`npm run test:browser -- --shots <folder>` keeps screenshots).
+- Not tested: real Google / Microsoft sign-ins and real emails; Expert's speed on Railway.
+
 ## Themes: page, and board shade x colour x pieces (2026-12-27; the shade apart from the page 2026-12-28)
 - Four settings: `page` and `shade` (the board's), each dark / light, following the device until chosen; `board` (grey / brown,
   default brown) and `pieces` (simple / distinct, default distinct). themes.js: the id is `{shade}-{board}-{pieces}`, a file each in themes/,
@@ -73,7 +96,7 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 - The page is /games/: games/index.html + src/client/games-page.js. The level names and Elo moved to level-info.js (LEVEL_INFO).
 - Env: QHESS_DB (default data/games.db; start_test.bat uses :memory:; can't open → memory, with a warning).
   Railway needs a volume and two variables (README): the user sets those.
-- Not done: deleting games, player names, live online games surviving a restart.
+- Not done: deleting games.
 
 ## Deploy tried twice (2026-12-23)
 - Two CI runs (2026-11-26, 2026-12-22) passed every test, then deploy-pages failed with "No artifacts named
@@ -442,7 +465,7 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 - start.bat sets `QHESS_RESTARTABLE=1`; with that and a TTY stdin, server.js main puts stdin in raw mode: `r` closes
   and exits 75 if a page is open on this computer (startServer's `hasOpenPage()`: a live reload stream is), or 76 if
   none is, and then the new server opens the browser (2026-12-27). Ctrl+C (`\x03`, raw mode eats SIGINT) stops. start.bat loops on both, adding
-  `--no-browser` for 75. Multiplayer games are in memory, so a restart loses them; single-player ones are in sessionStorage.
+  `--no-browser` for 75. Multiplayer games carry on (in the database); single-player ones are in sessionStorage.
 - Live reload: startServer `liveReload` (only in that case) serves `/server-start` as an event stream sending the
   process's start time (`retry: 500`), held open; close() calls `closeAllConnections()` so it doesn't wait on them.
   Without liveReload it answers 204 (EventSource stops, no console error). server-address.js `reloadOnServerRestart`
