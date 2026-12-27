@@ -70,6 +70,7 @@ class GameServer {
 		this.seats = new Map();
 		// Messages are handled one at a time, in order, so a game never changes under a half-finished request
 		this.queue = Promise.resolve();
+		this.closed = false;
 	}
 
 	// A message from conn: an object, or the raw JSON text. Returns a promise that settles once it's handled.
@@ -82,14 +83,26 @@ class GameServer {
 		return this.enqueue(() => this.detach(conn));
 	}
 
-	// Stop every timer (for tests, and shutting down)
+	// Carry on with the games in the store, after a restart: each waits for its players as if they had just been cut off
+	async restore() {
+		for (const record of await this.store.all()) {
+			if (this.rooms.has(record.code)) { continue; }
+			const room = this.openRoom(record);
+			if (!room) { await this.store.delete(record.code); } // (the rules have changed under it)
+		}
+		if (this.rooms.size > 0) { this.log("Games carried on: " + this.rooms.size); }
+	}
+
+	// Stop: every timer, and listening to the players. The games stay in the store.
 	close() {
+		this.closed = true;
 		for (const room of this.rooms.values()) {
 			clearTimeout(room.emptyTimer);
 		}
 	}
 
 	enqueue(task) {
+		if (this.closed) { return Promise.resolve(); }
 		const run = this.queue.then(task).catch(err => this.log("Error: " + (err?.stack ?? err)));
 		this.queue = run;
 		return run;
@@ -418,8 +431,8 @@ class GameServer {
 		await this.store.delete(room.record.code);
 	}
 
-	// The game with this code (as typed by a person, or exact): from those being played, or from the store
-	// (e.g. one saved before the server restarted, once there is a database). null if there isn't one.
+	// The game with this code (as typed by a person, or exact), from those being played or the store;
+	// null if there isn't one.
 	async findRoom(code) {
 		code = normalizeCode(code);
 		if (code === null) { return null; }
@@ -427,12 +440,15 @@ class GameServer {
 			return this.rooms.get(code);
 		}
 		const record = await this.store.get(code);
-		if (!record) { return null; }
-		// Rebuild the position from the moves
+		return record && this.openRoom(record);
+	}
+
+	// A room for a game from the store, its position rebuilt from its moves; null if they can't be played
+	openRoom(record) {
 		const state = createInitialState();
 		for (const move of record.moves) {
 			if (!applyMove(state, move).ok) {
-				this.log("Game " + code + " couldn't be rebuilt from its moves");
+				this.log("Game " + record.code + " couldn't be rebuilt from its moves");
 				return null;
 			}
 		}

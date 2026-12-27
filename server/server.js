@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
 import { GameServer } from "./rooms.js";
 import { GameArchive, openArchive } from "./archive.js";
+import { SqliteGameStore } from "./store.js";
 import { gamesApi, GAMES_PATH } from "./games-api.js";
 import { Accounts, accountsConfig, ACCOUNT_PATH, NO_ACCOUNTS } from "./accounts.js";
 import { isFromThisComputer } from "./http.js";
@@ -164,10 +165,11 @@ async function writeSnapshots(req, res, rel, full) {
 // options: port (0 = any free port), host, log, liveReload (see SERVER_START), archive (archive.js; default: one in
 // memory), accounts (accounts.js AccountsConfig; default: nobody can sign in), and anything GameServer takes (store,
 // emptyRoomMs, ...)
-function startServer(options = {}) {
+async function startServer(options = {}) {
 	const log = options.log ?? (() => {});
 	const archive = options.archive ?? new GameArchive();
-	const gameServer = new GameServer({ ...options, archive, log });
+	const gameServer = new GameServer({ store: new SqliteGameStore(archive), ...options, archive, log });
+	await gameServer.restore();
 	const accounts = options.accounts ? new Accounts({ archive, config: options.accounts, log }) : null;
 	const games = gamesApi({ archive, accounts, log });
 	const account = async (req, res) => {
@@ -311,7 +313,7 @@ async function main() {
 	}
 	console.log("  Games played:       " + url + "games/");
 	console.log("Press " + (restartable ? "r to restart and refresh the browser, " : "") + "Ctrl+C to stop. Multiplayer games in progress"
-		+ " are lost when it stops.");
+		+ " carry on when it starts again.");
 
 	let stopping = false;
 	const stop = async (why, code = 0) => {
