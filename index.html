@@ -522,6 +522,19 @@
                                 <button class="historyButton" id="acDelete">Delete my account</button>
                             </div>
                         </div>
+                        <!-- signing in by email, or adding it as another way to: the address, then the code sent there -->
+                        <div class="mp-section" id="acEmail" hidden>
+                            <form class="mp-join" id="acEmailForm">
+                                <input class="ac-input" id="acEmailInput" type="email" placeholder="Email address" aria-label="Email address" autocomplete="email">
+                                <button class="historyButton">Send</button>
+                            </form>
+                            <form class="mp-join" id="acCodeForm" hidden>
+                                <input class="ac-input" id="acCodeInput" placeholder="6-digit code" aria-label="The code from the email" inputmode="numeric"
+                                       autocomplete="one-time-code" maxlength="10">
+                                <button class="historyButton" id="acCodeButton">Sign in</button>
+                            </form>
+                            <p class="mp-note" id="acEmailNote"></p>
+                        </div>
                         <p class="mp-problem" id="acMessage" role="status"></p>
                         <p class="mp-note"><a href="privacy/">Privacy: what is kept, and what isn't</a></p>
                     </div>

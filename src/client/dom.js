@@ -94,6 +94,13 @@ const dom = {
 		in: $("acIn"),
 		signInButtons: $("acSignInButtons"), // (each with its data-service)
 		linkButtons: $("acLinkButtons"),
+		email: $("acEmail"),
+		emailForm: $("acEmailForm"),
+		emailInput: /** @type {HTMLInputElement} */ ($("acEmailInput")),
+		codeForm: $("acCodeForm"),
+		codeInput: /** @type {HTMLInputElement} */ ($("acCodeInput")),
+		codeButton: $("acCodeButton"),
+		emailNote: $("acEmailNote"),
 		devForm: $("acDevForm"),
 		devInput: /** @type {HTMLInputElement} */ ($("acDevInput")),
 		name: $("acName"),

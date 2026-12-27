@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { startServer } from "../../server/server.js";
 import { accountsConfig } from "../../server/accounts.js";
+import { EmailCodes, cleanEmail } from "../../server/email-codes.js";
 import { GameArchive } from "../../server/archive.js";
 import { UserStore, SESSION_MS } from "../../server/users.js";
 import { Browser, SECRET } from "./account-client.js";
@@ -152,6 +153,70 @@ test("deleting an account leaves nothing of it in the database's files, and its 
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
+});
+
+test("signing in by email: with the code sent, in the browser that asked, and the address isn't kept", async () => {
+	/** @type {{ to: string, subject: string, text: string }[]} */
+	const sent = [];
+	const s = await startServer({ port: 0, accounts: { secret: SECRET, dev: true, sendEmail: async m => { sent.push(m); } } });
+	try {
+		const code = () => /** @type {RegExpExecArray} */ (/\d{6}/.exec(/** @type {any} */ (sent.at(-1)).text))[0];
+		const a = new Browser(s.port), other = new Browser(s.port);
+		assert.deepEqual((await a.get()).services, ["email", "dev"]);
+		assert.equal((await a.post("email/send", { email: "not an address" })).status, 400);
+		assert.equal((await a.post("email/send", { email: " Someone@Example.com " })).status, 200);
+		assert.equal(sent[0].to, "someone@example.com");
+		assert.equal((await other.post("email/check", { code: code() })).status, 400); // (another browser)
+		assert.equal((await a.post("email/check", { code: "x" })).status, 400);
+		const used = code();
+		assert.equal((await a.post("email/check", { code: used.slice(0, 3) + " " + used.slice(3) })).status, 200);
+		const { name, services } = await a.user();
+		assert.deepEqual(services, ["email"]);
+		assert.equal((await a.post("email/check", { code: used })).status, 400); // (only once)
+		await other.signIn("dev person");
+		await other.post("email/send", { email: "someone@example.com" });
+		assert.equal((await other.post("email/check", { code: code(), link: true })).status, 409);
+		await other.post("email/send", { email: "second@example.com" });
+		assert.equal((await other.post("email/check", { code: code(), link: true })).status, 200);
+		assert.deepEqual((await other.user()).services.sort(), ["dev", "email"]);
+		await a.post("signout");
+		await a.post("email/send", { email: "SOMEONE@example.com" });
+		await a.post("email/check", { code: code() });
+		assert.equal((await a.user()).name, name);
+		const tables = s.archive.db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").all().map(t => t.name);
+		const kept = JSON.stringify(tables.map(t => s.archive.db.prepare("SELECT * FROM " + t).all())) + JSON.stringify([...s.accounts.emailCodes.attempts]);
+		assert.ok(kept.includes("email") && !/example\.com/i.test(kept));
+	} finally {
+		await s.close();
+	}
+});
+
+test("email codes run out, after a few wrong tries or ten minutes, and only so many are sent", async () => {
+	let time = 1e12, code = "", works = true;
+	const codes = new EmailCodes(async ({ text }) => {
+		if (!works) { throw new Error(); }
+		code = /** @type {RegExpExecArray} */ (/\d{6}/.exec(text))[0];
+	}, () => time);
+	const start = async (key = "k", place = "p") => (await codes.start("a@b.cc", key, place)).attempt ?? null;
+	const wrong = () => code == "000000" ? "000001" : "000000";
+	let attempt = await start();
+	for (let i = 0; i < 5; i++) { assert.ok(codes.finish(attempt, wrong()).error); }
+	assert.ok(codes.finish(attempt, code).error);
+	attempt = await start();
+	time += 10 * 60 * 1000 + 1;
+	assert.ok(codes.finish(attempt, code).error);
+	attempt = await start();
+	assert.deepEqual(codes.finish(attempt, code), { key: "k" });
+	assert.ok(await start());
+	assert.equal(await start(), null); // (the fifth to that address in the hour)
+	for (let i = 0; i < 11; i++) { assert.ok(await start("other" + i)); }
+	assert.equal(await start("one more"), null); // (too many from there)
+	assert.ok(await start("one more", "elsewhere"));
+	time += 61 * 60 * 1000;
+	assert.ok(await start());
+	works = false;
+	assert.match((await codes.start("a@b.cc", "z", "z")).error ?? "", /couldn't be sent/);
+	assert.deepEqual(["A@B.co", "a b@c.co", "a@b", "a@b.co,c@d.co", null].map(cleanEmail), ["a@b.co", null, null, null, null]);
 });
 
 test("a session lasts 90 days from when it was last used", () => {

@@ -10,7 +10,9 @@ import { startServer } from "../../server/server.js";
 
 /** @param {import("playwright").Browser} browser @param {string | null} [shots] */
 async function checkAccounts(browser, shots = null) {
-	const server = await startServer({ port: 0, accounts: { secret: "for the browser tests, 32 characters", dev: true } });
+	let emailed = "";
+	const server = await startServer({ port: 0, accounts: { secret: "for the browser tests, 32 characters", dev: true,
+		sendEmail: async ({ text }) => { emailed = /** @type {RegExpExecArray} */ (/\d{6}/.exec(text))[0]; } } });
 	const home = "http://localhost:" + server.port + "/";
 	/** @type {string[]} */
 	const errors = [];
@@ -47,6 +49,25 @@ async function checkAccounts(browser, shots = null) {
 	const text = (/** @type {Page} */ page, /** @type {string} */ id) => page.locator(id).innerText();
 	try {
 		const a = await signIn("anna", { width: 1200, height: 800 }), b = await signIn("ben", { width: 390, height: 844 });
+
+		// Another way to sign in: by email, with a code
+		await a.fill("#acEmailInput", "anna@example.com");
+		await a.press("#acEmailInput", "Enter");
+		await a.waitForSelector("#acCodeForm:not([hidden])");
+		await shot(a, "email-code");
+		await a.fill("#acCodeInput", emailed);
+		await a.press("#acCodeInput", "Enter");
+		await a.waitForFunction(() => document.getElementById("acServices")?.textContent == "Pretend sign-in, Email");
+		await a.waitForSelector("#acEmail", { state: "hidden" });
+		await a.click("#acSignOut");
+		await a.waitForSelector("#acOut:not([hidden])");
+		await shot(a, "signed-out");
+		await a.fill("#acEmailInput", "anna@example.com");
+		await a.press("#acEmailInput", "Enter");
+		await a.waitForSelector("#acCodeForm:not([hidden])");
+		await a.fill("#acCodeInput", emailed);
+		await a.press("#acCodeInput", "Enter");
+		await a.waitForSelector("#acIn:not([hidden])");
 
 		// A name of one's own
 		await a.click("#acEditName");

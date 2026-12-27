@@ -10,6 +10,8 @@
 //   POST /api/account/name       { name }: change it. 400 { error } if it won't do
 //   POST /api/account/signout
 //   POST /api/account/delete     delete the account (users.js delete)
+//   POST /api/account/email/send    { email }: send a code there (email-codes.js)
+//   POST /api/account/email/check   { code, link }: ... and sign in with it
 //   POST /api/account/dev        { as, link }: the pretend sign-in (below)
 //
 // Nothing personal is kept: what a sign-in service calls someone is scrambled (identityKey) before it is stored.
@@ -26,6 +28,7 @@ import { UserStore, DELETED, SESSION_MS } from "./users.js";
 import { readJson, readCookie, isFromThisComputer, TOO_LARGE } from "./http.js";
 import { Limit, addressOf } from "./limits.js";
 import { SignInServices } from "./oidc.js";
+import { EmailCodes, cleanEmail, resend } from "./email-codes.js";
 import { Ratings } from "./ratings.js";
 
 /** @typedef {import("node:http").IncomingMessage} Request */
@@ -36,6 +39,7 @@ import { Ratings } from "./ratings.js";
  * @property {string | null} [serverUrl]  this server's address, as the browser sees it; null: a localhost one
  * @property {string | null} [pageUrl]  the page's, if it is another
  * @property {Record<string, import("./oidc.js").ServiceConfig>} [services]  google and microsoft: this app's registration there
+ * @property {import("./email-codes.js").SendEmail | null} [sendEmail]  sends the codes for signing in by email
  * @property {boolean} [dev]  offer the pretend sign-in
  */
 
@@ -50,7 +54,9 @@ const LOCAL_SECRET = "only for trying it out on this computer";
 //   QHESS_SERVER_URL   e.g. https://api.qhess.thimble.au
 //   QHESS_PAGE_URL     e.g. https://qhess.thimble.au
 //   QHESS_GOOGLE_CLIENT_ID, QHESS_GOOGLE_CLIENT_SECRET, and the same for MICROSOFT: this app's registration there
-//   QHESS_DEV_LOGIN=1  the pretend sign-in (start.bat sets it)
+//   QHESS_EMAIL_API_KEY, QHESS_EMAIL_FROM   for signing in by email: a Resend key, and who the emails are from
+//   QHESS_DEV_LOGIN=1  the pretend sign-in (start.bat sets it). Email codes are then shown in the server's window, if they
+//                      can't be sent.
 /** @param {Record<string, string | undefined>} env @param {(text: string) => void} [log] @returns {AccountsConfig | null} */
 function accountsConfig(env, log = () => {}) {
 	const dev = env.QHESS_DEV_LOGIN == "1";
@@ -67,7 +73,9 @@ function accountsConfig(env, log = () => {}) {
 		if (!clientId || !clientSecret) { continue; }
 		if (secret) { services[service] = { clientId, clientSecret }; } else { log("Signing in with " + service + " is off: it needs QHESS_ID_SECRET"); }
 	}
-	return { secret: secret || LOCAL_SECRET, services, serverUrl: env.QHESS_SERVER_URL || null, pageUrl: env.QHESS_PAGE_URL || null, dev };
+	let sendEmail = secret && env.QHESS_EMAIL_API_KEY && env.QHESS_EMAIL_FROM ? resend(env.QHESS_EMAIL_API_KEY, env.QHESS_EMAIL_FROM) : null;
+	if (!sendEmail && dev) { sendEmail = async ({ subject }) => log("(Email not sent) " + subject); }
+	return { secret: secret || LOCAL_SECRET, sendEmail, services, serverUrl: env.QHESS_SERVER_URL || null, pageUrl: env.QHESS_PAGE_URL || null, dev };
 }
 
 class Accounts {
@@ -83,12 +91,13 @@ class Accounts {
 		this.users = new UserStore(archive);
 		this.ratings = new Ratings(this.users);
 		this.external = new SignInServices(config.services ?? {});
+		this.emailCodes = config.sendEmail ? new EmailCodes(config.sendEmail, this.users.now) : null;
 		this.requests = new Limit(REQUESTS_A_MINUTE);
 		this.origins = [config.serverUrl, config.pageUrl].flatMap(url => url ? [new URL(url).origin] : []);
 		// Over https the cookie is locked to this very address (__Host-), so no other app on the domain can read or set it
 		this.secure = config.serverUrl?.startsWith("https:") ?? false;
 		this.cookie = this.secure ? "__Host-qhess" : "qhess_session";
-		this.attemptCookie = this.cookie + "_signin"; // (while signing in with Google or Microsoft)
+		this.attemptCookie = this.cookie + "_signin"; // (while signing in with Google or Microsoft, or by email)
 	}
 
 	// What is stored in place of `id`, what a service calls someone
@@ -136,7 +145,7 @@ class Accounts {
 	/** @param {Request} req @returns {string[]} */
 	services(req) {
 		const local = this.isLocal(req);
-		return [...(this.config.serverUrl || local ? Object.keys(this.external.services) : []), ...(this.config.dev && local ? ["dev"] : [])];
+		return [...(this.config.serverUrl || local ? [...Object.keys(this.external.services), ...(this.emailCodes ? ["email"] : [])] : []), ...(this.config.dev && local ? ["dev"] : [])];
 	}
 
 	////////////////////////////////
@@ -155,9 +164,8 @@ class Accounts {
 
 	// This way of signing in has worked: sign the browser in, or, if someone is signed in already and asked to, let them sign
 	// in this way too. Returns false if that isn't possible because it is another player's.
-	/** @param {Response} res @param {string} service @param {string} id @param {string | null} [linkTo] a user's id */
-	finishSignIn(res, service, id, linkTo = null) {
-		const key = this.identityKey(service, id);
+	/** @param {Response} res @param {string} service @param {string} key  from identityKey @param {string | null} [linkTo] a user's id */
+	finishSignIn(res, service, key, linkTo = null) {
 		if (linkTo !== null && this.users.get(linkTo)) { return this.users.link(linkTo, key, service); }
 		this.startSession(res, this.users.signIn(key, service).id);
 		return true;
@@ -183,7 +191,7 @@ class Accounts {
 			this.setCookie(res, this.attemptCookie, "", 0);
 			if (url.searchParams.get("error") == "access_denied") { return toPage("cancelled"); }
 			const { id, linkTo } = await this.external.finish(service, attempt, url.search);
-			return toPage(this.finishSignIn(res, service, id, linkTo) ? "ok" : "taken");
+			return toPage(this.finishSignIn(res, service, this.identityKey(service, id), linkTo) ? "ok" : "taken");
 		} catch (/** @type {any} */ err) {
 			this.log("Signing in with " + service + " failed: " + (err?.code ?? "") + " " + err?.message);
 			return toPage("failed");
@@ -235,7 +243,21 @@ class Accounts {
 		if (what == "dev" && this.services(req).includes("dev")) {
 			const as = typeof body.as == "string" ? body.as.trim().toLowerCase().slice(0, 50) : "";
 			if (!as) { return answer(400, { error: "Type any word" }); }
-			return this.finishSignIn(res, "dev", as, linkTo) ? answer(200, {}) : answer(409, { error: TAKEN });
+			return this.finishSignIn(res, "dev", this.identityKey("dev", as), linkTo) ? answer(200, {}) : answer(409, { error: TAKEN });
+		}
+		if (this.emailCodes && what.startsWith("email/") && this.services(req).includes("email")) {
+			if (what == "email/send") {
+				const email = cleanEmail(body.email);
+				if (email === null) { return answer(400, { error: "That isn't an email address" }); }
+				const { attempt, error } = await this.emailCodes.start(email, this.identityKey("email", email), address);
+				if (attempt === undefined) { return answer(400, { error }); }
+				this.setCookie(res, this.attemptCookie, attempt, 10 * 60 * 1000);
+				return answer(200, {});
+			}
+			const { key, error } = this.emailCodes.finish(readCookie(req, this.attemptCookie), body.code);
+			if (key === undefined) { return answer(400, { error }); }
+			this.setCookie(res, this.attemptCookie, "", 0);
+			return this.finishSignIn(res, "email", key, linkTo) ? answer(200, {}) : answer(409, { error: TAKEN });
 		}
 		if (!user) { return answer(401, { error: "You're not signed in" }); }
 		if (what == "name") {
