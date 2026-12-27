@@ -63,6 +63,8 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   tab's saved game. Each opening writes as a new writer, so playing on always branches, even from an unfinished end.
 - Share button (`linkButton`; History tab, all kinds of game): controller.js gameId() posts the plies once more and gets back the id of
   the game holding them (so a branch links to itself); online, `welcome.id` says which family. Off until White has moved.
+  Stepped back, the link adds `&move=40w` (the ply's label: the position after it) and the tooltip says so; at the end,
+  or live, none. join-link.js moveShown / pliesToShow; missing or broken → the end. Playing on from a review drops it.
 - The page is /games/: games/index.html + src/client/games-page.js. The level names and Elo moved to level-info.js (LEVEL_INFO).
 - Env: QHESS_DB (default data/games.db; start_test.bat uses :memory:; can't open → memory, with a warning).
   Railway needs a volume and two variables (README): the user sets those.

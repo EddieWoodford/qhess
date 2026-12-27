@@ -1286,7 +1286,20 @@ async function checkSavedGames(ctx) {
 		shows("sideButton1") == "Resume from here" && shows("sideButton2") === null);
 	expect("... and say it is a review: " + ctx.win.document.getElementById("mpBadge").textContent,
 		ctx.win.document.getElementById("mpBadge").textContent.startsWith("Reviewing the game of "));
+	const title = () => ctx.win.document.getElementById("linkButton").title;
+	expect("At the end, Share's tooltip should name no move: " + title(), !title().includes("after"));
 	click("back1");
+	expect("Stepped back, it should name the move: " + title(), title().includes("(after 1w)"));
+	const atMove = await copiedLink(ctx);
+	expect("... as should the link, copied " + atMove, atMove.endsWith("?game=" + original.id + "&move=1w"));
+
+	// Links to a move of it: a broken one opens at the end
+	for (const [move, replay] of [["9w", 1.5], ["1w", 1]]) {
+		ctx = await loadGame("game", false, true, "&game=" + original.id + "&move=" + move);
+		await until("the saved game to open", () => ctx.game.ui.review);
+		expect("&move=" + move + " should open the whole game at " + replay + ", is " + ctx.game.ui.replay,
+			ctx.game.ui.replay == replay && ctx.game.ui.record.length == 3);
+	}
 	click("sideButton1"); // Resume from here, after e4
 	play([1, 4], [3, 4]); // e7-e5 again: nothing new
 	await pause();
@@ -1297,6 +1310,7 @@ async function checkSavedGames(ctx) {
 		review.kind == "review" && review.parent == original.id && review.forkPly == 3);
 	expect("The original should be as it was", (await saved("/" + original.id)).plies.length == 3);
 	await until("the address to follow the branch", () => ctx.win.location.search.includes(review.id));
+	expect("... and no longer name a move", !ctx.win.location.search.includes("move="));
 	expect("The tab's own game should be as it was", sessionStorage.getItem("qhess.game") === own);
 
 	expect("Share should copy the review's own address", (await copiedLink(ctx)).endsWith("?game=" + review.id));

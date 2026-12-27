@@ -4,6 +4,7 @@
 // buttons (Reset, Export, Import). Clicking a line shows the position after that ply (main.js, controller.js jumpToPly).
 
 import { dom, setVisible } from "./dom.js";
+import { moveShown } from "./join-link.js";
 
 // view: see render.js
 function drawHistory(view) {
@@ -21,9 +22,12 @@ function drawHistory(view) {
 	// A multiplayer game can't be reset or replaced from one side: those buttons go, and Export and Share stay in the row
 	for (const button of dom.historyButtons) {
 		button.hidden = view.multiplayer !== null && dom.localOnlyButtons.includes(button);
-		setVisible(button, !replaying || button === dom.linkButton); // (the link is to the whole game either way)
+		setVisible(button, !replaying || button === dom.linkButton); // (the link can be to any position)
 	}
 	dom.linkButton.disabled = view.record.length < 2 || view.tour; // (games are saved from White's first move)
+	const move = moveShown(view.record, view.replayNumber);
+	dom.linkButton.title = "Copy a link to this game" + (move === null ? "" : ", opening at the position shown (after " + move + ")")
+		+ ". Anyone who opens it can step through the game, and play on from any position without changing it.";
 }
 
 // The record as one .historyLine per ply. While replaying, the line for the position being shown is marked

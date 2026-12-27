@@ -4,7 +4,7 @@
 //   https://example.github.io/qhess/?join=TIGER-42
 // The Multiplayer tab shows it to copy and as a QR code (multiplayer-view.js); main.js joins the game when the
 // page is opened from one. And links to a saved game (?game=<id>: the History tab's Share button), which opens to step
-// through (controller.js startReview).
+// through (controller.js startReview), at the position after one of its moves if the link names it (&move=40w).
 //
 // A page opened as localhost (start.bat on this computer) can't send that address to anyone else, so the link
 // uses this computer's address on the network instead, which the server tells the page (networkHost).
@@ -14,6 +14,7 @@ import qrcode from "./vendor/qrcode.js";
 
 const JOIN_PARAM = "join";
 const GAME_PARAM = "game";
+const MOVE_PARAM = "move";
 const LOCAL_HOSTNAMES = ["localhost", "127.0.0.1", "[::1]"];
 
 // The game code in the page's address, or null when there isn't one
@@ -46,10 +47,26 @@ function joinLink(code, loc = globalThis.location, networkHost = null) {
 	return pageLink(JOIN_PARAM, code, loc, networkHost);
 }
 
-// The link to the saved game with this id, likewise
-/** @param {string} id @param {URL | Location} [loc] @param {string | null} [networkHost] */
-function gameLink(id, loc = globalThis.location, networkHost = null) {
-	return pageLink(GAME_PARAM, id, loc, networkHost);
+// The link to the saved game with this id, likewise. move ("40w"): it opens at the position after that move.
+/** @param {string} id @param {URL | Location} [loc] @param {string | null} [networkHost] @param {string | null} [move] */
+function gameLink(id, loc = globalThis.location, networkHost = null, move = null) {
+	const link = pageLink(GAME_PARAM, id, loc, networkHost);
+	return move === null ? link : link + "&" + MOVE_PARAM + "=" + move;
+}
+
+// The move a link to the position being shown names ("40w"), or null at the game's end, where links open anyway.
+// replay: see controller.js ui.replay
+/** @param {string[]} record @param {number} replay */
+function moveShown(record, replay) {
+	const plies = 2 * replay;
+	return replay == -1 || plies >= record.length ? null : record[plies - 1].split(".")[0];
+}
+
+// How many plies of the record to show for a link's move: all of them if it names none, or one that isn't there
+/** @param {string[]} record @param {string | null} move */
+function pliesToShow(record, move) {
+	const i = record.findIndex(line => line.split(".")[0] === move?.toLowerCase());
+	return i == -1 ? record.length : i + 1;
 }
 
 /** @param {string} param @param {string} value @param {URL | Location} loc @param {string | null} networkHost */
@@ -98,4 +115,4 @@ function qrMatrix(text) {
 	return Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => qr.isDark(r, c)));
 }
 
-export { JOIN_PARAM, GAME_PARAM, codeFromUrl, urlWithoutJoin, joinLink, gameLink, networkHost, qrSvg, qrMatrix };
+export { JOIN_PARAM, GAME_PARAM, MOVE_PARAM, codeFromUrl, urlWithoutJoin, joinLink, gameLink, moveShown, pliesToShow, networkHost, qrSvg, qrMatrix };

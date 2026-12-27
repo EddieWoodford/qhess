@@ -37,7 +37,7 @@
 // stepping through the history uses viewSession; Resume from here carries the computer game on from there.
 //
 // Reviewing (ui.review): a saved game opened from its link (the Share button, or the games page: games-page.js), as a single-player game shown stepping
-// through its history from the end. Resume from here plays on from it, both sides on this screen, as a new branch of
+// through its history from the end, or from the move its link names. Resume from here plays on from it, both sides on this screen, as a new branch of
 // it. The tab's own single-player game is left as it was.
 //
 // Every game is saved to the server as it is played (game-log.js savePlayed).
@@ -56,7 +56,7 @@ import { showChoice } from "./modals.js";
 import { LocalSession } from "./session.js";
 import { SocketSession, savedSeat } from "./socket-session.js";
 import { ComputerSession } from "./computer-session.js";
-import { GAME_PARAM } from "./join-link.js";
+import { GAME_PARAM, MOVE_PARAM, moveShown, pliesToShow } from "./join-link.js";
 import { startNewGame, saveGame, savedId, reviewLog, readGames } from "./game-log.js";
 
 /**
@@ -1339,9 +1339,15 @@ async function gameId() {
 	return savedId("single", plies);
 }
 
+// The move to name in that link, or null for the game's end
+function shownMove() {
+	return moveShown(ui.record, ui.replay);
+}
+
 /** @param {string | null} id */
 function showReviewAddress(id) {
 	const url = new URL(location.href);
+	url.searchParams.delete(MOVE_PARAM); // (it was of the game opened)
 	if (id === null) {
 		url.searchParams.delete(GAME_PARAM);
 	} else {
@@ -1350,9 +1356,9 @@ function showReviewAddress(id) {
 	history.replaceState(null, "", url);
 }
 
-// Show a saved game at its end, to step back through
-/** @param {string} id */
-async function startReview(id) {
+// Show a saved game at its end, or after the move given ("40w"), to step through
+/** @param {string} id @param {string | null} move */
+async function startReview(id, move) {
 	let saved;
 	try {
 		saved = await readGames(id);
@@ -1363,7 +1369,7 @@ async function startReview(id) {
 	if (isLive() || ui.tour) { return; } // (started while it was loading)
 	ui.review = { startedAt: saved.startedAt, resumed: false, log: reviewLog(id) };
 	ui.record = saved.plies;
-	showPosition(saved.plies.length);
+	showPosition(pliesToShow(saved.plies, move));
 }
 
 // Something else is played instead
@@ -1596,9 +1602,10 @@ function init(joinCode = null) {
 	// Reloading the page during a multiplayer game goes back into it, as does opening that game's own join link
 	// again. A link to another game joins that one instead.
 	const seat = savedSeat();
-	const reviewId = new URL(location.href).searchParams.get(GAME_PARAM);
+	const params = new URL(location.href).searchParams;
+	const reviewId = params.get(GAME_PARAM);
 	if (reviewId && !joinCode) {
-		startReview(reviewId);
+		startReview(reviewId, params.get(MOVE_PARAM));
 	} else if (joinCode && seat?.code != joinCode) {
 		startMultiplayer({ join: joinCode });
 	} else if (seat) {
@@ -1663,6 +1670,7 @@ export {
 	exportMoves,
 	hasUnexportedMoves,
 	gameId,
+	shownMove,
 	openImport,
 	importMoves,
 	startMultiplayer,

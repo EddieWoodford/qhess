@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import jsQRModule from "jsqr";
 const jsQR = /** @type {any} */ (jsQRModule); // (its types don't match how Node loads it)
-import { codeFromUrl, urlWithoutJoin, joinLink, gameLink, qrMatrix, qrSvg } from "../../src/client/join-link.js";
+import { codeFromUrl, urlWithoutJoin, joinLink, gameLink, moveShown, pliesToShow, qrMatrix, qrSvg } from "../../src/client/join-link.js";
 import { startServer } from "../../server/server.js";
 
 const at = href => new URL(href);
@@ -90,4 +90,14 @@ test("the server says its network addresses", async () => {
 test("a saved game's link: the page's address with its id, on the network address when opened as localhost", () => {
 	assert.equal(gameLink("abc-1", new URL("https://example.github.io/qhess/?game=old#x")), "https://example.github.io/qhess/?game=abc-1");
 	assert.equal(gameLink("abc-1", new URL("http://localhost:8000/"), "192.168.1.20"), "http://192.168.1.20:8000/?game=abc-1");
+	assert.equal(gameLink("abc-1", new URL("http://localhost:8000/?game=old&move=2b"), null, "40w"), "http://localhost:8000/?game=abc-1&move=40w");
+});
+
+test("a saved game's link names the move shown, and opens at it", () => {
+	const record = ["0b.", "1w. (KQBNRP)e2e4(QRP)", "1b. (KQBNRP)e7e5(QRP)", "2w. resigns"];
+	assert.deepEqual([0.5, 1, 1.5, 2, -1].map(replay => moveShown(record, replay)), ["0b", "1w", "1b", null, null]);
+	assert.deepEqual(["0b", "1w", "1B", "2w"].map(move => pliesToShow(record, move)), [1, 2, 3, 4]);
+	for (const broken of [null, "", "w", "1", "1w.", "9w", "-1b", "1w. (KQBNRP)e2e4(QRP)"]) {
+		assert.equal(pliesToShow(record, broken), 4, String(broken));
+	}
 });
