@@ -118,16 +118,16 @@ async function checkAccounts(browser, shots = null) {
 		await a.check("#cpRated");
 		await shot(a, "rated-computer-choice");
 		await a.click("#cpPlay");
-		await a.waitForFunction(() => /Computer \(Easy\)/.test(document.getElementById("mpBadge")?.textContent ?? ""));
+		await a.waitForFunction(() => /Computer \(Wigner\)/.test(document.getElementById("mpBadge")?.textContent ?? ""));
 		await step(a, "clear");
 		await play(a, "1w. e2e4");
 		await step(a, "clear"); // (it has answered)
 		await a.click("#panelButton");
 		await a.click("#mpTabTitle");
-		assert.match(await text(a, "#mpOpponent"), /^Computer \(Easy\) \(158\)$/);
+		assert.match(await text(a, "#mpOpponent"), /^Computer \(Wigner\) \(158\)$/);
 		await shot(a, "rated-computer");
 		await a.reload(); // back into the same game
-		await a.waitForFunction(() => /Computer \(Easy\)/.test(document.getElementById("mpBadge")?.textContent ?? ""));
+		await a.waitForFunction(() => /Computer \(Wigner\)/.test(document.getElementById("mpBadge")?.textContent ?? ""));
 		await step(a, "clear");
 		await a.click("#panelButton");
 		await a.click("#mpTabTitle");
@@ -138,7 +138,7 @@ async function checkAccounts(browser, shots = null) {
 		// Both are in their games
 		await a.goto(home + "games/?mine");
 		await a.waitForFunction(() => document.querySelectorAll("#list > li").length == 2);
-		assert.match(await text(a, "#list"), /computer \(Easy\).*Black won: White left.*rating 980 → 94\d[^]*White against .* Black won by surrender · rating 1000 → 980/);
+		assert.match(await text(a, "#list"), /computer \(Wigner\).*Black won: White left.*rating 980 → 94\d[^]*White against .* Black won by surrender · rating 1000 → 980/);
 		await shot(a, "my-games");
 
 		// Deleting the account

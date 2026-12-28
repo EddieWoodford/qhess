@@ -161,7 +161,7 @@ test("deleting an account loses its game, and the opponent still gains", async (
 test("the computer plays its side on the server, by the seed that is kept with the result", async () => {
 	const a = await person();
 	const welcome = await a.client.request({ ...RATED, level: "easy" }, "welcome");
-	assert.deepEqual([welcome.bot, welcome.opponent, welcome.players.b], ["easy", "connected", { name: "Computer (Easy)", rating: 158 }]);
+	assert.deepEqual([welcome.bot, welcome.opponent, welcome.players.b], ["easy", "connected", { name: "Computer (Wigner)", rating: 158 }]);
 	for (let seq = 0; seq < 8; seq++) { // (Black, the computer, has move 0)
 		if (colorOfMove(seq) == "w") { a.client.send({ type: "move", seq, move: seededTurn(movesOf(a.client), "easy", "player", null) }); }
 		assert.equal((await a.client.next("move", m => m.seq == seq)).color, colorOfMove(seq));

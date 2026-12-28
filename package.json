@@ -8,7 +8,8 @@
     "start": "node server/server.js",
     "test": "node --test --test-reporter=spec \"tests/node/*.test.js\"",
     "typecheck": "tsc -p jsconfig.json",
-    "test:browser": "node tests/browser/run.js"
+    "test:browser": "node tests/browser/run.js",
+    "elo": "node tools/ai-match.js ladder tools/level-results/ladder-2.jsonl"
   },
   "engines": {
     "node": "24.x"

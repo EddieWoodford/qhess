@@ -24,7 +24,7 @@ function drawLevelChoice() {
 	const { name, elo, notes } = LEVEL_INFO[chosenLevel()];
 	slider.setAttribute("aria-valuetext", name);
 	nameLine.textContent = name;
-	const rating = elo ? "about " + elo + " (Random is 0)." : "0. The other levels are rated against this one.";
+	const rating = elo ? "about " + elo + " (" + LEVEL_INFO.random.name + " is 0)." : "0. The other levels are rated against this one.";
 	levelNotes.replaceChildren(...["Elo rating: " + rating, ...notes].map(note => {
 		const item = document.createElement("li");
 		item.textContent = note;
