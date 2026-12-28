@@ -263,11 +263,6 @@ function hintLevel() {
 	return ui.multiplayer?.hintLevel ?? ui.hintLevel;
 }
 
-// Whether the board shows where a piece can move (lines and dots, and the move a dragged piece would make)
-function showsMoves() {
-	return hintLevel() == "moves" || hintLevel() == "captures";
-}
-
 // The squares the piece on `from` can be moved to. At the Captures hint level, not those where a king would be in check
 // (below it the player can try such a move, and is then shown that it isn't allowed)
 function destinations(state, from) {
@@ -732,9 +727,8 @@ function dragMove(event) {
 	const over = squareAt(event.clientX, event.clientY);
 	if (!isequal(over ?? [], drag.over ?? [])) {
 		drag.over = over;
-		// (Below the Moves hint level the board doesn't show the move until it is dropped: that would show
-		// where the piece can go)
-		drag.hover = showsMoves() ? dragPreview(over) : null;
+		// (At the None hint level the board doesn't show the move until it is dropped)
+		drag.hover = hintLevel() == "none" ? null : dragPreview(over);
 		draw();
 	}
 }

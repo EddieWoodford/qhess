@@ -93,7 +93,7 @@ function drawSettings(view) {
 // What each hint level shows, under the slider
 const HINT_NOTES = {
 	none: "No hints: where a piece can go, and what the move collapses, show only once it is submitted.",
-	collapses: "Shows what the move being made collapses, but not where a piece can go.",
+	collapses: "Shows what the move being made collapses, but doesn't mark where a piece can go.",
 	moves: "Shows the collapses and where a piece can go, but doesn't pick out captures.",
 	captures: "Every hint: collapses, where a piece can go, and captures in their own colour.",
 };

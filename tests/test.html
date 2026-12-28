@@ -638,7 +638,7 @@ function slideHintLevel(win, level) {
 const shownHintLevel = win => HINT_ORDER[Number(win.document.getElementById("settingHintLevel").value)];
 
 // The Settings tab's Hint Level: Captures (the default) shows everything; Moves no capture colour; Collapses no move
-// markers, nor the move while a piece is dragged; None not even the collapses, until the move is submitted
+// markers; None not even the collapses, until the move is submitted, nor the move while a piece is dragged
 async function checkHintLevels(ctx) {
 	const problems = [];
 	const expect = (what, ok) => { if (!ok) { problems.push(what); } };
@@ -684,16 +684,26 @@ async function checkHintLevels(ctx) {
 	const centre = (r, c) => { const b = sq(r, c).getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
 	const pointer = (type, target, [x, y]) => target.dispatchEvent(new ctx.win.PointerEvent(type,
 		{ bubbles: true, cancelable: true, pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, clientX: x, clientY: y }));
-	pointer("pointerdown", sq(6, 4), centre(6, 4));
-	pointer("pointermove", doc, centre(4, 4));
-	expect("At Collapses, e2 dragged over e4 shouldn't show the move there (that shows where it can go), e4 has "
-		+ shown(4, 4) + " types", shown(4, 4) == 0 && doc.querySelector(".piece-lifted")?.style.visibility == "visible");
+	const dragE2 = () => { // over e4
+		pointer("pointerdown", sq(6, 4), centre(6, 4));
+		pointer("pointermove", doc, centre(4, 4));
+	};
+	const ghost = () => doc.querySelector(".piece-lifted")?.style.visibility;
+	dragE2();
+	expect("At Collapses, e2 dragged over e4 should show its collapse there (3 types, 3 faded) and mark no move, shows "
+		+ shown(4, 4) + " and " + faded(4, 4) + " faded, " + markers() + " markers",
+		shown(4, 4) == 3 && faded(4, 4) == 3 && markers() == 0 && ghost() == "hidden");
 	pointer("pointerup", doc, centre(4, 4));
-	expect("... but dropped there, the move should wait for Submit, is at " + g.ui.state + " with " + shown(4, 4) + " types",
-		g.ui.state == "showCompleteMove" && shown(4, 4) == 3);
+	expect("... and dropped there, the move should wait for Submit, is at " + g.ui.state, g.ui.state == "showCompleteMove");
 
 	level("none");
 	says("None", "No hints");
+	g.restoreGameHistory("0b.");
+	dragE2();
+	expect("At None, e2 dragged over e4 shouldn't show the move there, e4 has " + shown(4, 4) + " types",
+		shown(4, 4) == 0 && ghost() == "visible");
+	pointer("pointerup", doc, centre(4, 4));
+	expect("... but dropped there, the move should wait for Submit, is at " + g.ui.state, g.ui.state == "showCompleteMove");
 	g.restoreGameHistory("0b.");
 	g.showPartialMove([6, 4]);
 	expect("At None, no move should be marked, has " + markers(), markers() == 0);
