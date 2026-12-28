@@ -527,8 +527,8 @@ async function checkImportChecksFirst(ctx) {
 	return problems;
 }
 
-// Dragging a piece, with the pointer events a mouse or finger makes: over a square it can move to, the board shows
-// the move (the piece there, its ruled-out types faded); dropping stages it, which still waits for Submit. Back on
+// Dragging a piece, with the pointer events a mouse or finger makes: over a square it can move to, that
+// square is outlined and the piece's ruled-out types are faded, but nothing moves; dropping stages it, which still waits for Submit. Back on
 // its own square it stays picked; Esc, or a square it can't move to, puts it back. An ambiguous move asks on the drop.
 async function checkDragMove(ctx) {
 	const problems = [];
@@ -553,10 +553,17 @@ async function checkDragMove(ctx) {
 
 	drag([6, 4], [5, 0]); // e2, over a3: it can't go there
 	expect("Over a square it can't move to, a copy should follow the pointer and e2 show it's lifted, is at " + g.ui.state,
-		g.ui.state == "dragging" && lifted()?.style.visibility == "visible" && sq(6, 4).classList.contains("dragOrigin"));
+		g.ui.state == "dragging" && lifted() !== null && sq(6, 4).classList.contains("dragOrigin")
+		&& doc.querySelector("#board .selectedEnd") === null);
 	moveTo([4, 4]);
-	expect("Over e4, the board should show the move: e2 empty, e4 with its ruled-out types faded, no copy",
-		sq(6, 4).innerHTML == "" && sq(4, 4).querySelectorAll(".glyph-lost").length > 0 && lifted()?.style.visibility == "hidden");
+	const lost = square => square?.querySelectorAll(".glyph-lost").length;
+	expect("Over e4, that square should be outlined but empty, and the copy and e2 have 3 ruled-out types faded, have "
+		+ lost(lifted()) + " and " + lost(sq(6, 4)), sq(4, 4).classList.contains("selectedEnd") && sq(4, 4).innerHTML == ""
+		&& lost(lifted()) == 3 && lost(sq(6, 4)) == 3);
+	moveTo([5, 0]);
+	expect("Back over a3, the copy should have all its types again and nothing be outlined",
+		lost(lifted()) == 0 && doc.querySelector("#board .selectedEnd") === null);
+	moveTo([4, 4]);
 	expect("... and say to drop it, says '" + prompt() + "'", prompt().includes("Drop here, then Submit"));
 	drop([4, 4]);
 	expect("Dropped on e4, the move should wait for Submit, is at " + g.ui.state + " with '" + el("sideButton2").innerText + "'",
@@ -638,7 +645,7 @@ function slideHintLevel(win, level) {
 const shownHintLevel = win => HINT_ORDER[Number(win.document.getElementById("settingHintLevel").value)];
 
 // The Settings tab's Hint Level: Captures (the default) shows everything; Moves no capture colour; Collapses no move
-// markers; None not even the collapses, until the move is submitted, nor the move while a piece is dragged
+// markers; None not even the collapses, until the move is submitted
 async function checkHintLevels(ctx) {
 	const problems = [];
 	const expect = (what, ok) => { if (!ok) { problems.push(what); } };
@@ -684,24 +691,27 @@ async function checkHintLevels(ctx) {
 	const centre = (r, c) => { const b = sq(r, c).getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
 	const pointer = (type, target, [x, y]) => target.dispatchEvent(new ctx.win.PointerEvent(type,
 		{ bubbles: true, cancelable: true, pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, clientX: x, clientY: y }));
-	const dragE2 = () => { // over e4
+	const dragE2 = (r, c) => {
 		pointer("pointerdown", sq(6, 4), centre(6, 4));
-		pointer("pointermove", doc, centre(4, 4));
+		pointer("pointermove", doc, centre(r, c));
 	};
-	const ghost = () => doc.querySelector(".piece-lifted")?.style.visibility;
-	dragE2();
-	expect("At Collapses, e2 dragged over e4 should show its collapse there (3 types, 3 faded) and mark no move, shows "
-		+ shown(4, 4) + " and " + faded(4, 4) + " faded, " + markers() + " markers",
-		shown(4, 4) == 3 && faded(4, 4) == 3 && markers() == 0 && ghost() == "hidden");
+	const outlined = () => [...doc.querySelectorAll("#board .selectedEnd")].map(square => square.id).join();
+	const copyFaded = () => doc.querySelectorAll(".piece-lifted .glyph-lost").length;
+	dragE2(4, 4);
+	expect("At Collapses, e2 dragged over e4 should outline e4, show its collapse (3 types faded) and mark no move: outlined "
+		+ outlined() + ", " + copyFaded() + " faded, " + markers() + " markers",
+		outlined() == "square44" && copyFaded() == 3 && markers() == 0);
 	pointer("pointerup", doc, centre(4, 4));
 	expect("... and dropped there, the move should wait for Submit, is at " + g.ui.state, g.ui.state == "showCompleteMove");
 
 	level("none");
 	says("None", "No hints");
 	g.restoreGameHistory("0b.");
-	dragE2();
-	expect("At None, e2 dragged over e4 shouldn't show the move there, e4 has " + shown(4, 4) + " types",
-		shown(4, 4) == 0 && ghost() == "visible");
+	dragE2(5, 0); // it can't go to a3
+	expect("At None, e2 dragged over a3 should outline it as any square, outlined " + outlined(), outlined() == "square50");
+	pointer("pointermove", doc, centre(4, 4));
+	expect("At None, e2 dragged over e4 should outline e4 but not show its collapse: outlined " + outlined() + ", "
+		+ copyFaded() + " faded", outlined() == "square44" && copyFaded() == 0);
 	pointer("pointerup", doc, centre(4, 4));
 	expect("... but dropped there, the move should wait for Submit, is at " + g.ui.state, g.ui.state == "showCompleteMove");
 	g.restoreGameHistory("0b.");

@@ -2081,7 +2081,8 @@ input.switch:focus-visible {
    can drag now. Their squares take no touch gestures (the page never scrolls),
    so a finger drags the piece. While one is dragged, the root has
    .piece-dragging, a copy of it (.piece-lifted, a 7.5 ghost) follows the
-   pointer unless the board shows its move, and its own square is .dragOrigin. */
+   pointer, its own square is .dragOrigin, and the square it would go to is
+   outlined (.selectedEnd, 7.2). */
 .board[data-drag="w"] .boardsquare:has(> .whitepiece, > .whitepiececollapsed),
 .board[data-drag="b"] .boardsquare:has(> .blackpiece, > .blackpiececollapsed) {
     cursor: grab;

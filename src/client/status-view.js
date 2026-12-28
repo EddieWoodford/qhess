@@ -40,7 +40,7 @@ const STEPS = {
 		button1: null,
 		button2: SURRENDER,
 	},
-	// Over a square it can move to, the board shows the move there (ctx.drag: see render.js)
+	// (ctx.drag: see render.js)
 	dragging: {
 		prompt: ctx => !ctx.drag?.over ? "Drop on a square it can move to"
 			: ctx.drag.intoCheck ? "Invalid - moves into check"

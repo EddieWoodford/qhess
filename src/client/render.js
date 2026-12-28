@@ -23,11 +23,11 @@ import { HINT_LEVELS } from "../shared/protocol.js";
 //   game:        the game state being shown
 //   state:       the click-flow state ("clear", "move0", "showPartialMove", ... see controller.js)
 //   squares:     8 x 8 SquareViews
-//   start, end:  [r,c] of the move being made, or [] (while dragging, end is the square the board shows its move to)
+//   start, end:  [r,c] of the move being made, or [] (while dragging, end is the square it would go to)
 //   draggable:   the colour whose pieces a press can drag now (style.css 7.8), or null
-//   drag:        null, or while a piece is dragged (controller.js): { lifted: its copy follows the pointer (no move
-//                shown), over: it is over a square it can move to, question: the move there is ambiguous (asked on
-//                the drop) or null, intoCheck: the move there leaves the mover in check }
+//   drag:        null, or while a piece is dragged (controller.js): { over: it is over a square it can move to
+//                (never at the None hint level), question: the move there is ambiguous (asked on the drop) or null,
+//                intoCheck: the move there leaves the mover in check }
 //   restage:     [[r,c]...]: while a move is staged, the squares a click moves its piece to instead of cancelling
 //   pcAttackers: [[r,c]...]: while choosing potential-check attackers, the pieces a click adds (any other cancels)
 //   arrows:      { last, current }: each [[r,c], [r,c]] or null: the last move played, and the move being made

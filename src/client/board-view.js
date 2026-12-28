@@ -181,7 +181,7 @@ function runAnimations(plan) {
 // Dragging a piece
 ////////////////////////////////
 // While a piece is dragged (controller.js), a copy of it follows the pointer (style.css 7.8), above a finger so the
-// finger doesn't hide it. It is hidden while the board shows the move to the square under the pointer instead.
+// finger doesn't hide it. It shows the types its square does: those the move to the square under the pointer leaves it.
 
 /** @type {{ ghost: HTMLElement, w: number, h: number, up: number } | null} */
 let lifted = null;
@@ -310,13 +310,12 @@ function drawBoard(view) {
 		? planAnimations(view.squares, drawnPositions, positions) : [];
 	drawnPositions = positions;
 
-	// Whose pieces a press can drag (style.css 7.8), and the dragged piece's copy: shown unless the board shows its move
+	// Whose pieces a press can drag (style.css 7.8)
 	if (view.draggable) {
 		dom.board.dataset.drag = view.draggable;
 	} else {
 		delete dom.board.dataset.drag;
 	}
-	if (lifted) { lifted.ghost.style.visibility = view.drag?.lifted ? "visible" : "hidden"; }
 
 	for (let r = 0; r <= 7; r++) {
 		for (let c = 0; c <= 7; c++) {
@@ -344,8 +343,9 @@ function drawBoard(view) {
 			if (isequal([r,c], view.end)) {
 				classes.add("selectedEnd");
 			}
-			if (view.drag?.lifted && isequal([r,c], view.start)) {
+			if (view.drag && isequal([r,c], view.start)) {
 				classes.add("dragOrigin"); // the dragged piece's place, while its copy follows the pointer
+				if (lifted) { lifted.ghost.innerHTML = sqr.button.innerHTML; }
 			}
 			// While a move is staged, show what a click will do (see controller.js squareClick): the staged
 			// destination submits it, another square the piece could go to (or its own square) moves it there
@@ -389,7 +389,7 @@ function drawBoard(view) {
 				classes.add("hovered");
 			}
 			// A marker pointing the way the piece moves (style.css 7.3), in the capture colour where it takes a piece.
-			// (Not on the square a dragged piece is shown on: it is ringed as the destination instead.)
+			// (Not on the square a dragged piece would go to: it is ringed as the destination instead.)
 			// Below the Moves hint level there are no markers, and below Captures no capture colour.
 			if (showMoves && sqr.potentialMove > 0 && !(STATE == "dragging" && isequal([r,c], view.end))) {
 				classes.add("destination", "destination" + sqr.potentialMove);

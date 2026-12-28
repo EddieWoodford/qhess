@@ -692,9 +692,9 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 - controller `hintLevel()`: the demo always "captures"; a multiplayer game uses `ui.multiplayer.hintLevel` (the
   server's), else `ui.hintLevel`. draw passes `hintLevel` and `hideCollapses` (none, live, not a waiting state).
   board-view gates `.destination` / `.destinationCapture` on it and, with hideCollapses, draws each piece with
-  `typesBefore` (its waves in view.before, unless the move gave it a new type: promotion). A dragged piece
-  shows the move (snap, collapses) over a legal square at every level but **none** (2026-12-28, the user's choice: at
-  "collapses" dragging should feel the same as at "moves", just without the markers); at none, dropping still stages it. A click on a
+  `typesBefore` (its waves in view.before, unless the move gave it a new type: promotion). Dragging
+  shows the collapses over a legal square at every level but **none** (2026-12-28, the user's choice: at "collapses" it
+  should feel the same as at "moves", just without the markers); at none, any square under the pointer is outlined alike. A click on a
   square it can't reach just puts it back, as before.
 - Multiplayer: `create {color, hintLevel}` (default captures; bad value -> bad_request), kept on the record,
   sent in every `welcome`; SocketSession info().hintLevel. render.js drawSettings shows the level in use; the
@@ -739,10 +739,11 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 - tests/test.html "move markers: direction, knight hops, captures".
 
 ## Drag-and-drop moves (2026-11-20)
-- Press one of the mover's pieces and move 4px (mouse) / 8px (touch): it's dragged (state `dragging`). Over a square
-  it can move to, the board shows that move (startMove on a clone of `game`, tried each time the square changes):
-  piece there, every collapse, ruled-out types faded, prompt "Drop here, then Submit". Elsewhere a copy follows the
-  pointer (`.piece-lifted`, a 7.5 ghost; drawn above a finger) and the start square is faded (`.dragOrigin`).
+- Press one of the mover's pieces and move 4px (mouse) / 8px (touch): it's dragged (state `dragging`). A copy follows the
+  pointer (`.piece-lifted`, a 7.5 ghost; drawn above a finger) and the start square is faded (`.dragOrigin`). Over a
+  square it can move to, that square gets the green outline (`.selectedEnd`), and the pieces, copy included, show the
+  move's collapses without moving (startMove on a clone, then controller collapsedInPlace); prompt "Drop here, then
+  Submit". (Until 2026-12-28 the piece snapped into the square; the user is trying it without.)
 - Drop on a destination = clicking it (showCompleteMove): **the move still waits for Submit / Add PC** (the user
   wanted that stop kept). An ambiguous move (en passant / promotion / castle) shows no position while hovered (prompt
   names the question) and asks on the drop; a move into check shows the check and drops into invalidMoveIntoCheck,

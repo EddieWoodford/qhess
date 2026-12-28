@@ -659,10 +659,9 @@ function showCompleteMove(endCoords,doEP,doPromotion,doCastle) {
 ////////////////////////////////
 // Dragging a piece
 ////////////////////////////////
-// Pressing one of the mover's pieces and moving the pointer drags it (mouse, pen or touch). While it is over a
-// square it can move to, the board shows the position after that move: the piece on that square and every
-// collapse, with the ruled-out types faded. Elsewhere a copy of the piece follows the pointer. Dropping it on such a
-// square stages the move, exactly as clicking the square does, so it still waits for Submit (or Add PC). Dropped
+// Pressing one of the mover's pieces and moving the pointer drags it (mouse, pen or touch): a copy of it follows
+// the pointer. While it is over a square it can move to, that square is outlined, and every piece, still in its
+// place, shows what the move collapses it to, with the ruled-out types faded. Dropping it on such a square stages the move, exactly as clicking the square does, so it still waits for Submit (or Add PC). Dropped
 // back on its own square it stays picked; dropped anywhere else, or Esc, it goes back. A press without moving is
 // left to the click flow above.
 // A staged move that isn't submitted yet can be dragged too: its piece, from where it was staged, to another of its
@@ -727,7 +726,7 @@ function dragMove(event) {
 	const over = squareAt(event.clientX, event.clientY);
 	if (!isequal(over ?? [], drag.over ?? [])) {
 		drag.over = over;
-		// (At the None hint level the board doesn't show the move until it is dropped)
+		// (At the None hint level the board doesn't show what the move does until it is dropped)
 		drag.hover = hintLevel() == "none" ? null : dragPreview(over);
 		draw();
 	}
@@ -744,7 +743,7 @@ function dragUp(event) {
 		setState("showPartialMove"); // the piece back on its square while the question is asked
 		showCompleteMove(target);
 	} else if (preview) {
-		showCompleteMove(target); // the board already shows this move, so nothing slides
+		showCompleteMove(target); // the piece is already there, under the pointer, so nothing slides
 	} else if (isequal(target ?? [], start)) {
 		setState("showPartialMove");
 	} else {
@@ -1426,14 +1425,21 @@ function setState(stateIn, animate = false) {
 	draw(animate);
 }
 
+// The state after a move being tried, but with every piece still on the square it is on now
+function collapsedInPlace(moved) {
+	return { ...moved, board: game.board.map(row => row.map(piece => piece && moved.pieces[piece.color][piece.i])) };
+}
+
 // Redraw the page as it is. animate: slide the pieces that moved since the last draw to their new squares
 // (board-view.js), for a move in live play.
 function draw(animate = false) {
 	saveRecord();
-	// While a piece is dragged over a square it can move to, the board shows the move made there
 	const dragging = ui.state == "dragging" && drag !== null;
 	const hover = dragging && drag ? drag.hover : null;
-	const end = (hover && drag?.over) ?? ui.end; // (a hover means it is over a square)
+	// The square a dragged piece would go to (outlined). At the None hint level, whichever square it is over but its
+	// own, as outlining only those it can move to would give them away
+	const target = hover || (dragging && hintLevel() == "none" && !isequal(drag?.over ?? [], ui.start)) ? drag?.over : null;
+	const end = target ?? ui.end;
 	// The arrows: the last move played, the move being made once it has a destination, and a red one from each
 	// attacker to the king of a check, the only sign of it on the board: the check (or potential check) on the side
 	// to move until it is answered, or the potential check being declared (at every hint level). Also those to a
@@ -1445,7 +1451,7 @@ function draw(animate = false) {
 		attacks: [...declared.attackerCoords.map(from => [from, declared.kingCoords]), ...hoverAttacks()],
 	};
 	render({
-		game: hover?.state ?? game,
+		game: hover?.state ? collapsedInPlace(hover.state) : game,
 		state: ui.state,
 		squares,
 		start: ui.start,
@@ -1454,7 +1460,7 @@ function draw(animate = false) {
 		restage: restageSquares(),
 		pcAttackers: ui.state == "selectPCAttackers" ? findPCAttackers(game) : [], // the pieces a click can add
 		draggable: canDrag() ? game.turnColor : null,
-		drag: dragging ? { lifted: !hover?.state, over: hover !== null, question: hover?.question ?? null, intoCheck: hover?.intoCheck ?? false } : null,
+		drag: dragging ? { over: hover !== null, question: hover?.question ?? null, intoCheck: hover?.intoCheck ?? false } : null,
 		replayNumber: ui.replay,
 		record: ui.record,
 		multiplayer: ui.multiplayer,
