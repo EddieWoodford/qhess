@@ -1,9 +1,9 @@
 "use strict";
 
-// The Settings tab: one switch (a checkbox in index.html) per setting, and a button to put them all back to default.
-// The theme is four settings, each chosen from buttons: the page (dark or light), the board's shade (dark or light)
-// and colour, and the pieces (themes.js). Until the page or shade is chosen it follows the device's own light / dark
-// setting.
+// The Settings tab: one switch (a checkbox in index.html) per setting, but a slider for the hint level, and a button
+// to put them all back to default. The theme is four settings, each a switch between two named choices: the page
+// (dark or light), the board's shade (dark or light) and colour, and the pieces (themes.js). Until the page or shade is
+// chosen it follows the device's own light / dark setting.
 //
 // To add a setting: add its switch in index.html (see the comment there) and in dom.js settings, add it to
 // SETTINGS below, and give main.js setupSettings what to do when it changes.
@@ -24,8 +24,8 @@ function deviceShade() {
 }
 
 // name: { default: its value (or a function giving it) when nothing is remembered, remember: whether to keep it
-// in this browser, choices: for a setting chosen from buttons (each with data-value) rather than a switch, a
-// function giving the values it can take }
+// in this browser, choices: for a setting that isn't just on or off, a function giving the values it can take: a
+// slider's positions in order, or the two sides of a switch (off, on) }
 const SETTINGS = {
 	blackView: { default: false, remember: false }, // multiplayer sets it to your own side, so it isn't kept
 	potentialCheck: { default: true, remember: true }, // render.js drawSettings locks it on in a multiplayer game
@@ -45,7 +45,7 @@ const STORAGE_KEY = "qhess.settings";
 // What to do when each setting changes (from setupSettings)
 let applyFns = {};
 
-// The value of each setting chosen from buttons, as last set
+// The value of each setting with choices, as last set (its slider may be showing a multiplayer game's instead)
 const chosen = {};
 
 function defaultValue(setting) {
@@ -89,17 +89,20 @@ function isRemembered(name) {
 	return isValid(SETTINGS[name], loadRemembered()[name]);
 }
 
-// A setting's value as shown: its switch, or which of its buttons is pressed
+// A setting's value as shown: its switch, or its choice
 function shown(name) {
 	return SETTINGS[name].choices ? chosen[name] : dom.settings[name].checked;
 }
 
-// Show a setting's value on its switch (or buttons) and apply it
+// Show a setting's value on its switch (or slider) and apply it
 function set(name, value) {
 	if (SETTINGS[name].choices) {
 		chosen[name] = value;
-		for (const button of dom.settings[name].querySelectorAll("[data-value]")) {
-			button.setAttribute("aria-pressed", button.dataset.value == value);
+		const position = SETTINGS[name].choices().indexOf(value);
+		if (dom.settings[name].type == "range") {
+			dom.settings[name].value = String(position);
+		} else {
+			dom.settings[name].checked = position == 1;
 		}
 	} else {
 		dom.settings[name].checked = value;
@@ -142,14 +145,10 @@ function setupSettings(apply) {
 	for (const [name, setting] of Object.entries(SETTINGS)) {
 		const input = dom.settings[name];
 		set(name, setting.remember && isValid(setting, saved[name]) ? saved[name] : defaultValue(setting));
-		if (setting.choices) {
-			input.addEventListener("click", e => {
-				const button = e.target.closest("[data-value]");
-				if (button) { change(name, button.dataset.value); }
-			});
-		} else {
-			input.addEventListener("change", () => change(name, input.checked));
-		}
+		input.addEventListener("input", () => {
+			const position = input.type == "range" ? Number(input.value) : Number(input.checked);
+			change(name, setting.choices ? setting.choices()[position] : input.checked);
+		});
 	}
 	// Until they are chosen, the page and the board's shade follow the device, even when it changes while the page is open
 	lightQuery?.addEventListener?.("change", () => {

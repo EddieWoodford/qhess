@@ -29,6 +29,13 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   the page tests (`npm run test:browser -- --shots <folder>` keeps screenshots).
 - Not tested: real Google / Microsoft sign-ins and real emails; Expert's speed on Railway.
 
+## Settings: the hint level's slider, the theme's switches (2026-12-28)
+- Hint Level is a slider like the computer's level, with the level's name and what it shows under it (render.js drawHintLevel, HINT_NOTES).
+  In a multiplayer game, dragging it only shows the texts; letting go asks the opponent, and it stays at the level asked for until
+  they answer (then drawSettings puts it at the game's). drawSettings leaves it alone while it is dragged (`:active`).
+- The theme is four switches (.theme-switch), each between two named options, in THEME_CHOICES order (off: the first). settings.js
+  handles a setting with `choices` as a slider's position or a switch's side; the buttons with data-value are gone.
+
 ## Button text always fits (2026-12-28)
 - Text buttons (.historyButton, .sidebutton) have a min-height, not a height, and a .button-row wraps, so give a new one no fixed height.
   tests/browser/buttons.js checks every button at five screen sizes, with its own text and with a long one.
@@ -691,16 +698,16 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 - Multiplayer: `create {color, hintLevel}` (default captures; bad value -> bad_request), kept on the record,
   sent in every `welcome`; SocketSession info().hintLevel. render.js drawSettings shows the level in use; the
   player's own level is back after the game.
-- Changing a multiplayer game's level needs the opponent's OK (like rewind): a Hint Level button sends
-  `hintLevel {level}` (main.js catches the click before settings.js, so the player's own setting is untouched);
+- Changing a multiplayer game's level needs the opponent's OK (like rewind): the Hint Level slider sends
+  `hintLevel {level}` (main.js catches its events before settings.js, so the player's own setting is untouched);
   server sends `hintLevelAsked {level, by}` to both (again on resume), then `hintLevelEnded {level, by, result}`
   (protocol.js HINT_CHANGE: agreed / declined / cancelled; agreed sets record.hintLevel). A new request replaces
   an open one; moves don't end it; before anyone has joined it applies at once. `hintLevelAnswer {agree}`,
   `hintLevelCancel` (asker only). SocketSession requestHintLevel / answerHintLevel / cancelHintLevel,
   info().hintRequest `{level, mine}`.
 - The asked player gets status-view HINT_ASKED (Agree / Decline in the side buttons; a rewind request comes
-  first). The asker plays on; the Settings tab marks the asked level (`.hint-asked`) with a note and Withdraw
-  (clicking the game's current level withdraws too). Buttons are disabled only in the demo or while not connected.
+  first). The asker plays on; the Settings tab's slider stays at the asked level, with a note and Withdraw
+  (sliding back to the game's current level withdraws too). It is disabled only in the demo or while not connected.
 - Tests: server.test.js / socket-session.test.js; tests/test.html "hint level: what each level shows before
   Submit" and "hint level: a multiplayer game plays at its creator's, changed if the opponent agrees".
 

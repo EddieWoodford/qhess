@@ -588,60 +588,56 @@
                             </span>
                             <input class="switch" id="settingShowCoords" type="checkbox" role="switch">
                         </label>
-                        <!-- Hint Level: how much the board shows before Submit (protocol.js HINT_LEVELS). A choice
-                             from buttons (settings.js shows which is chosen). A multiplayer game shows its level here
-                             instead, and a button asks the opponent to change to it (render.js drawSettings,
-                             controller.js requestHintLevel) -->
+                        <!-- Hint Level: how much the board shows before Submit: a slider with a stop for each of protocol.js
+                             HINT_LEVELS, in order, and under it the chosen one's name and what it shows (render.js drawHintLevel).
+                             In a multiplayer game it is the game's level, and moving it asks the opponent to change to
+                             that one (render.js drawSettings, controller.js requestHintLevel) -->
                         <div class="setting-choice">
                             <span class="setting-name">Hint Level</span>
                             <span class="setting-note">How much the board shows before you press Submit. A
                                 multiplayer game starts at its creator's level; changing it asks your opponent.</span>
-                            <div class="choice-buttons" id="settingHintLevel" role="group" aria-label="Hint Level">
-                                <button class="historyButton" data-value="none" aria-pressed="false"
-                                        title="No hints: where a piece can go, and what the move collapses, show only once it is submitted">None</button>
-                                <button class="historyButton" data-value="collapses" aria-pressed="false"
-                                        title="Shows what the move being made collapses, but not where a piece can go">Collapses</button>
-                                <button class="historyButton" data-value="moves" aria-pressed="false"
-                                        title="Shows the collapses and where a piece can go, but doesn't pick out captures">Moves</button>
-                                <button class="historyButton" data-value="captures" aria-pressed="false"
-                                        title="Every hint: collapses, where a piece can go, and captures in their own colour">Captures</button>
+                            <div class="level-choice">
+                                <input type="range" id="settingHintLevel" min="0" max="3" step="1" value="3" list="hintLevelStops" aria-label="Hint Level" aria-describedby="hintLevelNote">
+                                <datalist id="hintLevelStops"><option value="0"></option><option value="1"></option><option value="2"></option><option value="3"></option></datalist>
+                                <div class="level-name" id="hintLevelName" aria-hidden="true"></div>
                             </div>
+                            <span class="setting-note hint-level-note" id="hintLevelNote"></span>
                             <!-- An open request to change a multiplayer game's level -->
                             <div class="hint-request" id="hintRequest" hidden>
                                 <span class="setting-note" id="hintRequestText"></span>
                                 <button class="historyButton" id="hintWithdraw">Withdraw</button>
                             </div>
                         </div>
-                        <!-- The theme: the page, and the board and pieces, whose every combination is a file in themes/ (src/client/themes.js), and
+                        <!-- The theme: four switches, each between two named options (off: the left one), in the order of themes.js
+                             THEME_CHOICES. The page, and the board and pieces, whose every combination is a file in themes/ (src/client/themes.js), and
                              some squares drawn in it, as the panel can cover the board -->
                         <div class="setting-choice">
                             <span class="setting-name">Theme</span>
                             <span class="setting-note">The colours of the page, the board and the pieces.</span>
-                            <div class="theme-choice">
-                                <span id="settingPageName">Page</span>
-                                <div class="choice-buttons" id="settingPage" role="group" aria-labelledby="settingPageName">
-                                    <button class="historyButton" data-value="dark" aria-pressed="false">Dark</button>
-                                    <button class="historyButton" data-value="light" aria-pressed="false">Light</button>
-                                </div>
-                            </div>
-                            <div class="theme-choice">
-                                <span>Board</span>
-                                <div class="choice-buttons" id="settingShade" role="group" aria-label="Board, dark or light">
-                                    <button class="historyButton" data-value="dark" aria-pressed="false">Dark</button>
-                                    <button class="historyButton" data-value="light" aria-pressed="false">Light</button>
-                                </div>
-                                <div class="choice-buttons" id="settingBoard" role="group" aria-label="Board, grey or brown">
-                                    <button class="historyButton" data-value="grey" aria-pressed="false">Grey</button>
-                                    <button class="historyButton" data-value="brown" aria-pressed="false">Brown</button>
-                                </div>
-                            </div>
-                            <div class="theme-choice">
-                                <span id="settingPiecesName">Pieces</span>
-                                <div class="choice-buttons" id="settingPieces" role="group" aria-labelledby="settingPiecesName">
-                                    <button class="historyButton" data-value="simple" aria-pressed="false" title="One colour for each side">Simple</button>
-                                    <button class="historyButton" data-value="distinct" aria-pressed="false" title="A colour for each type of piece, on a box for its side">Distinct</button>
-                                </div>
-                            </div>
+                            <label class="theme-switch">
+                                <span>Page</span>
+                                <span class="theme-option">Dark</span>
+                                <input class="switch" id="settingPage" type="checkbox" role="switch" aria-label="Light page">
+                                <span class="theme-option">Light</span>
+                            </label>
+                            <label class="theme-switch">
+                                <span>Board shade</span>
+                                <span class="theme-option">Dark</span>
+                                <input class="switch" id="settingShade" type="checkbox" role="switch" aria-label="Light board">
+                                <span class="theme-option">Light</span>
+                            </label>
+                            <label class="theme-switch">
+                                <span>Board colour</span>
+                                <span class="theme-option">Grey</span>
+                                <input class="switch" id="settingBoard" type="checkbox" role="switch" aria-label="Brown board">
+                                <span class="theme-option">Brown</span>
+                            </label>
+                            <label class="theme-switch">
+                                <span>Pieces</span>
+                                <span class="theme-option" title="One colour for each side">Simple</span>
+                                <input class="switch" id="settingPieces" type="checkbox" role="switch" aria-label="Distinct pieces">
+                                <span class="theme-option" title="A colour for each type of piece, on a box for its side">Distinct</span>
+                            </label>
                             <div class="theme-preview" id="themePreview" aria-hidden="true"></div>
                         </div>
                         <div class="button-row settings-buttons">

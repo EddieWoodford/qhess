@@ -10,11 +10,12 @@ import { setupModals, showModal, hideModal, showChoice } from "./modals.js";
 import { setupSettings, resetSettings } from "./settings.js";
 import { loadThemes, applyTheme, drawThemePreview } from "./themes.js";
 import { dom } from "./dom.js";
-import { normalizeCode } from "../shared/protocol.js";
+import { normalizeCode, HINT_LEVELS } from "../shared/protocol.js";
 import { wakeServer, reloadOnServerRestart } from "./server-address.js";
 import { codeFromUrl, urlWithoutJoin, networkHost, gameLink, GAME_PARAM } from "./join-link.js";
 import { setNetworkHost } from "./multiplayer-view.js";
 import { drawLevelChoice, chosenLevel } from "./computer-view.js";
+import { drawHintLevel } from "./render.js";
 import { setupAccount } from "./account-view.js";
 import { onAccount } from "./account.js";
 
@@ -156,15 +157,17 @@ onClick("importLoad", () => {
 });
 onClick("importCancel", () => hideModal("import"));
 
-// Settings tab: in a multiplayer game a Hint Level button asks the opponent instead of changing the player's own
-// setting (caught before settings.js sees the click)
-dom.settings.hintLevel.addEventListener("click", e => {
-	const button = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest("[data-value]"));
-	if (button && game.isMultiplayer()) {
+// Settings tab: in a multiplayer game, moving the Hint Level slider only says what each level shows, and letting go of
+// it asks the opponent, instead of changing the player's own setting (caught before settings.js sees it)
+dom.settings.hintLevel.addEventListener("input", e => {
+	if (game.isMultiplayer()) {
 		e.stopImmediatePropagation();
-		game.requestHintLevel(button.dataset.value);
+		drawHintLevel();
 	}
 }, true);
+dom.settings.hintLevel.addEventListener("change", () => {
+	if (game.isMultiplayer()) { game.requestHintLevel(HINT_LEVELS[Number(dom.settings.hintLevel.value)]); }
+});
 onClick("hintWithdraw", () => game.cancelHintLevel());
 
 // Settings tab: every setting back to its default (the page follows the device again)

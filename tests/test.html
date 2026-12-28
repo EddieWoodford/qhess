@@ -628,6 +628,15 @@ async function checkMoveMarkers(ctx) {
 	return problems;
 }
 
+// Move the Settings tab's Hint Level slider to a level and let go, and the level it is at
+const HINT_ORDER = ["none", "collapses", "moves", "captures"];
+function slideHintLevel(win, level) {
+	const slider = win.document.getElementById("settingHintLevel");
+	slider.value = HINT_ORDER.indexOf(level);
+	for (const type of ["input", "change"]) { slider.dispatchEvent(new win.Event(type, { bubbles: true })); }
+}
+const shownHintLevel = win => HINT_ORDER[Number(win.document.getElementById("settingHintLevel").value)];
+
 // The Settings tab's Hint Level: Captures (the default) shows everything; Moves no capture colour; Collapses no move
 // markers, nor the move while a piece is dragged; None not even the collapses, until the move is submitted
 async function checkHintLevels(ctx) {
@@ -636,8 +645,11 @@ async function checkHintLevels(ctx) {
 	const g = ctx.game;
 	const doc = ctx.win.document;
 	const sq = (r, c) => doc.getElementById("square" + r + c);
-	const level = value => doc.querySelector("#settingHintLevel [data-value=" + value + "]").click();
-	const pressed = () => doc.querySelector("#settingHintLevel [aria-pressed=true]")?.dataset.value;
+	const level = value => slideHintLevel(ctx.win, value);
+	const pressed = () => shownHintLevel(ctx.win);
+	const says = (name, note) => expect("Under the slider it should say " + name + " and what that shows, says "
+		+ doc.getElementById("hintLevelName").textContent + ": " + doc.getElementById("hintLevelNote").textContent,
+		doc.getElementById("hintLevelName").textContent == name && doc.getElementById("hintLevelNote").textContent.includes(note));
 	const markers = () => doc.querySelectorAll("#board .destination").length;
 	const captures = () => doc.querySelectorAll("#board .destinationCapture").length;
 	const shown = (r, c) => sq(r, c).querySelectorAll(".glyph:not(.glyph-lost)").length; // types shown (not faded)
@@ -649,6 +661,7 @@ async function checkHintLevels(ctx) {
 	};
 
 	expect("Captures should be the level chosen at first, is " + pressed(), pressed() == "captures");
+	says("Captures", "Every hint");
 	pickE4();
 	expect("At Captures, e4's moves should be marked and its captures (d5, d7, e7) picked out: " + markers() + " markers, "
 		+ captures() + " captures", markers() > 0 && captures() == 3);
@@ -680,6 +693,7 @@ async function checkHintLevels(ctx) {
 		g.ui.state == "showCompleteMove" && shown(4, 4) == 3);
 
 	level("none");
+	says("None", "No hints");
 	g.restoreGameHistory("0b.");
 	g.showPartialMove([6, 4]);
 	expect("At None, no move should be marked, has " + markers(), markers() == 0);
@@ -694,21 +708,20 @@ async function checkHintLevels(ctx) {
 }
 
 // A multiplayer game plays at the hint level of the page that created it: the joining page shows that level in its
-// Settings tab and gets that level's hints. A Hint Level button asks the opponent, who agrees or declines from the
+// Settings tab and gets that level's hints. Moving the slider asks the opponent, who agrees or declines from the
 // status bar; the asker can withdraw. Leaving the game gives the player's own level back.
 async function checkMultiplayerHintLevel() {
 	const problems = [];
 	const expect = (what, ok) => { if (!ok) { problems.push(what); } };
 	const a = await loadGame("mpA");
-	a.win.document.querySelector("#settingHintLevel [data-value=moves]").click();
+	slideHintLevel(a.win, "moves");
 	createGame(a, "b");
 	await until("the game to be created", () => multiplayerInfo(a)?.code);
 	const b = await loadGame("mpB"); // (its own level is the default, Captures)
 	joinGame(b, multiplayerInfo(a).code);
 	await until("the second page to join", () => multiplayerInfo(b)?.phase == "playing" && multiplayerInfo(a).opponent == "connected");
 	expect("Share should wait for White's first move", a.win.document.getElementById("linkButton").disabled);
-	const buttons = page => [...page.win.document.querySelectorAll("#settingHintLevel [data-value]")];
-	const pressed = page => buttons(page).find(x => x.getAttribute("aria-pressed") == "true")?.dataset.value;
+	const pressed = page => shownHintLevel(page.win);
 	for (const [name, page] of [["creating", a], ["joining", b]]) {
 		expect("The " + name + " page should play at Moves, is at " + multiplayerInfo(page).hintLevel + ", shows " + pressed(page),
 			multiplayerInfo(page).hintLevel == "moves" && pressed(page) == "moves");
@@ -722,35 +735,36 @@ async function checkMultiplayerHintLevel() {
 
 	// White (b) asks for None: Black (a) is asked under the board; White keeps its move and sees its request
 	const el = (page, id) => page.win.document.getElementById(id);
-	const button = (page, level) => page.win.document.querySelector("#settingHintLevel [data-value=" + level + "]");
-	button(b, "none").click();
+	slideHintLevel(b.win, "none");
 	await until("Black to be asked", () => multiplayerInfo(a).hintRequest);
 	expect("Black should be asked to Agree or Decline, prompt '" + el(a, "prompt").textContent + "', buttons "
 		+ el(a, "sideButton1").innerText + " / " + el(a, "sideButton2").innerText,
 		el(a, "prompt").textContent.includes("change the hint level to None") && el(a, "sideButton1").innerText == "Agree"
 		&& el(a, "sideButton2").innerText == "Decline");
-	expect("White should see its request (the asked level marked, Withdraw shown), still playing at Moves",
-		button(b, "none").classList.contains("hint-asked") && !el(b, "hintRequest").hidden && !el(b, "hintWithdraw").hidden
-		&& pressed(b) == "moves" && b.game.ui.state == "showPartialMove");
+	expect("White should see its request (the slider at the asked level, Withdraw shown), still playing at Moves",
+		pressed(b) == "none" && !el(b, "hintRequest").hidden && !el(b, "hintWithdraw").hidden
+		&& multiplayerInfo(b).hintLevel == "moves" && b.game.ui.state == "showPartialMove");
 	el(b, "hintWithdraw").click();
 	await until("the request to be withdrawn", () => !multiplayerInfo(a).hintRequest);
+	await until("White's slider to go back to Moves", () => pressed(b) == "moves");
 	expect("Withdrawn, Black's buttons should be back, are " + el(a, "sideButton1").innerText, el(a, "sideButton1").innerText != "Agree");
-	button(b, "none").click();
+	slideHintLevel(b.win, "none");
 	await until("Black to be asked again", () => multiplayerInfo(a).hintRequest);
 	a.game.sideButton1Click(); // Agree
 	await until("both at None", () => multiplayerInfo(a).hintLevel == "none" && multiplayerInfo(b).hintLevel == "none");
 	expect("Agreed, both pages should show None and White's moves be unmarked: " + pressed(a) + " / " + pressed(b) + ", "
 		+ marks() + " marks", pressed(a) == "none" && pressed(b) == "none" && marks() == 0 && el(b, "hintRequest").hidden);
-	button(a, "captures").click();
+	slideHintLevel(a.win, "captures");
 	await until("White to be asked", () => multiplayerInfo(b).hintRequest);
 	b.game.sideButton2Click(); // Decline
 	await until("the answer", () => !multiplayerInfo(a).hintRequest);
-	expect("Declined, the game should stay at None, is at " + multiplayerInfo(a).hintLevel, multiplayerInfo(a).hintLevel == "none");
+	expect("Declined, the game should stay at None, is at " + multiplayerInfo(a).hintLevel
+		+ ", shows " + pressed(a), multiplayerInfo(a).hintLevel == "none" && pressed(a) == "none");
 	leaveGame(a);
 	await until("the joining page to see the game end", () => multiplayerInfo(b)?.phase == "ended");
 	b.game.backToSinglePlayer();
 	expect("Back in single player, the joining page should show its own level again (Captures), shows " + pressed(b)
-		+ (buttons(b).some(x => x.disabled) ? ", locked" : ""), pressed(b) == "captures" && !buttons(b).some(x => x.disabled));
+		+ (el(b, "settingHintLevel").disabled ? ", locked" : ""), pressed(b) == "captures" && !el(b, "settingHintLevel").disabled);
 	return problems;
 }
 
@@ -815,7 +829,7 @@ async function checkPotentialCheck(ctx) {
 	const expect = (what, ok) => { if (!ok) { problems.push(what); } };
 	const g = ctx.game;
 	const doc = ctx.win.document;
-	const level = value => doc.querySelector("#settingHintLevel [data-value=" + value + "]").click();
+	const level = value => slideHintLevel(ctx.win, value);
 	const count = sel => doc.querySelectorAll("#board " + sel).length;
 	const cancelsAt = (r, c) => doc.getElementById("square" + r + c)?.classList.contains("cancelOnClick");
 	const marked = sel => [...doc.querySelectorAll("#board ." + sel)].map(el => el.id.slice(-2)).sort().join();
@@ -896,7 +910,7 @@ async function checkHoverAttacks(ctx) {
 	expect("With the king picked, h8 should show the attack from g7 too, has " + hover(0, 7), hover(0, 7) == "16>06,16>07");
 	expect("... gone when the mouse leaves, has " + arrows(), arrows() == check);
 	expect("... and none for g7, where it can go, has " + hover(1, 6), hover(1, 6) == check);
-	const level = value => doc.querySelector("#settingHintLevel [data-value=" + value + "]").click();
+	const level = value => slideHintLevel(ctx.win, value);
 	const offered = () => { g.showPartialMove([0, 6]); return doc.getElementById("square07").classList.contains("destination"); };
 	expect("At Captures, h8 shouldn't be marked as a move", !offered());
 	level("moves");
@@ -1058,14 +1072,15 @@ async function checkNoPotentialCheck(ctx) {
 	return problems;
 }
 
-// Settings tab, Theme: each button changes the board at once, and the choice is back after a reload. The one theme
+// Settings tab, Theme: each switch changes the board at once, and the choice is back after a reload. The one theme
 // remembered from before the three choices becomes the nearest of them.
 async function checkThemeSettings() {
 	const problems = [];
 	const expect = (what, ok) => { if (!ok) { problems.push(what); } };
 	const look = win => {
 		const root = win.document.documentElement;
-		const pressed = [...win.document.querySelectorAll(".theme-choice [aria-pressed=true]")].map(b => b.dataset.value).join("-");
+		const pressed = [...win.document.querySelectorAll(".theme-switch")].map(row =>
+			row.querySelectorAll(".theme-option")[Number(row.querySelector("input").checked)].textContent.toLowerCase()).join("-");
 		return { theme: root.dataset.boardTheme, page: root.dataset.theme, pressed,
 			square: win.getComputedStyle(win.document.querySelector(".board .blacksquare")).backgroundColor };
 	};
@@ -1081,7 +1096,7 @@ async function checkThemeSettings() {
 	for (const [id, value, theme] of [["settingBoard", "brown", "dark-dark-brown-simple"], ["settingPieces", "distinct", "dark-dark-brown-distinct"],
 		["settingPage", "light", "light-dark-brown-distinct"], ["settingShade", "light", "light-light-brown-distinct"],
 		["settingPage", "dark", "dark-light-brown-distinct"], ["settingBoard", "grey", "dark-light-grey-distinct"]]) {
-		win.document.querySelector("#" + id + " [data-value=" + value + "]").click();
+		win.document.getElementById(id).click();
 		same(value, win, theme);
 		squares.add(look(win).square);
 	}
@@ -1092,7 +1107,7 @@ async function checkThemeSettings() {
 	same("A page from before the board had its own shade", win, "light-light-grey-distinct");
 	win = await load({});
 	const device = win.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark", other = device == "light" ? "dark" : "light";
-	win.document.querySelector("#settingPage [data-value=" + other + "]").click();
+	win.document.getElementById("settingPage").click();
 	win = await load(JSON.parse(localStorage.getItem("qhess.settings")));
 	same("Only the page chosen, after a reload", win, other + "-" + device + "-brown-distinct");
 	win.document.getElementById("settingsReset").click();

@@ -749,8 +749,7 @@ input:checked + .tabTitle {
     max-width: 28em;
 }
 
-/* Hint Level, in the Settings tab: four buttons in two rows of two (one row
-   squeezed the labels), the chosen one in the accent colour */
+/* Hint Level and Theme, in the Settings tab: a name and a note, with the choice under them */
 .setting-choice {
     display: flex;
     flex-direction: column;
@@ -759,30 +758,17 @@ input:checked + .tabTitle {
     border-bottom: 1px solid var(--border-faint);
 }
 
-.choice-buttons {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 0.4em;
-    margin-top: 0.5em;
+.setting-choice > .level-choice {
+    margin-top: 0.6em;
 }
 
-.choice-buttons > button {
-    min-width: 0;
-    padding-inline: 0.2em;
+/* What the chosen hint level shows: as tall as the longest one's, so that the things below stay put */
+.hint-level-note {
+    min-height: calc(3 * 1.35em);
+    text-align: center;
 }
 
-.choice-buttons > button[aria-pressed="true"] {
-    background-color: var(--accent);
-    color: var(--on-accent);
-}
-
-/* The level this player has asked a multiplayer opponent to change to */
-.choice-buttons > button.hint-asked {
-    outline: 2px dashed var(--accent);
-    outline-offset: -4px;
-}
-
-/* Under the buttons: the open request, and Withdraw for the asker's own */
+/* Under the slider: the open request, and Withdraw for the asker's own */
 .hint-request {
     display: flex;
     align-items: center;
@@ -799,38 +785,41 @@ input:checked + .tabTitle {
 }
 
 /* The demo's level, or a multiplayer game's while not connected: shown, but it can't be changed */
-.choice-buttons > button:disabled {
+.level-choice > input:disabled {
     cursor: default;
     opacity: 0.5;
-    transform: none;
 }
 
-.choice-buttons > button[aria-pressed="true"]:disabled {
-    opacity: 1;
-}
-
-/* The theme, in the Settings tab: a row per choice (its name, then its
-   buttons), and squares drawn in the theme (themes.js drawThemePreview) */
-.theme-choice {
+/* The theme, in the Settings tab: a row per choice (its name, then a switch
+   between its two options), and squares drawn in the theme (themes.js
+   drawThemePreview). The columns are fixed, so that the switches line up. */
+.theme-switch {
     display: grid;
-    grid-template-columns: 4em 1fr;
+    grid-template-columns: 1fr 3.5em auto 4em;
     align-items: center;
+    gap: 0.5em;
+    padding: 0.35em 0;
+    cursor: pointer;
 }
 
-.theme-choice + .theme-choice {
-    margin-top: 0.4em; /* apart from the row above, more than the board's two rows are from each other */
+.theme-option {
+    color: var(--text-muted);
 }
 
-.theme-choice > .choice-buttons {
-    grid-column: 2;
+.theme-option:has(+ input) {
+    text-align: right;
 }
 
-.theme-choice > .choice-buttons + .choice-buttons {
-    margin-top: 0.3em; /* the board's second row */
+/* The option the switch is at */
+.theme-option:has(+ input:not(:checked)),
+.theme-switch > input:checked + .theme-option {
+    font-weight: bold;
+    color: var(--accent-text);
 }
 
-.theme-choice > span {
-    margin-top: 0.5em; /* as its buttons (.choice-buttons) */
+/* Neither option is "off", so the track is the accent colour at both */
+.theme-switch > input.switch {
+    background-color: var(--accent);
 }
 
 /* At this font size a square (3em) is about as big as on a small board */
@@ -1063,8 +1052,7 @@ input:checked + .tabTitle {
     cursor: pointer;
 }
 
-/* The computer's level: a slider over its positions' names, each name a fifth of the width and the slider's ends
-   at the middle of the outer two */
+/* A level (the computer's, or the hint level): a slider, and the chosen level's name under it */
 .level-choice > input {
     display: block;
     width: 90%;

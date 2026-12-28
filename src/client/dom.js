@@ -123,11 +123,13 @@ const dom = {
 		potentialCheck: /** @type {HTMLInputElement} */ ($("settingPotentialCheck")),
 		showCoords: $("settingShowCoords"),
 		showRating: $("settingShowRating"), // (in the Computer tab)
-		hintLevel: $("settingHintLevel"), // the Hint Level buttons (data-value: protocol.js HINT_LEVELS)
-		hintRequest: $("hintRequest"),    // ... and under them, an open request to change a multiplayer game's level
+		hintLevel: /** @type {HTMLInputElement} */ ($("settingHintLevel")), // a slider (positions: protocol.js HINT_LEVELS)
+		hintLevelName: $("hintLevelName"), // ... and under it, the level it is at and what that shows
+		hintLevelNote: $("hintLevelNote"),
+		hintRequest: $("hintRequest"),    // ... and an open request to change a multiplayer game's level
 		hintRequestText: $("hintRequestText"),
 		hintWithdraw: $("hintWithdraw"),
-		page: $("settingPage"),     // the theme's choices (data-value: themes.js THEME_CHOICES)
+		page: $("settingPage"),     // the theme's switches (off / on: the two of themes.js THEME_CHOICES)
 		shade: $("settingShade"),   // (the board's)
 		board: $("settingBoard"),
 		pieces: $("settingPieces"),

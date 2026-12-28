@@ -280,7 +280,7 @@ function setHintLevel(level) {
 	if (squares) { draw(); }
 }
 
-// Multiplayer: a Hint Level button asks the opponent to change the game to that level. The game's own level withdraws
+// Multiplayer: the Hint Level slider asks the opponent to change the game to that level. The game's own level withdraws
 // this player's request, if one is open.
 function requestHintLevel(level) {
 	const mp = ui.multiplayer;
@@ -290,7 +290,10 @@ function requestHintLevel(level) {
 		return;
 	}
 	const result = session.requestHintLevel(level);
-	if (!result.ok) { debugPrint(result.error); }
+	if (!result.ok) {
+		debugPrint(result.error);
+		draw(); // (the slider goes back)
+	}
 }
 
 function cancelHintLevel() {

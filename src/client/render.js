@@ -17,6 +17,7 @@ import { drawPanels } from "./panels-view.js";
 import { drawMultiplayer } from "./multiplayer-view.js";
 import { drawComputer } from "./computer-view.js";
 import { dom } from "./dom.js";
+import { HINT_LEVELS } from "../shared/protocol.js";
 
 // Redraw everything. view = {
 //   game:        the game state being shown
@@ -62,7 +63,7 @@ function render(view) {
 
 // The Settings tab's Potential Check switch: a multiplayer game, or one against the computer, always uses the rule,
 // so the switch shows it on and can't be changed until the game is over. It shows the player's own choice again afterwards.
-// The Hint Level buttons likewise show a multiplayer game's level (or the demo's).
+// The Hint Level slider likewise shows a multiplayer game's level (or the demo's).
 // The Black's view switch: a multiplayer game shows the player's own side at the bottom, so it can't be changed either.
 function drawSettings(view) {
 	const input = dom.settings.potentialCheck;
@@ -71,22 +72,40 @@ function drawSettings(view) {
 	input.checked = opponent ? true : view.pcSetting;
 	dom.settings.blackView.disabled = opponent;
 	// Hint Level: the level in use, which in a multiplayer game is the game's (and the demo's is every hint).
-	// Otherwise the player's own (settings.js has already shown it). The demo's can't be changed, nor a multiplayer
-	// game's while not connected to it; while connected a button asks the opponent (controller.js requestHintLevel),
-	// and the request shows under the buttons, with Withdraw for this player's own.
+	// Otherwise the player's own. The demo's can't be changed, nor a multiplayer
+	// game's while not connected to it; while connected the slider asks the opponent (controller.js requestHintLevel),
+	// staying at the level asked for until they answer, and the request shows under it, with Withdraw for this player's own.
 	const mp = view.multiplayer;
 	const request = mp?.hintRequest ?? null;
-	const locked = view.tour || (mp !== null && (mp.phase != "playing" || mp.connection != "connected" || (mp.rated && mp.opponent != "waiting")));
-	for (const button of /** @type {NodeListOf<HTMLButtonElement>} */ (dom.settings.hintLevel.querySelectorAll("[data-value]"))) {
-		button.disabled = locked;
-		button.setAttribute("aria-pressed", String(button.dataset.value == view.hintLevel));
-		button.classList.toggle("hint-asked", request?.mine === true && button.dataset.value == request.level);
+	const slider = dom.settings.hintLevel;
+	slider.disabled = view.tour || (mp !== null && (mp.phase != "playing" || mp.connection != "connected" || (mp.rated && mp.opponent != "waiting")));
+	if (!slider.matches(":active")) { // (not while it's being dragged)
+		slider.value = String(HINT_LEVELS.indexOf(request?.mine ? request.level : view.hintLevel));
 	}
+	drawHintLevel();
 	dom.settings.hintRequest.hidden = request === null;
 	dom.settings.hintWithdraw.hidden = !request?.mine;
 	dom.settings.hintRequestText.textContent = request === null ? ""
-		: request.mine ? "Asked your opponent to change to " + HINT_NAMES[request.level] + ". Waiting for their answer."
+		: request.mine ? "Asked your opponent to change to " + HINT_NAMES[request.level] + ". Until they agree, the game stays at " + HINT_NAMES[view.hintLevel] + "."
 		: "Your opponent asks to change to " + HINT_NAMES[request.level] + ": answer under the board.";
+}
+
+// What each hint level shows, under the slider
+const HINT_NOTES = {
+	none: "No hints: where a piece can go, and what the move collapses, show only once it is submitted.",
+	collapses: "Shows what the move being made collapses, but not where a piece can go.",
+	moves: "Shows the collapses and where a piece can go, but doesn't pick out captures.",
+	captures: "Every hint: collapses, where a piece can go, and captures in their own colour.",
+};
+
+// The Hint Level slider's position: the level's name under it, and what it shows
+function drawHintLevel() {
+	const { hintLevel: slider, hintLevelName, hintLevelNote } = dom.settings;
+	const level = HINT_LEVELS[Number(slider.value)];
+	const name = level[0].toUpperCase() + level.slice(1);
+	slider.setAttribute("aria-valuetext", name);
+	hintLevelName.textContent = name;
+	hintLevelNote.textContent = HINT_NOTES[level];
 }
 
 // Show a message just above the status bar for a few seconds (style.css hides the element while it is empty)
@@ -98,4 +117,4 @@ function debugPrint(txt) {
 	debugTimer = setTimeout(() => { dom.debug.innerText = ""; }, DEBUG_SHOW_MS);
 }
 
-export { render, debugPrint };
+export { render, debugPrint, drawHintLevel };

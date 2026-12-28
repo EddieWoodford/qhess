@@ -143,7 +143,7 @@ const REWIND_WAITING = {
 	button2: ctx => ctx.replaying ? "Back to game" : null,
 };
 
-// The hint levels as the page names them (protocol.js HINT_LEVELS), with what each shows
+// The hint levels as the page names them (protocol.js HINT_LEVELS), with what each shows, in short
 const HINT_NAMES = {
 	none: "None (no hints)",
 	collapses: "Collapses (collapses only)",
