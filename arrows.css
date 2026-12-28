@@ -1,33 +1,32 @@
-/* How the arrows over the board look (style.css 7.9 places them). To change it: open tools/arrow-tuner.html,
-   Download, and put its arrows.css here in place of this file. */
-
-/* A line with a two-stroke head: a light line on a slightly wider dark one,
-   which gives it a thin outline (the same width whatever the board's size) */
-.move-arrow path {
-    fill: none;
-    vector-effect: non-scaling-stroke;
+/* How the arrows over the board look, made with tools/arrow-tuner.html: put
+   this file in the qhess folder as arrows.css. The lengths are in squares
+   (1px in the arrows' SVG is one square). board-view.js arrowLook reads the
+   three --arrow- values here: the head style, the line's width, and how far
+   into its squares an arrow starts and ends (0 the edge, 1 the middle). */
+.move-arrow {
+    --arrow-head: triangle;
+    --arrow-width: 0.03;
+    --arrow-depth: 0.5;
 }
 
-.move-arrow .arrow-edge {
-    stroke: #000;
-    stroke-width: 4px;
+.move-arrow .arrow-last { --arrow-col: #757575; }
+.move-arrow .arrow-current { --arrow-col: #ffffff; }
+.move-arrow .arrow-attacks { --arrow-col: #ff4444; }
+
+.move-arrow > g {
+    opacity: 0.65;
 }
 
-.move-arrow .arrow-line {
-    stroke: #fff;
-    stroke-width: 2px;
+/* The glow */
+.move-arrow > g .arrow-edge {
+    stroke: #000000;
+    fill: #000000;
+    stroke-width: 0.07px;
+    filter: blur(0.014px);
 }
 
-.move-arrow .arrow-last {
-    opacity: 0.6;
-}
-
-.move-arrow .arrow-last .arrow-line {
-    stroke: #999;
-}
-
-/* An arrow from each attacker to the king, or to the hovered square it can't
-   go to */
-.move-arrow .arrow-attacks .arrow-line {
-    stroke: #f44;
+.move-arrow > g .arrow-line {
+    stroke: var(--arrow-col);
+    fill: var(--arrow-col);
+    stroke-width: 0.03px;
 }
