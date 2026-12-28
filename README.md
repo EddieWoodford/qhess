@@ -66,7 +66,8 @@ again in its real browser. The creator's seat is never taken.
 ## Accounts and rated games
 
 Signing in (the **Account** tab: Google, Microsoft or a code by email) keeps track of your games and gives you a rating. The server keeps a
-made-up name you can change, and a scrambled id, but no real name or email address; `privacy/` says exactly what. Setting it up on the live site:
+made-up name you can change, and a scrambled id, but no real name or email address; `privacy/` says exactly what. It works at the
+server's own address (Railway), not on the GitHub Pages copy. Setting it up:
 [docs/ACCOUNTS_SETUP.md](docs/ACCOUNTS_SETUP.md). Without that there is no Account tab.
 
 While signed in, the Multiplayer and Computer tabs offer a **Rated game**. All of them change one Elo rating, which starts at 1000:

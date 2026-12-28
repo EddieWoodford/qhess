@@ -13,7 +13,6 @@ import { SOCKET_PATH } from "../shared/protocol.js";
 // server's address for each. accounts: whether one can sign in there. The server's cookie only goes along from a page
 // on the same site: browsers block other sites' cookies.
 const STATIC_HOSTS = [
-	{ page: "qhess.thimble.au", server: "api.qhess.thimble.au", accounts: true },
 	{ page: ".github.io", server: "qhess-production.up.railway.app", accounts: false },
 ];
 

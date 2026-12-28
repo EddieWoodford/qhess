@@ -200,11 +200,10 @@ test("the server address: the page's own server, or the hosted one from GitHub P
 	assert.equal(socketUrl(at("http://192.168.1.5:8001/")), "ws://192.168.1.5:8001/ws");
 	assert.equal(socketUrl(at("https://qhess-production.up.railway.app/")), "wss://qhess-production.up.railway.app/ws");
 	assert.equal(socketUrl(at("https://someone.github.io/qhess/")), "wss://qhess-production.up.railway.app/ws");
-	assert.equal(socketUrl(at("https://qhess.thimble.au/")), "wss://api.qhess.thimble.au/ws");
-	assert.equal(serverUrl("api/account", at("https://qhess.thimble.au/games/")), "https://api.qhess.thimble.au/api/account");
-	assert.equal(usesHostedServer(at("https://api.qhess.thimble.au/")), false);
+	assert.equal(serverUrl("api/account", at("https://qhess-production.up.railway.app/games/")), "https://qhess-production.up.railway.app/api/account");
+	assert.equal(usesHostedServer(at("https://qhess-production.up.railway.app/")), false);
 	// Signing in needs the server's cookie, which another site's page can't use
-	assert.deepEqual(["https://someone.github.io/qhess/", "https://qhess.thimble.au/", "http://localhost:8000/"].map(u => hasAccounts(at(u))), [false, true, true]);
+	assert.deepEqual(["https://someone.github.io/qhess/", "https://qhess-production.up.railway.app/", "http://localhost:8000/"].map(u => hasAccounts(at(u))), [false, true, true]);
 	assert.equal(usesHostedServer(at("https://someone.github.io/qhess/")), true);
 	assert.equal(usesHostedServer(at("http://localhost:8000/")), false);
 	assert.equal(usesHostedServer(undefined), false);

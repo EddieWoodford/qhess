@@ -8,11 +8,12 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 ## Accounts and rated games (2026-12-28, branch `user-logins`)
 - What the user has to do on the live site: docs/ACCOUNTS_SETUP.md. Until the variables are set (accounts.js `accountsConfig`) there is no
   Account tab, and the live site plays as before. start.bat sets QHESS_DEV_LOGIN=1: a pretend sign-in, email codes in the server's window.
+- Accounts are used at the Railway address for now, which serves the page as well; the user may buy a domain for Qhess.
 - Decisions of the user's: never store the email or other personal data; a name of their own; a privacy note (privacy/) and deleting
   the account; one rating for games against people and the computer; the computer on the server for rated games, for now.
 - Who: users.js. An identity is HMAC(QHESS_ID_SECRET, service + id): change the secret and every account is lost. oidc.js asks for `openid`
   only. email-codes.js: the address is only passed to the sender; attempts are in memory. Never log an address or a service's error text.
-- The cookie is the api address's own (`__Host-`, SameSite=Lax), so the page must be on the same site: server-address.js STATIC_HOSTS
+- The cookie is the server's address's own (`__Host-`, SameSite=Lax), so the page must be on the same site: server-address.js STATIC_HOSTS
   `accounts` (not at github.io). Requests that use it check Origin exactly, websocket too (`accounts.userOf`).
 - Rated games: rules in protocol.js, refereed in rooms.js ("Rated games": inPlay, startTurn, startAway, settle, forfeit, callOff). A game counts
   from RATED_PLIES on. After a restart the limits start afresh; if both players stay away, it is called off, not lost.

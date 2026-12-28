@@ -51,8 +51,8 @@ const LOCAL_SECRET = "only for trying it out on this computer";
 
 // The settings, from environment variables; null if signing in isn't set up:
 //   QHESS_ID_SECRET    at least 32 characters, any
-//   QHESS_SERVER_URL   e.g. https://api.qhess.thimble.au
-//   QHESS_PAGE_URL     e.g. https://qhess.thimble.au
+//   QHESS_SERVER_URL   e.g. https://qhess-production.up.railway.app
+//   QHESS_PAGE_URL     only if the page is at another address, on the same site
 //   QHESS_GOOGLE_CLIENT_ID, QHESS_GOOGLE_CLIENT_SECRET, and the same for MICROSOFT: this app's registration there
 //   QHESS_EMAIL_API_KEY, QHESS_EMAIL_FROM   for signing in by email: a Resend key, and who the emails are from
 //   QHESS_DEV_LOGIN=1  the pretend sign-in (start.bat sets it). Email codes are then shown in the server's window, if they
