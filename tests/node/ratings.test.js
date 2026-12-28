@@ -1,6 +1,7 @@
 // Elo ratings from rated games (server/ratings.js)
 
 import { test } from "node:test";
+import { LEVEL_INFO } from "../../src/client/level-info.js";
 import assert from "node:assert/strict";
 import { GameArchive } from "../../server/archive.js";
 import { UserStore } from "../../server/users.js";
@@ -35,7 +36,8 @@ test("two players' ratings move by the same amount, and less after 20 games", ()
 test("against the computer only the person's rating moves: a lot for an even level, hardly for an easy one", () => {
 	const { a, play } = setup();
 	const gain = (level, winner) => { const r = /** @type {any} */ (play(a, { level }, winner)); assert.equal(r.b.before, r.b.after); return r.w.after - r.w.before; };
-	assert.ok(Math.abs(gain("medium", "w") - 21.03) < 0.1);
+	const even = 40 / (1 + 10 ** ((1000 - LEVEL_INFO.medium.elo) / 400)); // (a new player, at 1000)
+	assert.ok(even > 15 && even < 25 && Math.abs(gain("medium", "w") - even) < 0.1);
 	assert.ok(gain("easy", "w") < 0.4);
 	assert.ok(gain("easy", "b") < -39);
 });

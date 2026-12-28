@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { startServer } from "../../server/server.js";
+import { LEVEL_INFO } from "../../src/client/level-info.js";
 
 /** @typedef {import("playwright").Page} Page */
 
@@ -124,7 +125,7 @@ async function checkAccounts(browser, shots = null) {
 		await step(a, "clear"); // (it has answered)
 		await a.click("#panelButton");
 		await a.click("#mpTabTitle");
-		assert.match(await text(a, "#mpOpponent"), /^Computer \(Wigner\) \(158\)$/);
+		assert.equal(await text(a, "#mpOpponent"), "Computer (Wigner) (" + LEVEL_INFO.easy.elo + ")");
 		await shot(a, "rated-computer");
 		await a.reload(); // back into the same game
 		await a.waitForFunction(() => /Computer \(Wigner\)/.test(document.getElementById("mpBadge")?.textContent ?? ""));

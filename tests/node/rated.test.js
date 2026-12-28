@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { startServer } from "../../server/server.js";
+import { LEVEL_INFO } from "../../src/client/level-info.js";
 import { GameArchive } from "../../server/archive.js";
 import { colorOfMove } from "../../server/rooms.js";
 import { seededTurn } from "../../src/engine/ai/seeded.js";
@@ -161,7 +162,7 @@ test("deleting an account loses its game, and the opponent still gains", async (
 test("the computer plays its side on the server, by the seed that is kept with the result", async () => {
 	const a = await person();
 	const welcome = await a.client.request({ ...RATED, level: "easy" }, "welcome");
-	assert.deepEqual([welcome.bot, welcome.opponent, welcome.players.b], ["easy", "connected", { name: "Computer (Wigner)", rating: 158 }]);
+	assert.deepEqual([welcome.bot, welcome.opponent, welcome.players.b], ["easy", "connected", { name: "Computer (Wigner)", rating: LEVEL_INFO.easy.elo }]);
 	for (let seq = 0; seq < 8; seq++) { // (Black, the computer, has move 0)
 		if (colorOfMove(seq) == "w") { a.client.send({ type: "move", seq, move: seededTurn(movesOf(a.client), "easy", "player", null) }); }
 		assert.equal((await a.client.next("move", m => m.seq == seq)).color, colorOfMove(seq));
@@ -173,7 +174,7 @@ test("the computer plays its side on the server, by the seed that is kept with t
 	const seq = a.client.moves.length;
 	a.client.send({ type: "move", seq, move: { resign: true } });
 	const result = await a.client.next("result");
-	assert.deepEqual([result.winner, result.reason, result.ratings.b], ["b", "resigned", { before: 158, after: 158 }]);
+	assert.deepEqual([result.winner, result.reason, result.ratings.b], ["b", "resigned", { before: LEVEL_INFO.easy.elo, after: LEVEL_INFO.easy.elo }]);
 	assert.ok(result.ratings.w.after < 961);
 	const { bot } = server.archive.db.prepare("SELECT bot FROM rated_results WHERE game_id = ?").get(welcome.id);
 	const { seed, engine } = JSON.parse(bot);

@@ -9,8 +9,9 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 - `npm run elo`: ai-match.js's ladder for ever, two games at a time, into tools/level-results/ladder-2.jsonl; the user starts and
   stops it (Ctrl+C) and it carries on. ladder.jsonl is from before the king rule change: don't mix them. A change to the
   rules, a level or the opening book makes ladder-2's games stale.
-- Still to do: once it has enough games, put its ratings in level-info.js `elo` by hand (until then they're the old ones), and
-  reorder LEVEL_INFO if the order changed (it is also the ladder's order, and the slider's).
+- **The app's ratings are from ladder-2** since 2026-12-29 (1059 games, about 46 a pair): the order is as before, each level 0 to 135 higher,
+  Einstein 2505 +-272 against Goudsmit. With more games: `node tools/ai-match.js report tools/level-results/ladder-2.jsonl`, and put
+  the numbers in level-info.js `elo` by hand; reorder LEVEL_INFO if the order changed (it is also the ladder's order, and the slider's).
 - The levels are shown under physicists' names (level-info.js; for fun, better known = stronger), Goudsmit (random) to Einstein
   (expert). The ids (easy, hard-3k...) stay in code, saved games and these notes. If the order changes, the names should
   stay with the places, not the ids; then the notes that mention other bots, and the tests, change too.
