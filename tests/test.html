@@ -707,11 +707,10 @@ async function checkHintLevels(ctx) {
 	level("none");
 	says("None", "No hints");
 	g.restoreGameHistory("0b.");
-	dragE2(5, 0); // it can't go to a3
-	expect("At None, e2 dragged over a3 should outline it as any square, outlined " + outlined(), outlined() == "square50");
-	pointer("pointermove", doc, centre(4, 4));
-	expect("At None, e2 dragged over e4 should outline e4 but not show its collapse: outlined " + outlined() + ", "
-		+ copyFaded() + " faded", outlined() == "square44" && copyFaded() == 0);
+	dragE2(4, 4);
+	const arrow = doc.querySelector(".arrow-current path")?.getAttribute("d");
+	expect("At None, e2 dragged over e4 should show no outline, arrow or collapse: outlined '" + outlined() + "', arrow "
+		+ arrow + ", " + copyFaded() + " faded", outlined() == "" && !arrow && copyFaded() == 0);
 	pointer("pointerup", doc, centre(4, 4));
 	expect("... but dropped there, the move should wait for Submit, is at " + g.ui.state, g.ui.state == "showCompleteMove");
 	g.restoreGameHistory("0b.");

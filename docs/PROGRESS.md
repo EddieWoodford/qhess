@@ -694,7 +694,7 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   board-view gates `.destination` / `.destinationCapture` on it and, with hideCollapses, draws each piece with
   `typesBefore` (its waves in view.before, unless the move gave it a new type: promotion). Dragging
   shows the collapses over a legal square at every level but **none** (2026-12-28, the user's choice: at "collapses" it
-  should feel the same as at "moves", just without the markers); at none, any square under the pointer is outlined alike. A click on a
+  should feel the same as at "moves", just without the markers); at none, dragging shows no outline, arrow or collapse. A click on a
   square it can't reach just puts it back, as before.
 - Multiplayer: `create {color, hintLevel}` (default captures; bad value -> bad_request), kept on the record,
   sent in every `welcome`; SocketSession info().hintLevel. render.js drawSettings shows the level in use; the

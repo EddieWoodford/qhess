@@ -726,7 +726,7 @@ function dragMove(event) {
 	const over = squareAt(event.clientX, event.clientY);
 	if (!isequal(over ?? [], drag.over ?? [])) {
 		drag.over = over;
-		// (At the None hint level the board doesn't show what the move does until it is dropped)
+		// (At the None hint level the board shows nothing of the move until it is dropped)
 		drag.hover = hintLevel() == "none" ? null : dragPreview(over);
 		draw();
 	}
@@ -1436,10 +1436,7 @@ function draw(animate = false) {
 	saveRecord();
 	const dragging = ui.state == "dragging" && drag !== null;
 	const hover = dragging && drag ? drag.hover : null;
-	// The square a dragged piece would go to (outlined). At the None hint level, whichever square it is over but its
-	// own, as outlining only those it can move to would give them away
-	const target = hover || (dragging && hintLevel() == "none" && !isequal(drag?.over ?? [], ui.start)) ? drag?.over : null;
-	const end = target ?? ui.end;
+	const end = (hover && drag?.over) ?? ui.end; // the square a dragged piece would go to (a hover means it is over one)
 	// The arrows: the last move played, the move being made once it has a destination, and a red one from each
 	// attacker to the king of a check, the only sign of it on the board: the check (or potential check) on the side
 	// to move until it is answered, or the potential check being declared (at every hint level). Also those to a
