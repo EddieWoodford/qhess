@@ -28,6 +28,10 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   the page tests (`npm run test:browser -- --shots <folder>` keeps screenshots).
 - Not tested: real Google / Microsoft sign-ins and real emails; Expert's speed on Railway.
 
+## Button text always fits (2026-12-28)
+- Text buttons (.historyButton, .sidebutton) have a min-height, not a height, and a .button-row wraps, so give a new one no fixed height.
+  tests/browser/buttons.js checks every button at five screen sizes, with its own text and with a long one.
+
 ## Themes: page, and board shade x colour x pieces (2026-12-27; the shade apart from the page 2026-12-28)
 - Four settings: `page` and `shade` (the board's), each dark / light, following the device until chosen; `board` (grey / brown,
   default brown) and `pieces` (simple / distinct, default distinct). themes.js: the id is `{shade}-{board}-{pieces}`, a file each in themes/,

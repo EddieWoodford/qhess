@@ -2,11 +2,12 @@
 // Qhess server on a free port, opens the page in Chromium (Playwright), presses Run tests and waits for the
 // result. Prints each test that didn't pass, and exits with 1 if any didn't (or the page threw).
 // Meanwhile, signing in and rated games are checked in pages of their own (accounts.js; with --shots <folder>, it keeps
-// screenshots there).
+// screenshots there), and that every button's text fits in it (buttons.js).
 
 import { chromium } from "playwright";
 import { startServer } from "../../server/server.js";
 import { checkAccounts } from "./accounts.js";
+import { checkButtons } from "./buttons.js";
 
 const TIMEOUT_MS = 5 * 60 * 1000;
 
@@ -16,6 +17,10 @@ let failed = true;
 const shots = process.argv.indexOf("--shots");
 const accounts = checkAccounts(browser, shots > -1 ? process.argv[shots + 1] : null).then(() => true, err => {
 	console.log("FAIL  accounts and rated games: " + (err?.stack ?? err));
+	return false;
+});
+const buttons = checkButtons(browser).then(() => true, err => {
+	console.log("FAIL  buttons: " + (err?.stack ?? err));
 	return false;
 });
 try {
@@ -37,7 +42,9 @@ try {
 	console.log(passed + " / " + total + " browser tests passed");
 	const accountsPassed = await accounts;
 	console.log("Accounts and rated games " + (accountsPassed ? "passed" : "FAILED"));
-	failed = passed !== total || pageErrors.length > 0 || !accountsPassed;
+	const buttonsPassed = await buttons;
+	console.log("Text fits in every button: " + (buttonsPassed ? "passed" : "FAILED"));
+	failed = passed !== total || pageErrors.length > 0 || !accountsPassed || !buttonsPassed;
 } finally {
 	await browser.close();
 	await server.close();

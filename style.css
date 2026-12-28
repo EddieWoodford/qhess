@@ -486,19 +486,21 @@ body:not(.hide-rating) .play-area:has(.cp-bar:not([hidden])) {
 
 /* A row of buttons sharing the width equally: two side buttons, two history
    buttons, or the four step buttons. A button hidden with visibility: hidden
-   keeps its place, so the others don't move. */
+   keeps its place, so the others don't move. If their words don't fit side by
+   side, some go on another row. */
 .button-row {
     display: flex;
+    flex-wrap: wrap;
 }
 
 .button-row > button {
     flex: 1 1 0;
-    min-width: 0;
+    min-width: min-content;
 }
 
 /* Look shared by the three button types: side buttons (Submit etc.),
    history buttons (Reset, Export, Import, Share) and the step buttons (<< < > >>).
-   Height and cursor come from the base `button` rule. */
+   The cursor comes from the base `button` rule. */
 .sidebutton,
 .historyButton,
 .stepHistoryButton {
@@ -507,9 +509,11 @@ body:not(.hide-rating) .play-area:has(.cp-bar:not([hidden])) {
     border: 1px solid var(--border-main);
 }
 
-/* Side and history buttons: with depth and an accent hover */
+/* Side and history buttons: taller if their text wraps (tests/browser/buttons.js), with depth and an accent hover */
 .sidebutton,
 .historyButton {
+    height: auto;
+    min-height: var(--button-height);
     border-radius: var(--radius-md);
     transition: var(--transition-button);
     box-shadow: var(--shadow-button);
@@ -743,12 +747,6 @@ input:checked + .tabTitle {
 /* The choice dialog (en passant / promotion): narrower than the other modals */
 .modalData.choice {
     max-width: 28em;
-}
-
-/* Its labels can be long ("Reset without exporting"): let them wrap and the buttons grow to fit */
-.modalData.choice .button-row > button {
-    height: auto;
-    min-height: var(--button-height);
 }
 
 /* Hint Level, in the Settings tab: four buttons in two rows of two (one row
@@ -1244,6 +1242,15 @@ p.mp-problem {
 .mp-code[hidden],
 .mp-code-label[hidden] {
     display: none;
+}
+
+/* Sign out and Delete my account: the longer text gets more of the width, so it stays on one line */
+.account-tab .button-row {
+    gap: var(--gap);
+}
+
+.account-tab .button-row > button {
+    flex-basis: auto;
 }
 
 .ac-services {
