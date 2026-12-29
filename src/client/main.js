@@ -284,7 +284,7 @@ if (joinCode) {
 // Opened from a saved game's link, to review it: the step buttons are in the panel (on a tall screen it would
 // cover the board)
 const reviewing = new URL(location.href).searchParams.has(GAME_PARAM);
-if (reviewing && !matchMedia("(max-aspect-ratio: 5/4)").matches) { setPanelOpen(true); }
+if (reviewing && !matchMedia("(max-aspect-ratio: 11/10)").matches) { setPanelOpen(true); }
 
 // Make the board's squares and start the first game
 game.init(joinCode);

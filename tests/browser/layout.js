@@ -1,4 +1,4 @@
-// The board fills the screen's height (landscape) or width (portrait), and the text by it never makes it smaller or lies
+// The board fills the screen's height, but for the buttons under it (landscape), or its width (portrait), and the text by it never makes it smaller or lies
 // over it (run.js): playing the computer at the level that says the most. And what every level does is said without being cut
 // off, with the side panel open or not; and the side panel leaves the rest laid out as a screen that size. Throws if not.
 
@@ -9,8 +9,8 @@ const GAP = 8; // style.css --gap, on each side of the board
 const SCREENS = [{ width: 1536, height: 730 }, { width: 1280, height: 720 }, { width: 844, height: 390 }, { width: 390, height: 664 }, { width: 390, height: 844 },
 	{ width: 320, height: 568 }, { width: 360, height: 616 }, { width: 1024, height: 768 }, { width: 1440, height: 1024 }, { width: 320, height: 1024 }];
 /** @type {Record<string, string>} what the first button says, where it doesn't depend on the font */
-const LABELS = { "1536x730": "Add Potential Check", "320x1024": "Add Potential Check", "320x568": "Add PC" };
-const STACKED = ["844x390", "1024x768", "1440x1024", "320x1024"]; // the move buttons one above the other
+const LABELS = { "1536x730": "Add Potential Check", "320x1024": "Add Potential Check", "320x568": "Add Potential Check" };
+const SIDE_BY_SIDE = ["1536x730", "1280x720", "844x390", "1024x768", "1440x1024"]; // the move buttons, as one above the other would make the board smaller
 
 /** @param {import("playwright").Browser} browser */
 async function checkLayout(browser) {
@@ -28,7 +28,7 @@ async function checkLayout(browser) {
 			assert.equal(await names(), "", size + ": no names with both sides on one screen");
 			assert.equal(await page.isVisible("#prompt"), false, size + ": no helper text unless it is switched on");
 			const [one, two] = await Promise.all(["#sideButton1", "#sideButton2"].map(id => page.locator(id).boundingBox()));
-			assert.equal(/** @type {any} */ (one).y != /** @type {any} */ (two).y, STACKED.includes(size), size + ": the buttons stacked");
+			assert.equal(/** @type {any} */ (one).y != /** @type {any} */ (two).y, !SIDE_BY_SIDE.includes(size), size + ": the buttons stacked");
 			// In full where it fits on one line, else in short (the game starts at Black's move 0)
 			const label = await page.innerText("#sideButton1");
 			assert.equal(label, LABELS[size] ?? label, size + ": the button's label");
@@ -53,9 +53,13 @@ async function checkLayout(browser) {
 				const [board, controls, computer, you] = await Promise.all(["#board", ".controls", color == "w" ? "#playerB" : "#playerW", color == "w" ? "#playerW" : "#playerB"].map(box));
 				const where = viewport.width + "x" + viewport.height + " as " + color + ": ";
 				const { width, height } = viewport;
-				if (width != 1024) assert.ok(Math.abs(board.height - (Math.min(width, height) - 2 * GAP)) < 1, where + "the board is " + board.height + " high");
+				const full = width > height ? height - 3 * GAP - controls.height : width - 2 * GAP;
+				assert.ok(Math.abs(board.height - full) < 1, where + "the board is " + board.height + " high, not " + full);
+				assert.ok(controls.y >= board.y + board.height, where + "the controls under the board");
+				const bar = await box("#cpBar");
+				assert.ok(bar.x + bar.width <= board.x || bar.y >= board.y + board.height && you.y >= bar.y + bar.height, where + "the bar beside the board, or between it and you");
 				if (width > height) {
-					assert.ok(Math.abs(controls.x - GAP) < 1 && controls.x + controls.width <= board.x && computer.x >= board.x + board.width && you.x >= board.x + board.width, where + "controls left, players right");
+					assert.ok(computer.x >= board.x + board.width && you.x >= board.x + board.width, where + "players right");
 					assert.ok(computer.y + computer.height <= you.y, where + "the computer above you");
 				} else {
 					assert.ok(computer.y + computer.height <= board.y && you.y >= board.y + board.height && controls.y >= you.y + you.height, where + "computer, board, you, controls");

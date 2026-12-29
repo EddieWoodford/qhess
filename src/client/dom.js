@@ -17,6 +17,7 @@ const dom = {
 
 	// Status bar, by the board
 	prompt: $("prompt"),
+	statusButtons: $("statusButtons"), // the row of the two
 	sideButton1: /** @type {HTMLButtonElement} */ ($("sideButton1")),
 	sideButton2: /** @type {HTMLButtonElement} */ ($("sideButton2")),
 

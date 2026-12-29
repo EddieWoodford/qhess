@@ -5,14 +5,15 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
-## The board's surroundings: players, controls beside the board (2026-12-29)
-- .play-area holds #playerB, #playerW, the board's area and .controls (status bar and demo bar). Wide: controls on the left, at the
-  bottom, out to the page's edge under the menu button; players on the right, each at their side's end (`:has(.board.flipped)` swaps them); the board takes the full height. Tall or
-  nearly square: player (right aligned), board, player (left aligned), controls at the bottom; the players shrink before the board does.
+## The board's surroundings: players, controls under the board (2026-12-29)
+- .play-area holds #playerB, #playerW, the board's area and .controls (status bar and demo bar). Wide: the controls under the board
+  (tried on its left: the user found it weird); players on the right, each at their side's end (`:has(.board.flipped)` swaps them); the
+  board takes the height left. Tall or nearly square: player (right aligned), board, player (left aligned), controls at the bottom; the
+  players shrink before the board does.
 - Which of the two is by the room .play-cell has (`@container play`, style.css 8), not the screen, so with the side panel open the rest is
   laid out as a screen that size would be (the user's wish). Only the panel's own overlay and the menu button's gutter go by the screen
-  (`@media (max-aspect-ratio: 5/4)`; main.js has the same number). The two move buttons stack in a narrow column (`@container controls`), or
-  where the play area is very tall (2/5).
+  (`@media (max-aspect-ratio: 11/10)`; main.js has the same number).
+- The two move buttons go one above the other only where that doesn't make the board smaller: status-view.js stackButtons tries it.
 - players-view.js: names (account's, or "You" / "Opponent"), only in a multiplayer or computer game, and under the computer's what its level
   does (LEVEL_INFO notes; Computer tab switch `showLevelNotes`, on by default, body.hide-level-notes). The user wants them never to scroll:
   fitNotes says them in the fullest way that fits (notes, brief, its first sentence, nothing). So #mpBadge no longer names the opponent,

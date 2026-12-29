@@ -113,7 +113,7 @@
     --panel-width: clamp(18rem, 42dvmin, 28rem);  /* side panel width beside the board */
     --panel-slide: 0.25s ease;                    /* how the side panel opens and closes */
     --coords-slide: 0.25s ease-in-out;            /* how the board's coordinates strip widens and narrows (7.4) */
-    --side-width: 9rem;                           /* the least width beside the board, for the controls and players */
+    --side-width: 9rem;                           /* the least width beside the board, for the players */
     --button-height: 2.5em;
     --gap: 0.5rem;                                /* padding around and between the page areas */
 
@@ -287,10 +287,9 @@ body {
     grid-template-columns: calc(var(--panel-width) + var(--gap)) minmax(0, 1fr);
 }
 
-/* The controls on the board's left, and the players on its right, each at their
-   own side's end. The board is as tall as the screen; the columns beside it
-   share the spare width, and what is in them never changes its size. Tall
-   screens stack them all instead (8). */
+/* The controls under the board, and the players on its right, each at their own
+   side's end. The columns beside the board share the spare width, and what is
+   in them never changes its size. Tall screens stack them all instead (8). */
 .play-cell {
     grid-area: play;
     container: play / size;   /* its shape decides the layout (8) */
@@ -303,13 +302,14 @@ body {
     --bar-space: 0px;
     --bar-size: calc(0.8 * var(--ui-font));
     display: grid;
-    grid-template-columns: minmax(var(--side-width), 1fr)
-        minmax(0, calc(100cqh + 2 * var(--bar-space)))
+    grid-template-columns: minmax(0, 1fr)
+        minmax(0, calc(100cqh - var(--gap) - var(--button-height) + 2 * var(--bar-space)))
         minmax(var(--side-width), 1fr);
-    grid-template-rows: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr)) auto;
     grid-template-areas:
-        "controls board top"
-        "controls board bottom";
+        ". board top"
+        ". board bottom"
+        ". controls .";
     gap: var(--gap);
     min-width: 0;
     min-height: 0;
@@ -326,26 +326,18 @@ body {
     grid-area: bottom;
 }
 
-/* The status bar and the demo's bar. At the bottom, so the buttons stay put
-   as the text above them changes. */
-.controls {
-    grid-area: controls;
-    align-self: end;
-    /* out to the page's edge, under the menu button (its gutter), while the side panel isn't there */
-    margin-left: calc(-1 * (var(--gap) + var(--button-height)));
-    transition: margin-left var(--panel-slide);
-    container: controls / inline-size;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    gap: var(--gap);
-    min-width: 0;
-    min-height: 0;
-}
-
 /* With the bar that shows who is ahead (7.1) */
 body:not(.hide-rating) .play-area:has(.cp-bar:not([hidden])) {
     --bar-space: calc(var(--bar-size) + var(--gap));
+}
+
+/* The status bar and the demo's bar */
+.controls {
+    grid-area: controls;
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+    min-width: 0;
 }
 
 /* The board's area. Its size decides the board's size (see 7.1), so it is a
@@ -358,10 +350,6 @@ body:not(.hide-rating) .play-area:has(.cp-bar:not([hidden])) {
     justify-content: center;
     min-width: 0;
     min-height: 0;
-}
-
-.panel-open .controls {
-    margin-left: 0;
 }
 
 /* The side panel's grid cell. It clips the panel while the column opens and
@@ -553,6 +541,17 @@ body:not(.hide-rating) .play-area:has(.cp-bar:not([hidden])) {
 .status-buttons {
     flex: 1 1 18em;
     gap: var(--gap);
+}
+
+/* One above the other, where that leaves the board as big (status-view.js stackButtons) */
+.status-buttons.stacked {
+    flex: 1 0 100%;
+    flex-direction: column;
+    flex-wrap: nowrap;
+}
+
+.status-buttons.stacked > button {
+    flex: none;
 }
 
 /* A row of buttons sharing the width equally: two side buttons, two history
@@ -2221,8 +2220,8 @@ input.switch:focus-visible {
    ORDER MATTERS: these override the tokens and rules above.
    ========================================================================== */
 /* The play area taller than wide, or nearly: laid out by the room it has, so the same whether the screen is that
-   shape or the side panel leaves that much. (Very low ones do better this way until they are a bit wider.) */
-@container play (max-aspect-ratio: 5/4) or ((max-height: 500px) and (max-aspect-ratio: 3/2)) {
+   shape or the side panel leaves that much. (Any wider, and the board is bigger with the players beside it.) */
+@container play (max-aspect-ratio: 9/8) {
     /* A player above and below the board, sharing the spare height, and the
        controls along the bottom. Where it is short the players
        shrink, down to their names, long before the board does. */
@@ -2279,8 +2278,6 @@ input.switch:focus-visible {
     .controls {
         flex: none;
         order: 4;
-        align-self: stretch;
-        margin-left: 0;
     }
     /* The bar that shows who is ahead lies flat below the board, White's end on the left */
     .board-area {
@@ -2311,29 +2308,21 @@ input.switch:focus-visible {
     }
 }
 
-/* The two move buttons one above the other: in a column too narrow for them side by side, or where there is height to spare */
-@container controls (max-width: 18em) {
-    .status-buttons {
-        flex: 1 0 100%;
-        flex-direction: column;
-        flex-wrap: nowrap;
+/* The demo on a phone held sideways: its bar beside the move buttons, as a row of its own would take much of the board */
+@container play (min-aspect-ratio: 9/8) and (max-height: 500px) {
+    .controls:has(.tour-bar:not([hidden])) {
+        grid-column: 1 / -1;
+        flex-direction: row;
+        align-items: flex-end;
     }
-    .status-buttons > button {
-        flex: none;
-    }
-}
-@container play (max-aspect-ratio: 2/5) {
-    .status-buttons {
-        flex: 1 0 100%;
-        flex-direction: column;
-        flex-wrap: nowrap;
-    }
-    .status-buttons > button {
-        flex: none;
+    .controls:has(.tour-bar:not([hidden])) > * {
+        flex: 1 1 0;
+        min-width: 0;
     }
 }
 
-@media (max-aspect-ratio: 5/4) { /* Tall screens: the side panel slides out over the board */
+/* (11/10: a little under the play area's 9/8, so that the board is never beside the menu button without its gutter) */
+@media (max-aspect-ratio: 11/10) { /* Tall screens: the side panel slides out over the board */
     .container,
     .panel-open .container {
         grid-template-columns: minmax(0, 1fr);
@@ -2351,9 +2340,6 @@ input.switch:focus-visible {
     }
     .play-area:has(.board.flipped) #playerB {
         padding-left: 0;
-    }
-    .controls {
-        margin-left: 0;
     }
     .play-area {
         --top-height: var(--button-height);

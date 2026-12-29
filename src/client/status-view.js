@@ -244,6 +244,18 @@ const resized = new ResizeObserver(entries => {
 });
 resized.observe(dom.sideButton1);
 
+// The two side buttons go one above the other where there is height to spare for it: where the board stays as big
+function stackButtons() {
+	const boardSize = stacked => {
+		dom.statusButtons.classList.toggle("stacked", stacked);
+		return dom.board.getBoundingClientRect().width;
+	};
+	const side = boardSize(false);
+	if (boardSize(true) < side - 0.5) { boardSize(false); }
+}
+const roomChanged = new ResizeObserver(stackButtons);
+for (const el of [dom.playArea, dom.board, dom.controls]) { roomChanged.observe(el); }
+
 // view: see render.js
 function drawStatus(view) {
 	const game = view.game;
