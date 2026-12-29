@@ -46,6 +46,8 @@ setupSettings({
 	hintLevel: level => game.setHintLevel(level),
 	// The file letters and rank numbers around the board (style.css 7.4)
 	showCoords: on => setCoordsShown(on),
+	// The prompt by the buttons (status-view.js; style.css 6.1)
+	showHelper: on => document.body.classList.toggle("hide-helper", !on),
 	// Against the computer: what its level does, under its name (players-view.js; style.css 6.0)
 	showLevelNotes: on => setLevelNotesShown(on),
 	// ... and the bar and text by the board (computer-view.js; style.css 6.1)

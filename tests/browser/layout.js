@@ -1,13 +1,14 @@
 // The board fills the screen's height (landscape) or width (portrait), and the text by it never makes it smaller or lies
 // over it (run.js): playing the computer at the level that says the most. And what every level does is said without being cut
-// off, with the side panel open or not. Throws if not.
+// off, with the side panel open or not; and the side panel leaves the rest laid out as a screen that size. Throws if not.
 
 import assert from "node:assert/strict";
 import { startServer } from "../../server/server.js";
 
 const GAP = 8; // style.css --gap, on each side of the board
 const SCREENS = [{ width: 1536, height: 730 }, { width: 1280, height: 720 }, { width: 844, height: 390 }, { width: 390, height: 664 }, { width: 390, height: 844 },
-	{ width: 320, height: 568 }, { width: 360, height: 616 }, { width: 1024, height: 768 }];
+	{ width: 320, height: 568 }, { width: 360, height: 616 }, { width: 1024, height: 768 }, { width: 1440, height: 1024 }, { width: 320, height: 1024 }];
+const STACKED = ["1280x720", "844x390", "1024x768", "1440x1024", "320x1024"]; // the move buttons one above the other
 
 /** @param {import("playwright").Browser} browser */
 async function checkLayout(browser) {
@@ -20,6 +21,20 @@ async function checkLayout(browser) {
 			await page.addInitScript(() => localStorage.setItem("qhess.demoOffered", "1"));
 			await page.goto("http://localhost:" + server.port + "/");
 			await page.waitForFunction(() => document.getElementById("prompt")?.textContent); // (the page has started)
+			const size = viewport.width + "x" + viewport.height;
+			const names = () => page.evaluate(() => (document.getElementById("playerW")?.innerText ?? "") + document.getElementById("playerB")?.innerText);
+			assert.equal(await names(), "", size + ": no names with both sides on one screen");
+			assert.equal(await page.isVisible("#prompt"), false, size + ": no helper text unless it is switched on");
+			const [one, two] = await Promise.all(["#sideButton1", "#sideButton2"].map(id => page.locator(id).boundingBox()));
+			assert.equal(/** @type {any} */ (one).y != /** @type {any} */ (two).y, STACKED.includes(size), size + ": the buttons stacked");
+			if (size == "1440x1024") {
+				await page.click("#panelButton");
+				await page.waitForTimeout(400);
+				const [board, controls] = await Promise.all(["#board", ".controls"].map(id => page.locator(id).boundingBox()));
+				assert.ok(/** @type {any} */ (controls).y >= /** @type {any} */ (board).y + /** @type {any} */ (board).height, size + ": beside the panel, laid out as a tall screen");
+				await page.click("#panelButton");
+				await page.waitForTimeout(400);
+			}
 			await page.click("#panelButton");
 			await page.click("#cpTabTitle");
 			await page.fill("#cpLevelSlider", "12");
@@ -46,7 +61,7 @@ async function checkLayout(browser) {
 			const said = await page.evaluate(everyLevel);
 			const where = viewport.width + "x" + viewport.height + " ";
 			assert.deepEqual(said.filter(s => s.cut).map(s => where + s.what), [], "cut off");
-			assert.deepEqual(said.filter(s => !s.open && s.lines == 0).map(s => where + s.what), [], "nothing said of how it plays");
+			assert.deepEqual(said.filter(s => s.lines == 0 && !(s.open && viewport.height < 400)).map(s => where + s.what), [], "nothing said of how it plays");
 			if (process.env.LAYOUT_LOG) { console.log(where + said.map(s => s.lines + (s.brief ? "b" : "")).join(" ")); }
 			await context.close();
 		}));

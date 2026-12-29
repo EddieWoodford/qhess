@@ -6,14 +6,19 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
 ## The board's surroundings: players, controls beside the board (2026-12-29)
-- .play-area holds #playerB, #playerW, the board's area and .controls (status bar and demo bar). Landscape: controls on the left, at the
-  bottom; players on the right, each at their side's end (`:has(.board.flipped)` swaps them); the board takes the full height. Below
-  5/4 (style.css 8; main.js has the same number): player, board, player, controls at the bottom of the screen; players shrink
-  before the board does. With the panel open where two side columns don't fit, the controls go between the players.
-- players-view.js: names (account's, "You" / "Opponent", or "White" / "Black" on one screen), and under the computer's what its level does
-  (LEVEL_INFO notes; Settings switch `showLevelNotes`, on by default, body.hide-level-notes). The user wants
-  them never to scroll: fitNotes says them in the fullest way that fits (notes, brief, its first sentence, nothing). So #mpBadge no longer names the opponent, and
-  isn't there against the computer.
+- .play-area holds #playerB, #playerW, the board's area and .controls (status bar and demo bar). Wide: controls on the left, at the
+  bottom; players on the right, each at their side's end (`:has(.board.flipped)` swaps them); the board takes the full height. Tall or
+  nearly square: player (right aligned), board, player (left aligned), controls at the bottom; the players shrink before the board does.
+- Which of the two is by the room .play-cell has (`@container play`, style.css 8), not the screen, so with the side panel open the rest is
+  laid out as a screen that size would be (the user's wish). Only the panel's own overlay and the menu button's gutter go by the screen
+  (`@media (max-aspect-ratio: 5/4)`; main.js has the same number). The two move buttons stack in a narrow column (`@container controls`), or
+  where the play area is very tall (2/5).
+- players-view.js: names (account's, or "You" / "Opponent"), only in a multiplayer or computer game, and under the computer's what its level
+  does (LEVEL_INFO notes; Settings switch `showLevelNotes`, on by default, body.hide-level-notes). The user wants them never to scroll:
+  fitNotes says them in the fullest way that fits (notes, brief, its first sentence, nothing). So #mpBadge no longer names the opponent,
+  and isn't there against the computer.
+- The prompt ("Move helper text") is a Settings switch, `showHelper`, off by default (body.hide-helper). What the opponent asks (rewind, hint
+  level) and why a multiplayer game ended show anyway (`.prompt.needed`).
 - The staged move's notation is gone from the page (still in the history). tests/browser/layout.js checks the board's size and the order.
 
 ## Ratings from scratch, and the bots' names (2026-12-28)

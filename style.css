@@ -291,13 +291,20 @@ body {
    own side's end. The board is as tall as the screen; the columns beside it
    share the spare width, and what is in them never changes its size. Tall
    screens stack them all instead (8). */
+.play-cell {
+    grid-area: play;
+    container: play / size;   /* its shape decides the layout (8) */
+    min-width: 0;
+    min-height: 0;
+}
+
 .play-area {
+    height: 100%;
     --bar-space: 0px;
     --bar-size: calc(0.8 * var(--ui-font));
-    grid-area: play;
     display: grid;
     grid-template-columns: minmax(var(--side-width), 1fr)
-        minmax(0, calc(100dvh - 2 * var(--gap) + 2 * var(--bar-space)))
+        minmax(0, calc(100cqh + 2 * var(--bar-space)))
         minmax(var(--side-width), 1fr);
     grid-template-rows: repeat(2, minmax(0, 1fr));
     grid-template-areas:
@@ -323,6 +330,7 @@ body {
    as the text above them changes. */
 .controls {
     grid-area: controls;
+    container: controls / inline-size;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
@@ -397,8 +405,8 @@ body:not(.hide-rating) .play-area:has(.cp-bar:not([hidden])) {
 }
 
 /* The menu button (☰) that opens the side panel. It stays in the top-left
-   corner, in a gutter the container keeps clear for it (3; on tall screens a
-   strip above the board, 8). The panel's overlay on tall screens covers it. */
+   corner, in a gutter the container keeps clear for it (3; on tall screens
+   beside the player at the top, 8). The panel's overlay on tall screens covers it. */
 .menu-button {
     position: fixed;
     top: var(--gap);
@@ -540,6 +548,11 @@ body:not(.hide-rating) .play-area:has(.cp-bar:not([hidden])) {
     min-height: 2.6em;   /* room for 2 lines, so the bar doesn't change height as the wording changes */
     font-size: 0.95em;
     color: var(--text-muted);
+}
+
+.hide-helper .prompt:not(.needed),
+.hide-helper .status-text:not(:has(.prompt.needed, .mp-badge:not([hidden]))) {
+    display: none;
 }
 
 .prompt-who {
@@ -2215,32 +2228,11 @@ input.switch:focus-visible {
    8. RESPONSIVE OVERRIDES
    ORDER MATTERS: these override the tokens and rules above.
    ========================================================================== */
-/* Wide screens without room for the side panel and a column on each side of the
-   board: while the panel is open, the controls go between the players */
-@media (max-aspect-ratio: 19/10), (max-height: 500px) {
-    .panel-open .play-area {
-        grid-template-columns: minmax(0, calc(100dvh - 2 * var(--gap) + 2 * var(--bar-space))) minmax(var(--side-width), 1fr);
-        grid-template-rows: minmax(1.5em, 1fr) auto minmax(1.5em, 1fr);
-        grid-template-areas:
-            "board top"
-            "board controls"
-            "board bottom";
-    }
-}
-
-@media (max-aspect-ratio: 5/4) { /* Tall screens: the side panel slides out over the board */
-    .container,
-    .panel-open .container {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-areas: "play";
-    }
-    /* The board is limited by the width here, so the menu button needs no
-       gutter: it is beside the player at the top */
-    .container {
-        padding: var(--gap);
-    }
+/* The play area taller than wide, or nearly: laid out by the room it has, so the same whether the screen is that
+   shape or the side panel leaves that much. (Very low ones do better this way until they are a bit wider.) */
+@container play (max-aspect-ratio: 5/4) or ((max-height: 500px) and (max-aspect-ratio: 3/2)) {
     /* A player above and below the board, sharing the spare height, and the
-       controls along the bottom of the screen. Where it is short the players
+       controls along the bottom. Where it is short the players
        shrink, down to their names, long before the board does. */
     .play-area {
         display: flex;
@@ -2260,14 +2252,14 @@ input.switch:focus-visible {
         order: 1;
         display: flex;   /* its text next to the board */
         flex-direction: column;
-        min-height: var(--button-height);
-        padding-left: calc(var(--button-height) + var(--gap));
+        min-height: var(--top-height, 1.5em);
+        text-align: right;
     }
     .play-area:has(.board.flipped) #playerB {
         order: 3;
         display: block;
         min-height: 1.5em;
-        padding-left: 0;
+        text-align: left;
     }
     .player-name:first-child {
         margin-top: auto;   /* (not justify-content: that would cut off the top if it is too tall) */
@@ -2279,8 +2271,17 @@ input.switch:focus-visible {
     .player-notes > li {
         display: inline;
     }
+    .player.run-on {
+        display: block !important;   /* (over the ids above) */
+    }
+    .player.run-on > * {
+        display: inline;
+    }
+    .player.run-on .player-notes::before {
+        content: " · ";
+    }
     .board-area {
-        flex: 0 1 calc(100dvw - 2 * var(--gap) + var(--bar-space));
+        flex: 0 1 calc(100cqw + var(--bar-space));
         order: 2;
     }
     .controls {
@@ -2316,6 +2317,52 @@ input.switch:focus-visible {
     }
     .cp-search {
         min-height: 2.6em;
+    }
+}
+
+/* The two move buttons one above the other: in a column too narrow for them side by side, or where there is height to spare */
+@container controls (max-width: 18em) {
+    .status-buttons {
+        flex: 1 0 100%;
+        flex-direction: column;
+        flex-wrap: nowrap;
+    }
+    .status-buttons > button {
+        flex: none;
+    }
+}
+@container play (max-aspect-ratio: 2/5) {
+    .status-buttons {
+        flex: 1 0 100%;
+        flex-direction: column;
+        flex-wrap: nowrap;
+    }
+    .status-buttons > button {
+        flex: none;
+    }
+}
+
+@media (max-aspect-ratio: 5/4) { /* Tall screens: the side panel slides out over the board */
+    .container,
+    .panel-open .container {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "play";
+    }
+    /* The board is limited by the width here, so the menu button needs no
+       gutter: it is beside the player at the top */
+    .container {
+        padding: var(--gap);
+    }
+    /* ... which the player at the top leaves room for */
+    #playerB,
+    .play-area:has(.board.flipped) #playerW {
+        padding-left: calc(var(--button-height) + var(--gap));
+    }
+    .play-area:has(.board.flipped) #playerB {
+        padding-left: 0;
+    }
+    .play-area {
+        --top-height: var(--button-height);
     }
     /* The dimmed backdrop fades in while the panel slides in from the left */
     .side-panel {

@@ -755,7 +755,7 @@ async function checkMultiplayerHintLevel() {
 	await until("Black to be asked", () => multiplayerInfo(a).hintRequest);
 	expect("Black should be asked to Agree or Decline, prompt '" + el(a, "prompt").textContent + "', buttons "
 		+ el(a, "sideButton1").innerText + " / " + el(a, "sideButton2").innerText,
-		el(a, "prompt").textContent.includes("change the hint level to None") && el(a, "sideButton1").innerText == "Agree"
+		el(a, "prompt").offsetHeight > 0 && el(a, "prompt").textContent.includes("change the hint level to None") && el(a, "sideButton1").innerText == "Agree"
 		&& el(a, "sideButton2").innerText == "Decline");
 	expect("White should see its request (the slider at the asked level, Withdraw shown), still playing at Moves",
 		pressed(b) == "none" && !el(b, "hintRequest").hidden && !el(b, "hintWithdraw").hidden
@@ -1211,6 +1211,11 @@ async function checkComputerGame(ctx) {
 	click("settingShowLevelNotes");
 	expect("Switched off, how it plays should go, but not its name", noteList().offsetHeight == 0 && player("B").offsetHeight > 0);
 	click("settingShowLevelNotes");
+	const helper = doc().getElementById("prompt");
+	expect("The move helper text should be off at first", helper.offsetHeight == 0);
+	click("settingShowHelper");
+	expect("Switched on, it should show", helper.offsetHeight > 0);
+	click("settingShowHelper");
 	expect("The Potential Check switch should be locked on", doc().getElementById("settingPotentialCheck").disabled);
 
 	play([6, 4], [4, 4]); // e2-e4

@@ -239,6 +239,8 @@ function drawStatus(view) {
 	ctx.tour = view.tour;
 	ctx.reviewResumed = view.review?.resumed;
 	dom.prompt.replaceChildren(prompt, " — " + value((requestStep ?? step).prompt));
+	// Shown even without the Settings tab's Move helper text: what the opponent asks, or why the game ended
+	dom.prompt.classList.toggle("needed", requestStep !== null || step === STEPS.multiplayerOver);
 
 	drawMultiplayerBadge(view.multiplayer, view.review);
 

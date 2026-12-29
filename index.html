@@ -223,6 +223,7 @@
 
     <main class="container">
         <!-- PLAY AREA: the board, the players and the controls (style.css 3) -->
+        <div class="play-cell">
         <div class="play-area" id="playArea">
             <!-- PLAYERS: each one's name, and how the computer plays (src/client/players-view.js). On the board's right, or on
                  tall screens above and below it, each on their own side -->
@@ -283,6 +284,7 @@
                     </div>
                 </div>
             </div>
+        </div>
         </div>
 
         <!-- SIDE PANEL: hidden until the menu button (☰) opens it (src/client/main.js).
@@ -622,6 +624,13 @@
                                 <button class="historyButton" id="hintWithdraw">Withdraw</button>
                             </div>
                         </div>
+                        <label class="setting">
+                            <span class="setting-text">
+                                <span class="setting-name">Move helper text</span>
+                                <span class="setting-note">By the buttons: whose turn it is, and what to do next.</span>
+                            </span>
+                            <input class="switch" id="settingShowHelper" type="checkbox" role="switch">
+                        </label>
                         <!-- The theme: four switches, each between two named options (off: the left one), in the order of themes.js
                              THEME_CHOICES. The page, and the board and pieces, whose every combination is a file in themes/ (src/client/themes.js), and
                              some squares drawn in it, as the panel can cover the board -->
