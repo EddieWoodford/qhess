@@ -7,7 +7,7 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 
 ## The board's surroundings: players, controls beside the board (2026-12-29)
 - .play-area holds #playerB, #playerW, the board's area and .controls (status bar and demo bar). Wide: controls on the left, at the
-  bottom; players on the right, each at their side's end (`:has(.board.flipped)` swaps them); the board takes the full height. Tall or
+  bottom, out to the page's edge under the menu button; players on the right, each at their side's end (`:has(.board.flipped)` swaps them); the board takes the full height. Tall or
   nearly square: player (right aligned), board, player (left aligned), controls at the bottom; the players shrink before the board does.
 - Which of the two is by the room .play-cell has (`@container play`, style.css 8), not the screen, so with the side panel open the rest is
   laid out as a screen that size would be (the user's wish). Only the panel's own overlay and the menu button's gutter go by the screen

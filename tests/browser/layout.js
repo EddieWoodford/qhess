@@ -10,7 +10,7 @@ const SCREENS = [{ width: 1536, height: 730 }, { width: 1280, height: 720 }, { w
 	{ width: 320, height: 568 }, { width: 360, height: 616 }, { width: 1024, height: 768 }, { width: 1440, height: 1024 }, { width: 320, height: 1024 }];
 /** @type {Record<string, string>} what the first button says, where it doesn't depend on the font */
 const LABELS = { "1536x730": "Add Potential Check", "320x1024": "Add Potential Check", "320x568": "Add PC" };
-const STACKED = ["1280x720", "844x390", "1024x768", "1440x1024", "320x1024"]; // the move buttons one above the other
+const STACKED = ["844x390", "1024x768", "1440x1024", "320x1024"]; // the move buttons one above the other
 
 /** @param {import("playwright").Browser} browser */
 async function checkLayout(browser) {
@@ -55,7 +55,7 @@ async function checkLayout(browser) {
 				const { width, height } = viewport;
 				if (width != 1024) assert.ok(Math.abs(board.height - (Math.min(width, height) - 2 * GAP)) < 1, where + "the board is " + board.height + " high");
 				if (width > height) {
-					assert.ok(controls.x + controls.width <= board.x && computer.x >= board.x + board.width && you.x >= board.x + board.width, where + "controls left, players right");
+					assert.ok(Math.abs(controls.x - GAP) < 1 && controls.x + controls.width <= board.x && computer.x >= board.x + board.width && you.x >= board.x + board.width, where + "controls left, players right");
 					assert.ok(computer.y + computer.height <= you.y, where + "the computer above you");
 				} else {
 					assert.ok(computer.y + computer.height <= board.y && you.y >= board.y + board.height && controls.y >= you.y + you.height, where + "computer, board, you, controls");

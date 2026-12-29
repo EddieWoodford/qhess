@@ -330,6 +330,10 @@ body {
    as the text above them changes. */
 .controls {
     grid-area: controls;
+    align-self: end;
+    /* out to the page's edge, under the menu button (its gutter), while the side panel isn't there */
+    margin-left: calc(-1 * (var(--gap) + var(--button-height)));
+    transition: margin-left var(--panel-slide);
     container: controls / inline-size;
     display: flex;
     flex-direction: column;
@@ -354,6 +358,10 @@ body:not(.hide-rating) .play-area:has(.cp-bar:not([hidden])) {
     justify-content: center;
     min-width: 0;
     min-height: 0;
+}
+
+.panel-open .controls {
+    margin-left: 0;
 }
 
 /* The side panel's grid cell. It clips the panel while the column opens and
@@ -2271,6 +2279,8 @@ input.switch:focus-visible {
     .controls {
         flex: none;
         order: 4;
+        align-self: stretch;
+        margin-left: 0;
     }
     /* The bar that shows who is ahead lies flat below the board, White's end on the left */
     .board-area {
@@ -2341,6 +2351,9 @@ input.switch:focus-visible {
     }
     .play-area:has(.board.flipped) #playerB {
         padding-left: 0;
+    }
+    .controls {
+        margin-left: 0;
     }
     .play-area {
         --top-height: var(--button-height);
