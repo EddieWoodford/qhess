@@ -15,6 +15,7 @@ import { wakeServer, reloadOnServerRestart } from "./server-address.js";
 import { codeFromUrl, urlWithoutJoin, networkHost, gameLink, GAME_PARAM } from "./join-link.js";
 import { setNetworkHost } from "./multiplayer-view.js";
 import { drawLevelChoice, chosenLevel } from "./computer-view.js";
+import { setLevelNotesShown } from "./players-view.js";
 import { drawHintLevel } from "./render.js";
 import { setupAccount } from "./account-view.js";
 import { onAccount } from "./account.js";
@@ -46,7 +47,7 @@ setupSettings({
 	// The file letters and rank numbers around the board (style.css 7.4)
 	showCoords: on => setCoordsShown(on),
 	// Against the computer: what its level does, under its name (players-view.js; style.css 6.0)
-	showLevelNotes: on => document.body.classList.toggle("hide-level-notes", !on),
+	showLevelNotes: on => setLevelNotesShown(on),
 	// ... and the bar and text by the board (computer-view.js; style.css 6.1)
 	showRating: on => document.body.classList.toggle("hide-rating", !on),
 	// The page around the board light or dark, the board light or dark, its colour, and how the pieces are drawn (themes.js)

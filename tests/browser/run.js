@@ -25,7 +25,8 @@ const buttons = checkButtons(browser).then(() => true, err => {
 	console.log("FAIL  buttons: " + (err?.stack ?? err));
 	return false;
 });
-const layout = checkLayout(browser).then(() => true, err => {
+// (after those: opening all their pages at once is too much for one browser)
+const layout = Promise.all([accounts, buttons]).then(() => checkLayout(browser)).then(() => true, err => {
 	console.log("FAIL  layout: " + (err?.stack ?? err));
 	return false;
 });

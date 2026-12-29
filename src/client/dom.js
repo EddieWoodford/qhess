@@ -12,6 +12,8 @@ const dom = {
 
 	// The two players, by the board (players-view.js)
 	players: { w: $("playerW"), b: $("playerB") },
+	playArea: $("playArea"), // what holds them, the board and the controls
+	controls: $("controls"),
 
 	// Status bar, by the board
 	prompt: $("prompt"),

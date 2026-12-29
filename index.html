@@ -223,7 +223,7 @@
 
     <main class="container">
         <!-- PLAY AREA: the board, the players and the controls (style.css 3) -->
-        <div class="play-area">
+        <div class="play-area" id="playArea">
             <!-- PLAYERS: each one's name, and how the computer plays (src/client/players-view.js). On the board's right, or on
                  tall screens above and below it, each on their own side -->
             <div class="player" id="playerB"></div>
@@ -251,7 +251,7 @@
             </div>
 
             <!-- CONTROLS: on the board's left, or on tall screens along the bottom of the screen (style.css 3) -->
-            <div class="controls">
+            <div class="controls" id="controls">
                 <!-- STATUS BAR: whose turn it is, what to do next, and the buttons for it
                      (src/client/status-view.js) -->
                 <div class="status-bar">

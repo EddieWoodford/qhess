@@ -8,10 +8,11 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 ## The board's surroundings: players, controls beside the board (2026-12-29)
 - .play-area holds #playerB, #playerW, the board's area and .controls (status bar and demo bar). Landscape: controls on the left, at the
   bottom; players on the right, each at their side's end (`:has(.board.flipped)` swaps them); the board takes the full height. Below
-  5/4 (style.css 8; main.js has the same number): player, board, player, controls at the bottom of the screen; players shrink (their
-  notes scroll) before the board does. With the panel open where two side columns don't fit, the controls go between the players.
+  5/4 (style.css 8; main.js has the same number): player, board, player, controls at the bottom of the screen; players shrink
+  before the board does. With the panel open where two side columns don't fit, the controls go between the players.
 - players-view.js: names (account's, "You" / "Opponent", or "White" / "Black" on one screen), and under the computer's what its level does
-  (LEVEL_INFO notes; Settings switch `showLevelNotes`, on by default, body.hide-level-notes). So #mpBadge no longer names the opponent, and
+  (LEVEL_INFO notes; Settings switch `showLevelNotes`, on by default, body.hide-level-notes). The user wants
+  them never to scroll: fitNotes says them in the fullest way that fits (notes, brief, its first sentence, nothing). So #mpBadge no longer names the opponent, and
   isn't there against the computer.
 - The staged move's notation is gone from the page (still in the history). tests/browser/layout.js checks the board's size and the order.
 

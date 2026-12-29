@@ -44,7 +44,7 @@
      7.1), so the board scales to whatever space its grid area gets.
    - The page never scrolls: the board takes whatever space is left after
      the menu button's gutter, the players and the controls (3). Only the
-     move history list scrolls, and a player's notes that don't fit.
+     move history list scrolls.
    ========================================================================== */
 
 
@@ -453,13 +453,14 @@ body:not(.hide-rating) .play-area:has(.cp-bar:not([hidden])) {
    ========================================================================== */
 
 /* ---------- 6.0 Players (players-view.js) ----------
-   Notes that don't fit scroll, rather than take room from the board (3, 8). */
+   They never take room from the board (3, 8): players-view.js shortens notes
+   that don't fit. */
 .player {
     align-self: start;
     box-sizing: border-box;
     max-height: 100%;
     min-width: 0;
-    overflow-y: auto;
+    overflow: hidden;
     text-align: left;
     line-height: 1.3;
 }
@@ -2269,7 +2270,7 @@ input.switch:focus-visible {
         padding-left: 0;
     }
     .player-name:first-child {
-        margin-top: auto;   /* (not justify-content: that would cut off the top when it scrolls) */
+        margin-top: auto;   /* (not justify-content: that would cut off the top if it is too tall) */
     }
     .player-notes {
         margin-top: 0;

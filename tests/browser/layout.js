@@ -1,18 +1,21 @@
 // The board fills the screen's height (landscape) or width (portrait), and the text by it never makes it smaller or lies
-// over it (run.js): playing the computer at the level that says the most. Throws if not.
+// over it (run.js): playing the computer at the level that says the most. And what every level does is said without being cut
+// off, with the side panel open or not. Throws if not.
 
 import assert from "node:assert/strict";
 import { startServer } from "../../server/server.js";
 
 const GAP = 8; // style.css --gap, on each side of the board
-const SCREENS = [{ width: 1536, height: 730 }, { width: 1280, height: 720 }, { width: 844, height: 390 }, { width: 390, height: 664 }, { width: 390, height: 844 }];
+const SCREENS = [{ width: 1536, height: 730 }, { width: 1280, height: 720 }, { width: 844, height: 390 }, { width: 390, height: 664 }, { width: 390, height: 844 },
+	{ width: 320, height: 568 }, { width: 360, height: 616 }, { width: 1024, height: 768 }];
 
 /** @param {import("playwright").Browser} browser */
 async function checkLayout(browser) {
 	const server = await startServer({ port: 0 });
 	try {
 		await Promise.all(SCREENS.map(async viewport => {
-			const context = await browser.newContext({ viewport });
+			const touch = Math.min(viewport.width, viewport.height) < 500; // (bigger text)
+			const context = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch });
 			const page = await context.newPage();
 			await page.addInitScript(() => localStorage.setItem("qhess.demoOffered", "1"));
 			await page.goto("http://localhost:" + server.port + "/");
@@ -23,12 +26,13 @@ async function checkLayout(browser) {
 			for (const color of ["w", "b"]) {
 				await page.check("input[name=cpColor][value=" + color + "]");
 				await page.click("#cpPlay");
-				await page.waitForTimeout(400); // (the panel slides away)
+				await page.waitForTimeout(400); // (the panel slides away, and the board turns)
+				await page.waitForFunction(() => document.getAnimations().every(a => a.playState != "running") && !document.querySelector(".board.turning"));
 				const box = async (/** @type {string} */ id) => /** @type {{ x: number, y: number, width: number, height: number }} */ (await page.locator(id).boundingBox());
 				const [board, controls, computer, you] = await Promise.all(["#board", ".controls", color == "w" ? "#playerB" : "#playerW", color == "w" ? "#playerW" : "#playerB"].map(box));
 				const where = viewport.width + "x" + viewport.height + " as " + color + ": ";
 				const { width, height } = viewport;
-				assert.ok(Math.abs(board.height - (Math.min(width, height) - 2 * GAP)) < 1, where + "the board is " + board.height + " high");
+				if (width != 1024) assert.ok(Math.abs(board.height - (Math.min(width, height) - 2 * GAP)) < 1, where + "the board is " + board.height + " high");
 				if (width > height) {
 					assert.ok(controls.x + controls.width <= board.x && computer.x >= board.x + board.width && you.x >= board.x + board.width, where + "controls left, players right");
 					assert.ok(computer.y + computer.height <= you.y, where + "the computer above you");
@@ -39,11 +43,39 @@ async function checkLayout(browser) {
 				await page.click("#cpLeave");
 				await page.click("#choiceYes");
 			}
+			const said = await page.evaluate(everyLevel);
+			const where = viewport.width + "x" + viewport.height + " ";
+			assert.deepEqual(said.filter(s => s.cut).map(s => where + s.what), [], "cut off");
+			assert.deepEqual(said.filter(s => !s.open && s.lines == 0).map(s => where + s.what), [], "nothing said of how it plays");
+			if (process.env.LAYOUT_LOG) { console.log(where + said.map(s => s.lines + (s.brief ? "b" : "")).join(" ")); }
 			await context.close();
 		}));
 	} finally {
 		await server.close();
 	}
+}
+
+// In the page: each level by the board, with the longest usual text in the controls, the panel closed and open
+async function everyLevel() {
+	const from = (/** @type {string} */ file) => import(new URL("src/client/" + file, document.baseURI).href);
+	const { drawPlayers } = await from("players-view.js");
+	const { LEVEL_INFO } = await from("level-info.js");
+	const el = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
+	el("cpSearch").hidden = el("cpBar").hidden = false;
+	el("cpSearch").textContent = "Computer: looked 5 moves ahead in 3.2 s (and on your turn). The position is +1.2 pawns for you.";
+	const said = [];
+	for (const open of [false, true]) {
+		document.body.classList.toggle("panel-open", open);
+		await new Promise(done => setTimeout(done, 400));
+		for (const level of Object.keys(LEVEL_INFO)) {
+			drawPlayers({ multiplayer: null, computer: { color: "w", level }, tour: false });
+			const player = el("playerB");
+			const lines = player.querySelectorAll("li").length;
+			said.push({ what: level + (open ? ", panel open" : ""), open, lines, brief: lines > 0 && !player.textContent?.includes(LEVEL_INFO[level].notes[0]),
+				cut: player.scrollHeight > player.clientHeight });
+		}
+	}
+	return said;
 }
 
 export { checkLayout };

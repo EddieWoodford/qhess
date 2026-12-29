@@ -19,13 +19,18 @@ async function checkAccounts(browser, shots = null) {
 	const errors = [];
 	if (shots) { mkdirSync(shots, { recursive: true }); }
 	const shot = async (/** @type {Page} */ page, /** @type {string} */ name) => { if (shots) { await page.screenshot({ path: path.join(shots, name + ".png") }); } };
+	// (a click before the page's script has started would be lost)
+	const open = async (/** @type {Page} */ page) => {
+		await page.goto(home);
+		await page.waitForSelector("#acTabTitle:not([hidden])", { state: "attached" });
+	};
 	/** @param {string} as @param {{ width: number, height: number }} viewport */
 	const signIn = async (as, viewport) => {
 		const page = await (await browser.newContext({ viewport })).newPage();
 		page.setDefaultTimeout(15000);
 		page.on("pageerror", err => errors.push(err.message));
 		await page.addInitScript(() => localStorage.setItem("qhess.demoOffered", "1"));
-		await page.goto(home);
+		await open(page);
 		await page.click("#panelButton");
 		await page.click("#acTabTitle");
 		await page.fill("#acDevInput", as);
@@ -144,7 +149,7 @@ async function checkAccounts(browser, shots = null) {
 		await shot(a, "my-games");
 
 		// Deleting the account
-		await a.goto(home);
+		await open(a);
 		await a.click("#panelButton");
 		await a.click("#acTabTitle");
 		await a.click("#acDelete");
