@@ -56,6 +56,8 @@ async function checkLayout(browser) {
 				const full = width > height ? height - 3 * GAP - controls.height : width - 2 * GAP;
 				assert.ok(Math.abs(board.height - full) < 1, where + "the board is " + board.height + " high, not " + full);
 				assert.ok(controls.y >= board.y + board.height, where + "the controls under the board");
+				const buttons = await box("#statusButtons");
+				assert.ok(Math.abs(buttons.width - board.width) <= 1 && Math.abs(buttons.x - board.x) <= 1, where + "the buttons as wide as the board: " + buttons.width + ", " + board.width);
 				const bar = await box("#cpBar");
 				assert.ok(bar.x + bar.width <= board.x || bar.y >= board.y + board.height && you.y >= bar.y + bar.height, where + "the bar beside the board, or between it and you");
 				if (width > height) {

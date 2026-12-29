@@ -13,7 +13,8 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 - Which of the two is by the room .play-cell has (`@container play`, style.css 8), not the screen, so with the side panel open the rest is
   laid out as a screen that size would be (the user's wish). Only the panel's own overlay and the menu button's gutter go by the screen
   (`@media (max-aspect-ratio: 11/10)`; main.js has the same number).
-- The two move buttons go one above the other only where that doesn't make the board smaller: status-view.js stackButtons tries it.
+- The two move buttons go one above the other only where that doesn't make the board smaller: status-view.js fitButtons tries it.
+  Together they are always as wide as the board (the user's wish), so the helper text, when on, is in a row above them.
 - players-view.js: names (account's, or "You" / "Opponent"), only in a multiplayer or computer game, and under the computer's what its level
   does (LEVEL_INFO notes; Computer tab switch `showLevelNotes`, on by default, body.hide-level-notes). The user wants them never to scroll:
   fitNotes says them in the fullest way that fits (notes, brief, its first sentence, nothing). So #mpBadge no longer names the opponent,
