@@ -89,7 +89,7 @@ const SETTINGS_CHECKS = {
 	"potential check: every possible attacker attacks, with arrows at Captures": checkPotentialCheck,
 	"move markers: direction, knight hops, captures": checkMoveMarkers,
 	"move arrows: the last move, and the one being made": checkMoveArrow,
-	"hover: what attacks a square the king can't go to, also after checkmate": checkHoverAttacks,
+	"hover: what attacks a square the king can't go to; after checkmate, every attack round it": checkHoverAttacks,
 	"demo: the coordinates always show": checkDemoShowsCoords,
 	"demo: no Surrender between its moves": checkDemoNoSurrender,
 	"hint level: what each level shows before Submit": checkHintLevels,
@@ -907,7 +907,7 @@ async function checkPotentialCheck(ctx) {
 }
 
 // With the king picked, hovering a square it can't go to (it would be in check) shows red arrows to it from what
-// attacks it there; after checkmate the same, with nothing picked
+// attacks it there; after checkmate, all of those show without hovering, at every hint level
 async function checkHoverAttacks(ctx) {
 	const problems = [];
 	const expect = (what, ok) => { if (!ok) { problems.push(what); } };
@@ -939,12 +939,11 @@ async function checkHoverAttacks(ctx) {
 
 	g.restoreGameHistory(historyLines(ctx, await fetchText("../example_games/06_checkmate.txt")).join("\n")); // Black's king is on h8
 	expect("It should be checkmate, is at " + g.ui.state, g.ui.state == "gameOver");
-	const mate = arrows();
-	const extra = [[0, 6], [1, 6], [1, 7]].map(([r, c]) => hover(r, c).split(",").filter(a => a.endsWith(">" + r + c)).length);
-	expect("After checkmate, the squares round the king should show what attacks them: " + extra, extra.some(n => n > 0));
-	expect("... gone when the mouse leaves", arrows() == mate);
-	level("moves");
-	expect("... and not below Captures", [[0, 6], [1, 6], [1, 7]].every(([r, c]) => hover(r, c) == mate));
+	const mate = "27>16,27>17,34>07,42>06"; // (the bishop on e5 attacks g7 as well, on its way to h8)
+	expect("After checkmate, every attack round the king should show, has " + arrows(), arrows() == mate);
+	expect("... with no more when hovered, has " + hover(0, 6), hover(0, 6) == mate);
+	level("none");
+	expect("... and at every hint level, has " + arrows(), arrows() == mate);
 	return problems;
 }
 

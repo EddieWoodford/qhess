@@ -2182,7 +2182,8 @@ input.switch:focus-visible {
 /* ---------- 7.9 Move arrows ----------
    board-view.js draws line arrows in an SVG over the 64 squares: the last
    move played (.arrow-last, underneath), the attackers of a
-   king in check, or of a hovered square it can't go to (.arrow-attacks)
+   king in check, or of a hovered square it can't go to, or at
+   checkmate of every square round it (.arrow-attacks)
    and the move being made once it has a destination, dragged or
    picked (.arrow-current, on top)
    (viewBox 8 x 8, one unit a square). It sits past the board's padding and

@@ -47,7 +47,7 @@ import { createInitialState, cloneState, oppColor } from "../engine/state.js";
 import { getPotentialMoves } from "../engine/moves.js";
 import { getMoveDestinations } from "../engine/castling.js";
 import { findChecks, findPotentialKings, findPCAttackers } from "../engine/check.js";
-import { declareNotAKing as engineDeclareNotAKing, startMove, choosePCKing, addPCAttacker, applyMove, getOfferedDestinations, getAttackersIfMoved } from "../engine/game.js";
+import { declareNotAKing as engineDeclareNotAKing, startMove, choosePCKing, addPCAttacker, applyMove, getOfferedDestinations, getAttackersIfMoved, getMateAttacks } from "../engine/game.js";
 import { getHistoryLines, parseMoveText } from "../engine/notation.js";
 import { SquareView, buildBoard, setFlippedBoard, squareAt, liftPiece, moveLifted, dropLifted } from "./board-view.js";
 import { render, debugPrint } from "./render.js";
@@ -484,19 +484,11 @@ function squareLeave(event) {
 let hovered = null; // the square the mouse is over
 
 // The arrows that show why a king can't go to the square under the pointer, from each piece that would attack it
-// there: while the king is picked or dragged, or, once it is checkmate, for the losing king, without picking it.
-// At the Captures hint level only. A list of [from, to]
+// there, while the king is picked or dragged. At the Captures hint level only. A list of [from, to]
 function hoverAttacks() {
 	const to = ui.state == "dragging" ? drag?.over : hovered;
-	if (!to || ui.tour || hintLevel() != "captures") { return []; }
-	/** @type {number[]} */
-	let from = [];
-	if (game.result == "checkmate") {
-		from = findChecks(game, game.turnColor).kingCoords;
-	} else if (ui.state == "showPartialMove" || ui.state == "dragging") {
-		from = ui.start;
-	}
-	return from.length ? getAttackersIfMoved(game, from, to).map(attacker => [attacker, to]) : [];
+	if (!to || ui.tour || hintLevel() != "captures" || !["showPartialMove", "dragging"].includes(ui.state)) { return []; }
+	return getAttackersIfMoved(game, ui.start, to).map(attacker => [attacker, to]);
 }
 
 function squareClick(coords) {
@@ -1438,12 +1430,14 @@ function draw(animate = false) {
 	// The arrows: the last move played, the move being made once it has a destination, and a red one from each
 	// attacker to the king of a check, the only sign of it on the board: the check (or potential check) on the side
 	// to move until it is answered, or the potential check being declared (at every hint level). Also those to a
-	// square under the pointer that the king can't go to (hoverAttacks)
+	// square under the pointer that the king can't go to (hoverAttacks). At checkmate, those to every square round
+	// the king that it can't go to as well (at every hint level: the game is over)
 	const declared = findChecks(game, ui.state == "selectPCAttackers" ? oppColor(game.turnColor) : game.turnColor);
 	const arrows = {
 		last: ui.lastStart.length && ui.lastEnd.length ? [ui.lastStart, ui.lastEnd] : null,
 		current: ui.start.length && end.length ? [ui.start, end] : null,
-		attacks: [...declared.attackerCoords.map(from => [from, declared.kingCoords]), ...hoverAttacks()],
+		attacks: game.result == "checkmate" ? getMateAttacks(game)
+			: [...declared.attackerCoords.map(from => [from, declared.kingCoords]), ...hoverAttacks()],
 	};
 	render({
 		game: hover?.state ? collapsedInPlace(hover.state) : game,

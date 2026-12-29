@@ -4,10 +4,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createInitialState } from "../../src/engine/state.js";
-import { applyMove, getOfferedDestinations, getAttackersIfMoved } from "../../src/engine/game.js";
+import { applyMove, getOfferedDestinations, getAttackersIfMoved, getMateAttacks } from "../../src/engine/game.js";
 import { getMoveDestinations } from "../../src/engine/castling.js";
 import { coords2text } from "../../src/engine/utils.js";
-import { sq, move, moveFromLine, position } from "./helpers.js";
+import { sq, move, moveFromLine, position, exampleGame } from "./helpers.js";
 
 const LINES = [
 	"0b. <h2+ c7 h7>",
@@ -69,4 +69,17 @@ test("... also after checkmate, through the king's own square", () => {
 	assert.deepEqual(names(getAttackersIfMoved(state, sq("h8"), sq("g8"))), ["b8"]);
 	assert.deepEqual(names(getAttackersIfMoved(state, sq("h8"), sq("h7"))), ["a7"]);
 	assert.equal(state.result, "checkmate");
+});
+
+const attacks = state => getMateAttacks(state).map(squares => squares.map(coords2text).join(">")).sort();
+
+test("why it is checkmate: every attack round the king, one along each line, to its last square", () => {
+	const state = position("w", { w: { g1: "K", a7: "R", b2: "R" }, b: { h8: "K" } });
+	assert.deepEqual(attacks(state), []); // not checkmate yet
+	assert.deepEqual(applyMove(state, move("b2", "b8")), { ok: true });
+	assert.deepEqual(attacks(state), ["a7>h7", "b8>h8"]); // (not also to g7 and g8)
+
+	const example = createInitialState();
+	for (const line of exampleGame("06_checkmate.txt").lines) { applyMove(example, moveFromLine(line)); }
+	assert.deepEqual(attacks(example), ["c4>g8", "e5>h8", "h6>g7", "h6>h7"]);
 });

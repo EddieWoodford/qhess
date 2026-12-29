@@ -401,7 +401,7 @@ function isKingToGuard(state, piece) {
 
 // Why getOfferedDestinations leaves out `to` for the king on `from`: the squares of the pieces that would attack it
 // there. [] if it isn't left out (or isn't such a king, or couldn't go there anyway). Also answers for the king that
-// has been checkmated. Doesn't change the state.
+// has been checkmated (getMateAttacks). Doesn't change the state.
 /** @param {GameState} state @returns {number[][]} */
 function getAttackersIfMoved(state, from, to) {
 	const piece = state.board[from[0]][from[1]];
@@ -412,6 +412,29 @@ function getAttackersIfMoved(state, from, to) {
 	startMove(trial, from, to, { ask: () => false });
 	const { kingCoords, attackerCoords } = findChecks(trial, piece.color);
 	return isequal(kingCoords, to) ? attackerCoords : [];
+}
+
+// Why it is checkmate: every attack on the king and on the squares it could otherwise go to, as a list of [from, to].
+// An attacker's squares in one direction (along a rook's or bishop's line) are one attack, to the furthest of them.
+// [] if it isn't checkmate. Doesn't change the state.
+/** @param {GameState} state @returns {number[][][]} */
+function getMateAttacks(state) {
+	if (state.result != "checkmate") { return []; }
+	const { kingCoords, attackerCoords } = findChecks(state, state.turnColor);
+	const attacks = attackerCoords.map(from => [from, kingCoords]);
+	for (const to of getMoveDestinations(state, kingCoords)) {
+		attacks.push(...getAttackersIfMoved(state, kingCoords, to).map(from => [from, to]));
+	}
+	/** @type {Map<string, number[][]>} */
+	const furthest = new Map(); // by attacker and direction
+	const distance = (/** @type {number[][]} */ [from, to]) => Math.hypot(to[0] - from[0], to[1] - from[1]);
+	for (const attack of attacks) {
+		const [from, to] = attack;
+		const key = from + ">" + Math.atan2(to[0] - from[0], to[1] - from[1]);
+		const other = furthest.get(key);
+		if (!other || distance(attack) > distance(other)) { furthest.set(key, attack); }
+	}
+	return [...furthest.values()];
 }
 
 // Does the side to move have any move that doesn't leave it in check?
@@ -535,4 +558,4 @@ function playTurn(state, move, choices) {
 	return { ok: true };
 }
 
-export { refreshChecks, declareNotAKing, startMove, choosePCKing, addPCAttacker, pcMoveText, endTurn, applyMove, getOfferedDestinations, getAttackersIfMoved, hasLegalTurn, gameResult };
+export { refreshChecks, declareNotAKing, startMove, choosePCKing, addPCAttacker, pcMoveText, endTurn, applyMove, getOfferedDestinations, getAttackersIfMoved, getMateAttacks, hasLegalTurn, gameResult };

@@ -106,9 +106,12 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   the king in check are still offered, and shown as invalidMoveIntoCheck. The engine and search still use castling.js
   getMoveDestinations (unfiltered, faster). tests/node/offered-destinations.test.js, with the user's game.
 - Hovering such a square with the king picked or dragged adds red arrows to it from what
-  attacks it there: controller hoverAttacks -> game.js getAttackersIfMoved, into `arrows.attacks`. After checkmate the
-  same for the losing king, with nothing picked, and in replay / review at the final position.
+  attacks it there: controller hoverAttacks -> game.js getAttackersIfMoved, into `arrows.attacks`.
   Mouse only (touch: by dragging). tests/test.html "hover: ...".
+- At checkmate (2026-12-29, the user is trying it out; it replaced hovering there) every attack round the losing king
+  always shows, at every hint level, and in replay / review / the demo at the final position: game.js getMateAttacks,
+  the check and getAttackersIfMoved for each of the king's squares. One arrow per attacker and direction, to the
+  furthest square, so a rook's or bishop's line has one head.
 
 ## Rule change: a known king is never beside a possible king (2026-12-27)
 - The user's rules: K never beside K; two possible kings may be side by side; a known king never beside a possible one.
