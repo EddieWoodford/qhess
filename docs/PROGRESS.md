@@ -109,8 +109,8 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   attacks it there: controller hoverAttacks -> game.js getAttackersIfMoved, into `arrows.attacks`.
   Mouse only (touch: by dragging). tests/test.html "hover: ...".
 - At checkmate (2026-12-29, the user is trying it out; it replaced hovering there) every attack round the losing king
-  always shows, at the Captures hint level only (below it just the check), and in replay / review at the final position,
-  with all the arrows opaque (`.move-arrow.opaque`, style.css 7.9: see-through reds looked different over each square): game.js getMateAttacks,
+  always shows, at the Captures hint level only (below it just the check), and in replay / review at the final position
+  (making the arrows opaque there was tried, and undone by the user): game.js getMateAttacks,
   the check and getAttackersIfMoved for each of the king's squares. One arrow per attacker and direction, to the
   furthest square, so a rook's or bishop's line has one head.
 
