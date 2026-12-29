@@ -76,14 +76,13 @@ async function checkLayout(browser) {
 	}
 }
 
-// In the page: each level by the board, with the longest usual text in the controls, the panel closed and open
+// In the page: each level by the board, the panel closed and open
 async function everyLevel() {
 	const from = (/** @type {string} */ file) => import(new URL("src/client/" + file, document.baseURI).href);
 	const { drawPlayers } = await from("players-view.js");
 	const { LEVEL_INFO } = await from("level-info.js");
 	const el = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
-	el("cpSearch").hidden = el("cpBar").hidden = false;
-	el("cpSearch").textContent = "Computer: looked 5 moves ahead in 3.2 s (and on your turn). The position is +1.2 pawns for you.";
+	el("cpBar").hidden = false;
 	const said = [];
 	for (const open of [false, true]) {
 		document.body.classList.toggle("panel-open", open);

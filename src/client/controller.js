@@ -65,7 +65,7 @@ import { startNewGame, saveGame, savedId, reviewLog, readGames } from "./game-lo
  * @typedef {"move0" | "clear" | "highlightPotentialMoves" | "showPartialMove" | "dragging" | "showCompleteMove"
  *   | "invalidMoveIntoCheck" | "selectPCKing" | "selectPCAttackers" | "gameOver"
  *   | "waitJoin" | "waitOpponent" | "sendingMove" | "multiplayerOver" | "waitComputer"} UiState
- * @typedef {{ depth: number, rating: number, ms: number, pondered: boolean, book: boolean }} SearchFigures
+ * @typedef {{ rating: number }} SearchFigures
  * @typedef {{ color: "w" | "b", level: string, search?: SearchFigures }} ComputerView
  * @typedef {ReturnType<SocketSession["info"]> & { message: string }} MultiplayerView
  * @typedef {{ startedAt: number, resumed: boolean, log: ReturnType<typeof reviewLog> }} ReviewView
@@ -1282,7 +1282,7 @@ function computerEvent(s, event) {
 	}
 	// Its move (already adopted by the session's onChange) slides into place
 	if (ui.computer && event.move.from) { // (not its pass on move 0)
-		ui.computer.search = { depth: event.depth, rating: event.rating, ms: event.ms, pondered: event.pondered, book: event.book };
+		ui.computer.search = { rating: event.rating };
 	}
 	ui.record = parseRecord(game.history);
 	beforeLastPly = null;

@@ -256,8 +256,6 @@
                 <!-- STATUS BAR: whose turn it is, what to do next, and the buttons for it
                      (src/client/status-view.js) -->
                 <div class="status-bar">
-                    <!-- against the computer only: what the search for its last move found (src/client/computer-view.js) -->
-                    <div class="cp-search" id="cpSearch" hidden></div>
                     <div class="status-text">
                         <!-- multiplayer only: the game code, your colour and the connections -->
                         <div class="mp-badge" id="mpBadge" hidden></div>
@@ -404,8 +402,7 @@
                         <label class="setting">
                             <span class="setting-text">
                                 <span class="setting-name">Show the computer's rating</span>
-                                <span class="setting-note">By the board: a bar showing who is ahead, and what the
-                                    computer found for its last move.</span>
+                                <span class="setting-note">By the board: a bar showing who is ahead.</span>
                             </span>
                             <input class="switch" id="settingShowRating" type="checkbox" role="switch">
                         </label>

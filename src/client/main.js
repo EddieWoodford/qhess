@@ -50,7 +50,7 @@ setupSettings({
 	showHelper: on => document.body.classList.toggle("hide-helper", !on),
 	// Against the computer: what its level does, under its name (players-view.js; style.css 6.0)
 	showLevelNotes: on => setLevelNotesShown(on),
-	// ... and the bar and text by the board (computer-view.js; style.css 6.1)
+	// ... and the bar by the board (computer-view.js; style.css 7.1)
 	showRating: on => document.body.classList.toggle("hide-rating", !on),
 	// The page around the board light or dark, the board light or dark, its colour, and how the pieces are drawn (themes.js)
 	page: setTheme("page"),

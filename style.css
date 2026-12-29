@@ -527,23 +527,6 @@ body:not(.hide-rating) .play-area:has(.cp-bar:not([hidden])) {
     line-height: 1.3;
 }
 
-/* Against the computer: what its last search found, in a row of its own above
-   the text and buttons (computer-view.js). The Computer tab's switch turns it
-   off, with the bar beside the board (7.1). */
-.hide-rating :is(.cp-search, .cp-bar) {
-    display: none;
-}
-
-.cp-search {
-    flex: 1 0 100%;
-    min-width: 0;
-    min-height: 1.3em;   /* room for its line (two on tall screens, 8), as .prompt */
-    font-size: 0.85em;
-    line-height: 1.3;
-    text-align: left;
-    color: var(--text-muted);
-}
-
 .prompt {
     min-height: 2.6em;   /* room for 2 lines, so the bar doesn't change height as the wording changes */
     font-size: 0.95em;
@@ -1545,6 +1528,7 @@ input.switch:focus-visible {
     background-color: #222;
 }
 
+.hide-rating .cp-bar,
 .cp-bar[hidden] {
     display: none;
 }
@@ -2314,9 +2298,6 @@ input.switch:focus-visible {
         inset: 0 auto 0 calc(50% - 1px);
         width: 2px;
         height: auto;
-    }
-    .cp-search {
-        min-height: 2.6em;
     }
 }
 

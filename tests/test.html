@@ -1226,16 +1226,12 @@ async function checkComputerGame(ctx) {
 	await yourTurn("the computer's answer");
 	expect("The computer should have answered: " + g().ui.record.join(" / "), g().ui.record.length == 3);
 	expect("Its move should be the last move shown", g().ui.lastStart.length == 2 && g().ui.lastEnd.length == 2);
-	const figures = doc().getElementById("cpSearch").textContent;
-	expect("Under the board it should say what its search found, says '" + figures + "'",
-		doc().getElementById("cpSearch").offsetHeight > 0 && /looked \d+ moves? ahead in \d+\.\d s/.test(figures) && /The position is|checkmate/.test(figures));
-
 	const bar = doc().getElementById("cpBar");
 	expect("The bar under the board should show who is ahead, shows '" + bar.title + "' " + bar.style.getPropertyValue("--white-share"),
 		bar.offsetHeight > 0 && /^(About even|(White|Black) (is ahead|can))/.test(bar.title) && parseFloat(bar.style.getPropertyValue("--white-share")) > 0);
 
 	click("settingShowRating");
-	expect("Switched off, the bar and text should go", bar.offsetHeight + doc().getElementById("cpSearch").offsetHeight == 0);
+	expect("Switched off, the bar should go", bar.offsetHeight == 0);
 	click("settingShowRating");
 	expect("Switched on again, the bar should show", doc().getElementById("cpBar").offsetHeight > 0);
 
@@ -1259,13 +1255,10 @@ async function checkComputerGame(ctx) {
 	click("cpPlay");
 	expect("As Black, the board should be flipped", doc().querySelector(".flipped") !== null);
 	expect("As Black, you play move 0: at " + g().ui.state, g().ui.state == "move0");
-	expect("A new game shouldn't show the last game's search: '" + doc().getElementById("cpSearch").textContent + "'",
-		doc().getElementById("cpSearch").textContent == "");
 	click("sideButton2"); // Pass to white
 	await yourTurn("the computer's White move 1");
 	expect("The computer should have played White's move 1: " + g().ui.record.join(" / "), g().ui.record.length == 2);
-	expect("It should have been at random: '" + doc().getElementById("cpSearch").textContent + "'",
-		g().ui.computer?.level == "random" && /played a random move\. The position is/.test(doc().getElementById("cpSearch").textContent));
+	expect("It should have been at random: " + g().ui.computer?.level, g().ui.computer?.level == "random");
 
 	click("cpLeave");
 	click("choiceYes");
