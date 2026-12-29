@@ -941,7 +941,9 @@ async function checkHoverAttacks(ctx) {
 	g.restoreGameHistory(["0b. <h2+ c7 h7>", "1w. [h2](KQBNRP)d2xd7(QR)<e7+ d7 e2>", "1b. [e7](KQBNRP)f8e6(N)",
 		"2w. (KQBNRP)a2a3(KQRP)", "2b. (KQBNRP)g8h6(N)", "3w. (KQBNRP)b2b3(KQRP)", "3b. (KQBRP)g7g6(KQRP)",
 		"4w. (QR)d7d6(QR)", "4b. (KQBRP)e8g8(K) O-O", "5w. (KQBNRP)a1g7(QB)+"].join("\n"));
+	const layers = () => [...doc.querySelectorAll("#board .move-arrow > g")].map(g => g.getAttribute("class").replace("arrow-", "")).join();
 	const check = arrows();
+	expect("A check's arrows should be over the last move's, order is " + layers(), layers() == "last,attacks,current");
 	expect("The check from g7 should show, has " + check, check == "16>06");
 	expect("With no piece picked, h8 should show no more, has " + hover(0, 7), hover(0, 7) == check);
 	g.showPartialMove([0, 6]);
@@ -963,11 +965,14 @@ async function checkHoverAttacks(ctx) {
 	const mate = "27>16,27>17,34>07,42>06"; // (the bishop on e5 attacks g7 as well, on its way to h8)
 	expect("After checkmate, every attack round the king should show, has " + arrows(), arrows() == mate);
 	expect("... with no more when hovered, has " + hover(0, 6), hover(0, 6) == mate);
+	expect("... under the other arrows, order is " + layers(), layers() == "attacks,last,current");
 	const ringed = () => [...doc.querySelectorAll("#board .destinationCapture")].map(b => b.id.replace("square", "")).sort().join();
 	expect("... and the attacked squares ringed as captures, has " + ringed(), ringed() == "06,07,16,17");
 	level("moves");
 	expect("... and below Captures just the check, has " + arrows(), arrows() == "34>07");
 	expect("... with no squares ringed, has " + ringed(), ringed() == "");
+	g.restoreGameHistory("");
+	expect("In a new game the order is back, is " + layers(), layers() == "last,attacks,current");
 	return problems;
 }
 

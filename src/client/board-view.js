@@ -225,11 +225,11 @@ function squareAt(x, y) {
 // the move being made (over).
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-const ARROWS = ["last", "attacks", "current"]; // bottom to top
+const ARROWS = ["last", "attacks", "current"]; // bottom to top (at checkmate the attacks go under the others)
 
 // arrows: { last, current }, each [[r, c], [r, c]], or null for no arrow; attacks: a list of them (the potential
-// check being declared: each attacker to the king), redrawn each time
-function drawArrows(arrows) {
+// check being declared: each attacker to the king), redrawn each time. attacksUnder: draw those under the others
+function drawArrows(arrows, attacksUnder) {
 	let svg = dom.board.querySelector(".move-arrow");
 	if (!svg) {
 		svg = document.createElementNS(SVG_NS, "svg");
@@ -245,7 +245,13 @@ function drawArrows(arrows) {
 		dom.board.append(svg);
 	}
 	const look = arrowLook(svg);
-	/** @type {Element} */ (svg.querySelector(".arrow-attacks")).replaceChildren(...(arrows?.attacks ?? []).flatMap(([from, to]) => {
+	const attacks = /** @type {Element} */ (svg.querySelector(".arrow-attacks"));
+	if (attacksUnder) {
+		svg.prepend(attacks);
+	} else {
+		svg.querySelector(".arrow-last")?.after(attacks);
+	}
+	attacks.replaceChildren(...(arrows?.attacks ?? []).flatMap(([from, to]) => {
 		const parts = arrowParts();
 		for (const path of parts) { path.setAttribute("d", arrowPath(from, to, true, look)); }
 		return parts;
@@ -404,7 +410,7 @@ function drawBoard(view) {
 		}
 	}
 
-	drawArrows(view.arrows);
+	drawArrows(view.arrows, game.result == "checkmate");
 	runAnimations(plan);
 }
 
