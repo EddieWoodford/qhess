@@ -1431,12 +1431,14 @@ function draw(animate = false) {
 	// attacker to the king of a check, the only sign of it on the board: the check (or potential check) on the side
 	// to move until it is answered, or the potential check being declared (at every hint level). Also those to a
 	// square under the pointer that the king can't go to (hoverAttacks). At checkmate, those to every square round
-	// the king that it can't go to as well (at every hint level: the game is over)
+	// the king that it can't go to as well (at the Captures hint level only), and all the arrows are opaque
 	const declared = findChecks(game, ui.state == "selectPCAttackers" ? oppColor(game.turnColor) : game.turnColor);
+	const showMate = game.result == "checkmate" && hintLevel() == "captures";
 	const arrows = {
 		last: ui.lastStart.length && ui.lastEnd.length ? [ui.lastStart, ui.lastEnd] : null,
 		current: ui.start.length && end.length ? [ui.start, end] : null,
-		attacks: game.result == "checkmate" ? getMateAttacks(game)
+		opaque: showMate,
+		attacks: showMate ? getMateAttacks(game)
 			: [...declared.attackerCoords.map(from => [from, declared.kingCoords]), ...hoverAttacks()],
 	};
 	render({

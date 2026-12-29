@@ -228,7 +228,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const ARROWS = ["last", "attacks", "current"]; // bottom to top
 
 // arrows: { last, current }, each [[r, c], [r, c]], or null for no arrow; attacks: a list of them (the potential
-// check being declared: each attacker to the king), redrawn each time
+// check being declared: each attacker to the king), redrawn each time; opaque: none of them see-through
 function drawArrows(arrows) {
 	let svg = dom.board.querySelector(".move-arrow");
 	if (!svg) {
@@ -244,6 +244,7 @@ function drawArrows(arrows) {
 		}
 		dom.board.append(svg);
 	}
+	svg.classList.toggle("opaque", arrows?.opaque ?? false);
 	const look = arrowLook(svg);
 	/** @type {Element} */ (svg.querySelector(".arrow-attacks")).replaceChildren(...(arrows?.attacks ?? []).flatMap(([from, to]) => {
 		const parts = arrowParts();

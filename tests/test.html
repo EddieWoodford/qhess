@@ -907,7 +907,7 @@ async function checkPotentialCheck(ctx) {
 }
 
 // With the king picked, hovering a square it can't go to (it would be in check) shows red arrows to it from what
-// attacks it there; after checkmate, all of those show without hovering, at every hint level
+// attacks it there; after checkmate, all of those show without hovering, opaque (at Captures only)
 async function checkHoverAttacks(ctx) {
 	const problems = [];
 	const expect = (what, ok) => { if (!ok) { problems.push(what); } };
@@ -942,8 +942,10 @@ async function checkHoverAttacks(ctx) {
 	const mate = "27>16,27>17,34>07,42>06"; // (the bishop on e5 attacks g7 as well, on its way to h8)
 	expect("After checkmate, every attack round the king should show, has " + arrows(), arrows() == mate);
 	expect("... with no more when hovered, has " + hover(0, 6), hover(0, 6) == mate);
-	level("none");
-	expect("... and at every hint level, has " + arrows(), arrows() == mate);
+	const opacity = () => ctx.win.getComputedStyle(doc.querySelector("#board .arrow-attacks")).opacity;
+	expect("... opaque, is " + opacity(), opacity() == "1");
+	level("moves");
+	expect("... and below Captures just the check, see-through, has " + arrows() + ", " + opacity(), arrows() == "34>07" && opacity() != "1");
 	return problems;
 }
 

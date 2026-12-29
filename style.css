@@ -2194,6 +2194,12 @@ input.switch:focus-visible {
     position: relative;
 }
 
+/* At checkmate, with all the attacks round the king: see-through, the same red
+   would look different over each square (over arrows.css's opacity) */
+.move-arrow.opaque > g {
+    opacity: 1;
+}
+
 .move-arrow {
     position: absolute;
     left: calc(0.5em + var(--coord-strip) * 3em);
