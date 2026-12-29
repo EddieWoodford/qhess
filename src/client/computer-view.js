@@ -7,8 +7,7 @@
 // The buttons are wired up in main.js. And while playing it, #cpBar, beside the board: who is ahead (whiteLead).
 
 import { dom } from "./dom.js";
-import { MATE } from "../engine/ai/search.js";
-import { evaluate } from "../engine/ai/evaluate.js";
+import { positionLead, isMate, whiteShare } from "./strength.js";
 import { LEVEL_INFO, levelName } from "./level-info.js";
 
 const COLOR_NAMES = { w: "White", b: "Black" };
@@ -49,11 +48,8 @@ function drawComputer(view) {
 	const live = view.replayNumber == -1 && !view.game.result;
 	els.leave.textContent = cp.over ? "New game" : "Stop playing the computer";
 	const lead = whiteLead(view, live);
-	const sure = Math.abs(lead) >= MATE - 1000;
-	// The bar's white share: half when even, 68% when White is 3 pawns ahead, and all of it only for a mate
-	const share = sure ? (lead > 0 ? 100 : 0) : Math.min(97, Math.max(3, 100 / (1 + Math.exp(-lead / 400))));
-	els.bar.style.setProperty("--white-share", share.toFixed(1) + "%");
-	const ahead = (lead > 0 ? "White" : "Black") + (view.game.result ? " has won" : sure ? " can checkmate"
+	els.bar.style.setProperty("--white-share", whiteShare(lead).toFixed(1) + "%");
+	const ahead = (lead > 0 ? "White" : "Black") + (view.game.result ? " has won" : isMate(lead) ? " can checkmate"
 		: " is ahead by " + (Math.abs(lead) / 100).toFixed(1) + " pawns");
 	els.bar.title = Math.abs(lead) < 50 ? "About even" : ahead;
 	els.bar.setAttribute("aria-label", els.bar.title);
@@ -65,15 +61,10 @@ function drawComputer(view) {
 // evaluation of the position, before the move being made.
 function whiteLead(view, live) {
 	const { game, computer: cp } = view;
-	if (game.result) {
-		return game.result == "stalemate" ? 0 : game.turnColor == "w" ? -MATE : MATE; // (the side to move lost)
-	}
 	if (live && cp.search) {
 		return cp.color == "b" ? cp.search.rating : -cp.search.rating; // (cp.color: yours; the rating: for the computer)
 	}
-	const state = live ? view.before ?? game : game;
-	const score = evaluate(state, true); // (Expert's scoring, whatever the level)
-	return state.turnColor == "w" ? score : -score;
+	return positionLead(live ? view.before ?? game : game);
 }
 
 export { drawComputer, drawLevelChoice, chosenLevel, COLOR_NAMES };

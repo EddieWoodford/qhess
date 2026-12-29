@@ -110,7 +110,7 @@
 
     /* ---- Sizing ---- */
     --ui-font: clamp(0.875rem, 2dvmin, 1.25rem);  /* base size of all text outside the board */
-    --panel-width: clamp(18rem, 42dvmin, 28rem);  /* side panel width beside the board */
+    --panel-width: clamp(21.6rem, 50dvmin, 33.6rem);  /* side panel width beside the board */
     --panel-slide: 0.25s ease;                    /* how the side panel opens and closes */
     --coords-slide: 0.25s ease-in-out;            /* how the board's coordinates strip widens and narrows (7.4) */
     --side-width: calc(6.2 * var(--ui-font));     /* the least width beside the board, for the players */
@@ -803,8 +803,11 @@ input:checked + .tabTitle {
 
 /* ---------- 6.4 History tab ----------
    The buttons are styled in 6.1. */
-.movehistory {
+.history-box {
     flex: 1 1 0;         /* takes the panel's spare height */
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr) auto;  /* the lines, and the chart */
+    align-content: start;
     min-height: 4em;
     border: 1px solid var(--border-subtle);
     overflow: auto;      /* the one place on the page that scrolls */
@@ -822,8 +825,11 @@ input:checked + .tabTitle {
     gap: var(--gap);
 }
 
-/* A line can be clicked to show the position after it (history-view.js) */
+/* A line can be clicked to show the position after it (history-view.js).
+   Equally tall, whatever is in them, as the chart's rows are. */
 .historyLine {
+    height: 1.35em;
+    line-height: 1.35;
     cursor: pointer;
 }
 
@@ -837,6 +843,49 @@ input:checked + .tabTitle {
 .historyLine.replayLine {
     background-color: var(--bg-replay-line);
     color: var(--text-replay-line);
+}
+
+/* Who was ahead after each ply (history-view.js): as tall as the lines, and
+   scrolling with them, but it stays at the right when a long line is scrolled
+   sideways. White's share is from the left, in the bar's colours (7.1), and
+   the grey line marks even. */
+.strength-chart {
+    position: sticky;
+    right: 0;
+    width: 4.5em;
+    margin-left: 0.5em;
+    background-color: #222;
+    box-shadow: 0 0 0 1px var(--border-main);
+}
+
+.hide-rating .strength-chart,
+.strength-chart[hidden] {
+    display: none;
+}
+
+.strength-area {
+    position: absolute;
+    inset: 0;
+    background-color: #f4f4f4;
+}
+
+.strength-chart::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 calc(50% - 0.5px);
+    width: 1px;
+    background-color: #888;
+}
+
+/* The position being shown */
+.strength-line {
+    position: absolute;
+    z-index: 1;
+    inset: 0 0 auto;
+    height: 2px;
+    margin-top: -1px;
+    background-color: var(--accent);
+    transition: top 0.15s ease;
 }
 
 /* The choice dialog (en passant / promotion): narrower than the other modals */

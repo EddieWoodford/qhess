@@ -28,6 +28,10 @@ const dom = {
 
 	// History tab
 	history: $("movehistory"),
+	historyBox: $("historyBox"), // what scrolls: the record, and the chart beside it
+	strengthChart: $("strengthChart"),
+	strengthArea: $("strengthArea"),
+	strengthLine: $("strengthLine"),
 	stepButtons: { back2: $("back2"), back1: $("back1"), forward1: $("forward1"), forward2: $("forward2") },
 	historyButtons: /** @type {HTMLElement[]} */ ([...document.querySelectorAll("#gameMetaTab .historyButton")]),
 	// the history buttons that would change the game: hidden in a multiplayer game

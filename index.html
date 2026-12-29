@@ -333,8 +333,18 @@
                             <button class="stepHistoryButton" id="forward2"
                                     title="End: the position after the newest move">&gt;&gt;</button>
                         </div>
-                        <!-- one line per ply: drawn by src/client/history-view.js -->
-                        <div class="movehistory" id="movehistory"></div>
+                        <!-- one line per ply, and beside them, scrolling with them, the chart of who was ahead after
+                             each (White's share from the left), with a line at the position shown: drawn by
+                             src/client/history-view.js -->
+                        <div class="history-box" id="historyBox">
+                            <div id="movehistory"></div>
+                            <div class="strength-chart" id="strengthChart" role="img" hidden
+                                 aria-label="Chart of who was ahead after each move"
+                                 title="Who was ahead after each move: the further right the white goes, the better for White">
+                                <div class="strength-area" id="strengthArea"></div>
+                                <div class="strength-line" id="strengthLine"></div>
+                            </div>
+                        </div>
                         <!-- each side's captured pieces: drawn by src/client/panels-view.js -->
                         <div class="captured-pieces">
                             <div class="column" id="whitecaptured"><strong>White Captured</strong></div>
@@ -403,7 +413,7 @@
                         <label class="setting">
                             <span class="setting-text">
                                 <span class="setting-name">Show the computer's rating</span>
-                                <span class="setting-note">By the board: a bar showing who is ahead.</span>
+                                <span class="setting-note">A bar by the board, and a chart by the move history, showing who is ahead.</span>
                             </span>
                             <input class="switch" id="settingShowRating" type="checkbox" role="switch">
                         </label>

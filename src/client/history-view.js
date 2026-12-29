@@ -1,10 +1,11 @@
 "use strict";
 
-// The History tab: the game record (one line per ply), the replay step buttons (<< < > >>) and the history
+// The History tab: the game record (one line per ply) with the chart of who was ahead beside it, the replay step buttons (<< < > >>) and the history
 // buttons (Reset, Export, Import). Clicking a line shows the position after that ply (main.js, controller.js jumpToPly).
 
 import { dom, setVisible } from "./dom.js";
 import { moveShown } from "./join-link.js";
+import { recordShares } from "./strength.js";
 
 // view: see render.js
 function drawHistory(view) {
@@ -34,12 +35,13 @@ function drawHistory(view) {
 // .replayLine and scrolled into view; otherwise the box follows the newest move.
 let recordShown = null;
 function drawRecord(record, replayNumber) {
-	const box = dom.history;
+	const lines = dom.history.children;
+	const box = dom.historyBox;
 	// Only rebuild when the record has changed (controller.js makes a new array each time), so redrawing for
 	// other reasons (hovering a square, say) leaves the box where the player scrolled it
 	const changed = record !== recordShown;
 	if (changed) {
-		box.replaceChildren(...record.map((line, i) => {
+		dom.history.replaceChildren(...record.map((line, i) => {
 			const el = document.createElement("div");
 			el.className = "historyLine";
 			el.textContent = line;
@@ -47,18 +49,37 @@ function drawRecord(record, replayNumber) {
 			el.title = "Show the position after this move";
 			return el;
 		}));
+		drawChart(record);
 		recordShown = record;
 	}
 
 	// replayNumber 0.5 is after the first ply (line 0), 1 after the second, ...
 	const current = replayNumber > -1 ? replayNumber*2 - 1 : -1;
-	[...box.children].forEach((el, i) => el.classList.toggle("replayLine", i == current));
+	[...lines].forEach((el, i) => el.classList.toggle("replayLine", i == current));
 
-	if (current > -1 && box.children[current]) {
-		scrollIntoBox(box, box.children[current]);
+	// The chart's line goes across the middle of that ply's row; outside replay, the newest one's
+	const row = current > -1 ? current : record.length - 1;
+	dom.strengthLine.style.top = rowMiddle(row, record.length);
+
+	if (current > -1 && lines[current]) {
+		scrollIntoBox(box, lines[current]);
 	} else if (changed) {
 		box.scrollTop = box.scrollHeight;
 	}
+}
+
+// How far down the chart the middle of row i of n is. The chart is as tall as the lines together, which are all
+// equally tall (style.css 6.4), so it always lines up with them.
+const rowMiddle = (i, n) => (100 * (i + 0.5) / n).toFixed(3) + "%";
+
+// The chart beside the record: White's share after each ply, from the left, as on the bar beside the board
+function drawChart(record) {
+	dom.strengthChart.hidden = record.length == 0;
+	if (record.length == 0) { return; }
+	const shares = recordShares(record).map(share => share.toFixed(1) + "%");
+	const points = shares.map((share, i) => share + " " + rowMiddle(i, shares.length));
+	// (level above the first row's middle, and below the last's)
+	dom.strengthArea.style.clipPath = "polygon(" + ["0 0", shares[0] + " 0", ...points, shares.at(-1) + " 100%", "0 100%"].join(", ") + ")";
 }
 
 // Scroll box (a scrolling element) just enough that el, inside it, is fully visible.

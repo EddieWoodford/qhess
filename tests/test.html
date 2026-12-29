@@ -97,6 +97,7 @@ const SETTINGS_CHECKS = {
 	"computer: plays its side, steps back to your turn, resumes, reloads, stops": checkComputerGame,
 	"every game is saved, and can be reviewed": checkSavedGames,
 	"settings: page, the board's shade and colour, and pieces pick the theme, and are remembered": checkThemeSettings,
+	"history chart: lines up with the moves, and its line follows the position shown": checkStrengthChart,
 	"side panel: the close button shows on every tab, and closes it": checkPanelClose,
 };
 
@@ -1180,6 +1181,48 @@ async function checkThemeSettings() {
 	same("Only the page chosen, after a reload", win, other + "-" + device + "-brown-distinct");
 	win.document.getElementById("settingsReset").click();
 	same("Reset", win, device + "-" + device + "-brown-distinct");
+	return problems;
+}
+
+// The chart beside the move history: its rows are the lines', wherever the box is scrolled to
+async function checkStrengthChart(ctx) {
+	const problems = [];
+	const expect = (what, ok) => { if (!ok) { problems.push(what); } };
+	const { win, game: g } = ctx;
+	const doc = win.document;
+	const el = id => doc.getElementById(id);
+	const near = (a, b) => Math.abs(a - b) < 1;
+	doc.body.classList.add("panel-open");
+	el("tabHistory").checked = true;
+	el("strengthLine").style.transition = "none";
+	const points = () => el("strengthArea").style.clipPath.match(/[\d.]+(%|px)? [\d.]+%/g).map(p => p.split(" ").map(parseFloat));
+	// The chart is as tall as the lines, with a point and its line at the middle of theirs
+	const checkRows = (when, shown) => {
+		const chart = el("strengthChart").getBoundingClientRect();
+		const rows = [...el("movehistory").children].map(row => row.getBoundingClientRect());
+		expect(when + ": the chart should be as tall as the lines", near(chart.top, rows[0].top) && near(chart.bottom, rows.at(-1).bottom));
+		const middles = points().slice(-rows.length - 2, -2).map(([, y]) => chart.top + chart.height * y / 100);
+		expect(when + ": each point should be at the middle of its line",
+			middles.length == rows.length && rows.every((row, i) => near(middles[i], (row.top + row.bottom) / 2)));
+		const line = el("strengthLine").getBoundingClientRect();
+		expect(when + ": the chart's line should be at ply " + shown, near((line.top + line.bottom) / 2, (rows[shown].top + rows[shown].bottom) / 2));
+	};
+	const mate = historyLines(ctx, await fetchText("../example_games/06_checkmate.txt"));
+	g.restoreGameHistory(mate.join("\n"));
+	const last = mate.length - 1;
+	checkRows("At the end", last);
+	const share = points().at(-3)[0];
+	expect("At checkmate the chart should be all the winner's, is " + share, share == (g.game.turnColor == "w" ? 0 : 100));
+	el("historyBox").scrollTop = 50;
+	checkRows("Scrolled", last);
+	el("back1").click();
+	checkRows("A move back", last - 1);
+	el("back2").click();
+	checkRows("At the start", 0);
+	el("forward1").click();
+	checkRows("A move on", 1);
+	g.restoreGameHistory("");
+	expect("A new game should have no chart", win.getComputedStyle(el("strengthChart")).display == "none");
 	return problems;
 }
 

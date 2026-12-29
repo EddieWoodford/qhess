@@ -5,6 +5,13 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## Chart of who was ahead, by the move history (2026-12-30)
+- History tab: #strengthChart beside the lines, both inside #historyBox (what scrolls), so they always line up; the lines are all
+  equally tall (style.css 6.4). White's share from the left (clip-path polygon), a line at the ply shown. history-view.js drawChart.
+- strength.js: the share, for the bar and the chart. The chart is always the quick `evaluate` of each position (recordShares, which only
+  plays the new plies), so against the computer its end can differ from the live bar (the search's rating). In every kind of game;
+  the Computer tab's switch (showRating) hides it with the bar. --panel-width is 20% wider for it.
+
 ## Feedback: board size, hover, the levels' texts (2026-12-30)
 - The board is always in the middle of its room, and of the screen (.container's padding is the same on both sides), and grows smoothly
   with the window (tests/browser/layout.js checkWidths): equal columns beside it, at least --side-width. With nobody named, the
