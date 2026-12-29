@@ -36,6 +36,7 @@ const dom = {
 	historyButtons: /** @type {HTMLElement[]} */ ([...document.querySelectorAll("#gameMetaTab .historyButton")]),
 	// the history buttons that would change the game: hidden in a multiplayer game
 	localOnlyButtons: ["reset", "importButton"].map($),
+	finalSwitch: $("finalSwitch"), // in the place of the others beside Share, while stepping through the history
 	exportButton: $("exportButton"),
 	linkButton: /** @type {HTMLButtonElement} */ ($("linkButton")),
 	importText: /** @type {HTMLTextAreaElement} */ ($("importText")), // the Edit / Import dialog's text box
@@ -129,6 +130,7 @@ const dom = {
 	settings: {
 		blackView: /** @type {HTMLInputElement} */ ($("settingBlackView")),
 		potentialCheck: /** @type {HTMLInputElement} */ ($("settingPotentialCheck")),
+		showFinal: $("settingShowFinal"), // (in the History tab)
 		showCoords: $("settingShowCoords"),
 		showRating: $("settingShowRating"), // (in the Computer tab)
 		showLevelNotes: $("settingShowLevelNotes"), // (there too)

@@ -825,6 +825,27 @@ input:checked + .tabTitle {
     gap: var(--gap);
 }
 
+/* Stepping through the history: a switch in the place of the buttons before
+   Share, which stays where it was, the last of four equal columns */
+.history-buttons:has(.final-switch:not([hidden])) {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+}
+
+.final-switch {
+    grid-column: span 3;
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    min-height: var(--button-height);
+    text-align: left;
+    cursor: pointer;
+}
+
+.final-switch[hidden] {
+    display: none;
+}
+
 /* A line can be clicked to show the position after it (history-view.js).
    Equally tall, whatever is in them, as the chart's rows are. */
 .historyLine {
@@ -1971,6 +1992,24 @@ input.switch:focus-visible {
 .glyph-lost {
     opacity: 0.3;
     filter: grayscale(1);
+}
+
+/* A type the piece still has at the end of the game (Show final collapse, while
+   stepping through the history): circled, until the piece collapses */
+.glyph-final {
+    position: relative;
+}
+
+.glyph-final::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    box-sizing: border-box;
+    width: 100%;
+    aspect-ratio: 1;
+    border: max(1.5px, 0.08em) solid var(--piece-selectedStart-col);
+    border-radius: 50%;
 }
 
 /* A light board: the white pieces' outline symbols are

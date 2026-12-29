@@ -44,6 +44,8 @@ setupSettings({
 	blackView: on => setFlippedBoard(on).then(() => tour.refresh()),
 	potentialCheck: on => game.setPotentialCheckRule(on),
 	hintLevel: level => game.setHintLevel(level),
+	// Stepping through the history: circle each piece's types at the end of the game
+	showFinal: on => game.setShowFinal(on),
 	// The file letters and rank numbers around the board (style.css 7.4)
 	showCoords: on => setCoordsShown(on),
 	// The prompt by the buttons (status-view.js; style.css 6.1)

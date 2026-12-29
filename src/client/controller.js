@@ -122,6 +122,8 @@ const ui = {
 	// multiplayer game plays at its creator's level instead, and the demo at "captures" (see hintLevel).
 	/** @type {import("../shared/protocol.js").HintLevel} */
 	hintLevel: "captures",
+	// The History tab's Show final collapse switch, there while stepping through the history (board-view.js finalTypes)
+	showFinal: false,
 	// True while the demo play-through (tour.js) is driving the board: the player's clicks on the board and the
 	// side buttons do nothing, the game isn't saved, and potential checks are allowed whatever the switch says.
 	tour: false,
@@ -272,6 +274,11 @@ function destinations(state, from) {
 // The Settings tab's Hint Level changed. Takes effect straight away.
 function setHintLevel(level) {
 	ui.hintLevel = level;
+	if (squares) { draw(); }
+}
+
+function setShowFinal(on) {
+	ui.showFinal = on;
 	if (squares) { draw(); }
 }
 
@@ -1473,6 +1480,7 @@ function draw(animate = false) {
 		// At the None hint level, nothing a move collapses shows until it is submitted: the pieces keep the types
 		// they had at the start of the turn (not while stepping through the history, nor once it is sent)
 		hideCollapses: hintLevel() == "none" && ui.replay == -1 && !WAITING_STATES.includes(ui.state),
+		showFinal: ui.showFinal,
 		animate,
 	});
 }
@@ -1661,6 +1669,7 @@ export {
 	newGame,
 	setPotentialCheckRule,
 	setHintLevel,
+	setShowFinal,
 	requestHintLevel,
 	cancelHintLevel,
 	sideButton1Click,

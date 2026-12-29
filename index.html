@@ -351,6 +351,12 @@
                             <div class="column" id="blackcaptured"><strong>Black Captured</strong></div>
                         </div>
                         <div class="button-row history-buttons">
+                            <!-- (settings.js; while stepping through the history, instead of the buttons but Share) -->
+                            <label class="final-switch" id="finalSwitch" hidden
+                                   title="Circle the types each piece still has at the end of the game, until it collapses, to see which turns out to be the queen, the king and so on">
+                                <input class="switch" id="settingShowFinal" type="checkbox" role="switch">
+                                <span>Show final collapse</span>
+                            </label>
                             <button class="historyButton" id="reset"
                                     title="Start a new game. If this game has moves you haven't exported, it asks whether to Export it first.">Reset</button>
                             <button class="historyButton" id="exportButton"

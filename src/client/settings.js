@@ -33,6 +33,7 @@ const SETTINGS = {
 	showHelper: { default: false, remember: true },
 	showRating: { default: true, remember: true }, // its switch is in the Computer tab
 	showLevelNotes: { default: true, remember: true }, // ... and this one's
+	showFinal: { default: false, remember: true }, // its switch is in the History tab, while stepping back
 	// How much the board shows before Submit. render.js drawSettings shows a multiplayer game's level instead.
 	hintLevel: { default: "captures", remember: true, choices: () => HINT_LEVELS },
 	// The theme (themes.js)

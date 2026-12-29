@@ -51,6 +51,7 @@ import { HINT_LEVELS } from "../shared/protocol.js";
 //   hintLevel:   how much the board shows before Submit (protocol.js HINT_LEVELS; controller.js hintLevel): below
 //                "moves" no move markers, below "captures" captures not in their own colour
 //   hideCollapses: the None hint level, during a turn: pieces show the types they had at its start (view.before)
+//   showFinal:   while stepping through the history, circle the types each uncollapsed piece still has at the end of the record
 //   animate:     slide the pieces that moved since the last draw (board-view.js); only for a move in live play
 // }
 function render(view) {

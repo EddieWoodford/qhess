@@ -5,6 +5,12 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## Show final collapse (2026-12-30)
+- A switch by Share (#finalSwitch; settings.js `showFinal`, off by default, remembered), only while stepping through the history: it takes the
+  place of the other history buttons, now `hidden` then (Share keeps its place: style.css .final-switch). It circles the types each
+  piece still has at the end of the record, until it has collapsed to one: board-view.js finalTypes (.glyph-final), from strength.js finalPosition. A pawn that
+  promotes later has its P circled until it does.
+
 ## Chart of who was ahead, by the move history (2026-12-30)
 - History tab: #strengthChart beside the lines, both inside #historyBox (what scrolls), so they always line up; the lines are all
   equally tall (style.css 6.4). White's share from the left (clip-path polygon), a line at the ply shown. history-view.js drawChart.

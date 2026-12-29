@@ -14,17 +14,19 @@ function drawHistory(view) {
 	drawRecord(view.record, view.replayNumber);
 
 	// Stepping back is possible once a move has been made; stepping forward only while replaying.
-	// The history buttons are hidden while replaying.
 	const steps = dom.stepButtons;
 	setVisible(steps.back2, replaying || view.game.turnNumber > 0);
 	setVisible(steps.back1, replaying || view.game.turnNumber > 0);
 	setVisible(steps.forward1, replaying);
 	setVisible(steps.forward2, replaying);
-	// A multiplayer game can't be reset or replaced from one side: those buttons go, and Export and Share stay in the row
+	// While replaying, the Show final collapse switch takes the place of all the history buttons but Share (the link can be
+	// to any position). A multiplayer game can't be reset or replaced from one side: those buttons go, and Export and
+	// Share stay in the row
 	for (const button of dom.historyButtons) {
-		button.hidden = view.multiplayer !== null && dom.localOnlyButtons.includes(button);
-		setVisible(button, !replaying || button === dom.linkButton); // (the link can be to any position)
+		button.hidden = (replaying && button !== dom.linkButton)
+			|| (view.multiplayer !== null && dom.localOnlyButtons.includes(button));
 	}
+	dom.finalSwitch.hidden = !replaying;
 	dom.linkButton.disabled = view.record.length < 2 || view.tour; // (games are saved from White's first move)
 	const move = moveShown(view.record, view.replayNumber);
 	dom.linkButton.title = "Copy a link to this game" + (move === null ? "" : ", opening at the position shown (after " + move + ")")

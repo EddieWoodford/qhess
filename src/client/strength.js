@@ -1,5 +1,6 @@
 "use strict";
 
+// The game record played through: the position it ends at, and who was ahead after each ply.
 // Who is ahead, for the bar beside the board (computer-view.js) and the chart by the move history (history-view.js).
 
 import { MATE } from "../engine/ai/search.js";
@@ -30,12 +31,12 @@ function whiteShare(lead) {
 	return Math.min(97, Math.max(3, 100 / (1 + Math.exp(-lead / 400))));
 }
 
-// White's share after each ply of a game record. The last record's are kept, with the position they end at, so a
-// record that goes on from it only has its new plies played.
+// A game record played through: White's share after each ply, and the position it ends at. The last record's are
+// kept, so a record that goes on from it only has its new plies played.
 /** @type {{ plies: string[], shares: number[], state: GameState }} */
 let known = { plies: [], shares: [], state: createInitialState() };
 /** @param {string[]} record */
-function recordShares(record) {
+function playThrough(record) {
 	if (!known.plies.every((ply, i) => ply == record[i])) {
 		known = { plies: [], shares: [], state: createInitialState() };
 	}
@@ -44,7 +45,15 @@ function recordShares(record) {
 		known.plies.push(ply);
 		known.shares.push(whiteShare(positionLead(known.state)));
 	}
-	return known.shares;
+	return known;
 }
 
-export { positionLead, isMate, whiteShare, recordShares };
+// White's share after each ply of a game record
+/** @param {string[]} record */
+const recordShares = record => playThrough(record).shares;
+
+// The position a game record ends at (to read only)
+/** @param {string[]} record */
+const finalPosition = record => playThrough(record).state;
+
+export { positionLead, isMate, whiteShare, recordShares, finalPosition };

@@ -98,6 +98,7 @@ const SETTINGS_CHECKS = {
 	"every game is saved, and can be reviewed": checkSavedGames,
 	"settings: page, the board's shade and colour, and pieces pick the theme, and are remembered": checkThemeSettings,
 	"history chart: lines up with the moves, and its line follows the position shown": checkStrengthChart,
+	"history: Show final collapse circles the types each piece ends with": checkFinalCollapse,
 	"side panel: the close button shows on every tab, and closes it": checkPanelClose,
 };
 
@@ -1223,6 +1224,54 @@ async function checkStrengthChart(ctx) {
 	checkRows("A move on", 1);
 	g.restoreGameHistory("");
 	expect("A new game should have no chart", win.getComputedStyle(el("strengthChart")).display == "none");
+	return problems;
+}
+
+// The History tab's Show final collapse switch, while stepping through the history: each piece on the board has just the
+// types it ends the game with circled, and none once it has collapsed (a pawn that promotes later: the pawn)
+async function checkFinalCollapse(ctx) {
+	const problems = [];
+	const expect = (what, ok) => { if (!ok) { problems.push(what); } };
+	const { win, game: g } = ctx;
+	const el = id => win.document.getElementById(id);
+	const shown = id => win.getComputedStyle(el(id)).display != "none";
+	const circles = () => win.document.querySelectorAll("#board .glyph-final").length;
+	win.document.body.classList.add("panel-open");
+	el("tabHistory").checked = true;
+	const promotions = historyLines(ctx, await fetchText("../example_games/05_promotion.txt"));
+	g.restoreGameHistory(promotions.join("\n"));
+	const ends = {};
+	for (const p of [...g.game.pieces.w, ...g.game.pieces.b]) { ends[p.color + p.i] = { promoted: p.promoted, types: p.waves() }; }
+	expect("At the live end there should be the buttons, not the switch", !shown("finalSwitch") && shown("reset"));
+	const place = el("linkButton").getBoundingClientRect();
+	el("back1").click();
+	expect("Stepping back, the switch should take the buttons' place", shown("finalSwitch") && !shown("reset") && !shown("exportButton") && !shown("importButton"));
+	const now = el("linkButton").getBoundingClientRect();
+	expect("Share should stay where it was, was at " + place.left + ", is at " + now.left, Math.abs(now.left - place.left) < 1 && Math.abs(now.top - place.top) < 1);
+	expect("Switched off, nothing should be circled", circles() == 0);
+	el("settingShowFinal").click();
+	let promotesLater = 0, uncollapsed = 0;
+	for (const ply of [0, 20, 60, 100, promotions.length - 1]) {
+		g.jumpToPly(ply);
+		for (const piece of [...g.game.pieces.w, ...g.game.pieces.b].filter(p => p.captured == -1)) {
+			const last = ends[piece.color + piece.i];
+			if (last.promoted && !piece.promoted) { promotesLater++; }
+			const types = last.promoted && !piece.promoted ? "P" : last.types;
+			const expected = piece.waves().length == 1 ? "" : types;
+			if (expected) { uncollapsed++; }
+			const circled = [...el("square" + piece.r + piece.c).querySelectorAll(".glyph-final")].map(glyph => /glyph-[wb]([KQRBNP])/.exec(glyph.className)[1]);
+			expect("After ply " + ply + ", the piece at " + piece.r + piece.c + " should have " + (expected || "nothing") + " circled, has " + circled.join(""),
+				circled.sort().join() == [...expected].sort().join());
+		}
+	}
+	expect("Some pieces should have been circled", uncollapsed > 0);
+	expect("The game should have had pawns that promote later", promotesLater > 0);
+	g.ui.replay = -1;
+	g.restoreGameHistory(promotions.join("\n"));
+	expect("Back at the live end, nothing should be circled", circles() == 0);
+	el("back1").click();
+	el("settingShowFinal").click();
+	expect("Switched off again, nothing should be circled", circles() == 0);
 	return problems;
 }
 

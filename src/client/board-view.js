@@ -6,6 +6,7 @@ import { ARROW_HEADS, arrowPath } from "./arrow-path.js";
 import { isequal, ismember } from "../engine/utils.js";
 import { waveHTML } from "./glyphs.js";
 import { dom } from "./dom.js";
+import { finalPosition } from "./strength.js";
 
 // One board square on the page: its button and the highlight flags used when drawing it.
 // The piece on the square lives in the game state; controller.js attaches the hover/click handlers.
@@ -25,11 +26,12 @@ class SquareView {
 	}
 	// lost: the types the move being made has ruled out for this piece (see lostTypes)
 	// waves: the types to show, if not the piece's own (the None hint level shows them as at the start of the turn)
-	setWavetext(piece, lost = "", waves = piece?.waves()) {
+	// final: the types to circle (see finalTypes)
+	setWavetext(piece, lost = "", waves = piece?.waves(), final = "") {
 		if (piece === null) {
 			this.button.innerHTML = "";
 		} else {
-			this.button.innerHTML = waveHTML(waves, piece.color, lost);
+			this.button.innerHTML = waveHTML(waves, piece.color, lost, final);
 		}
 	}
 }
@@ -302,6 +304,15 @@ function typesBefore(piece, before) {
 	return [...now].every(t => then.includes(t)) ? then : undefined;
 }
 
+// The types a piece still has at the end of the game (end: that state), e.g. "Q"; "" with no end given, or once it
+// has collapsed to one type. For a pawn that promotes later on, the pawn it is until then.
+function finalTypes(piece, end) {
+	if (!end || piece === null || piece.waves().length == 1) { return ""; }
+	const last = end.pieces[piece.color][piece.i].clone();
+	last.promoted = piece.promoted;
+	return last.waves();
+}
+
 // Draw every square: its piece, and the classes for its highlights (see style.css sections 7.2 and 7.3).
 // view: see render.js
 function drawBoard(view) {
@@ -323,6 +334,7 @@ function drawBoard(view) {
 		delete dom.board.dataset.drag;
 	}
 
+	const end = view.showFinal && view.replayNumber > -1 ? finalPosition(view.record) : null;
 	for (let r = 0; r <= 7; r++) {
 		for (let c = 0; c <= 7; c++) {
 			const sqr = view.squares[r][c];
@@ -333,7 +345,7 @@ function drawBoard(view) {
 			if (view.hideCollapses) {
 				sqr.setWavetext(piece, "", typesBefore(piece, view.before));
 			} else {
-				sqr.setWavetext(piece, lostTypes(piece, view.before));
+				sqr.setWavetext(piece, lostTypes(piece, view.before), piece?.waves(), finalTypes(piece, end));
 			}
 
 			if (STATE == "clear" && view.replayNumber == -1) {
