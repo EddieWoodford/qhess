@@ -33,6 +33,7 @@ import { HINT_LEVELS } from "../shared/protocol.js";
 //   restage:     [[r,c]...]: while a move is staged, the squares a click moves its piece to instead of cancelling
 //   pcAttackers: [[r,c]...]: while choosing potential-check attackers, the pieces a click adds (any other cancels)
 //   arrows:      { last, current }: each [[r,c], [r,c]] or null: the last move played, and the move being made
+//   mateSquares: [[r,c]...]: at checkmate (Captures hint level), the attacked squares: the king's and round it
 //   replayNumber: -1, or the replay position (see controller.js)
 //   record:      the game record for the History tab, one ply per line (array of strings)
 //   multiplayer: null in single player; in a multiplayer game, its code, your colour and the connections

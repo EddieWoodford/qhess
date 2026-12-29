@@ -1434,12 +1434,13 @@ function draw(animate = false) {
 	// attacker to the king of a check, the only sign of it on the board: the check (or potential check) on the side
 	// to move until it is answered, or the potential check being declared (at every hint level). Also those to a
 	// square under the pointer that the king can't go to (hoverAttacks). At checkmate, those to every square round
-	// the king that it can't go to as well (at the Captures hint level only)
+	// the king that it can't go to as well, with those squares ringed as captures (at the Captures hint level only)
 	const declared = findChecks(game, ui.state == "selectPCAttackers" ? oppColor(game.turnColor) : game.turnColor);
+	const mate = hintLevel() == "captures" ? getMateAttacks(game) : { attacks: [], squares: [] };
 	const arrows = {
 		last: ui.lastStart.length && ui.lastEnd.length ? [ui.lastStart, ui.lastEnd] : null,
 		current: ui.start.length && end.length ? [ui.start, end] : null,
-		attacks: game.result == "checkmate" && hintLevel() == "captures" ? getMateAttacks(game)
+		attacks: mate.attacks.length ? mate.attacks
 			: [...declared.attackerCoords.map(from => [from, declared.kingCoords]), ...hoverAttacks()],
 	};
 	render({
@@ -1449,6 +1450,7 @@ function draw(animate = false) {
 		start: ui.start,
 		end,
 		arrows,
+		mateSquares: mate.squares,
 		restage: restageSquares(),
 		pcAttackers: ui.state == "selectPCAttackers" ? findPCAttackers(game) : [], // the pieces a click can add
 		draggable: canDrag() ? game.turnColor : null,

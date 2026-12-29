@@ -963,8 +963,11 @@ async function checkHoverAttacks(ctx) {
 	const mate = "27>16,27>17,34>07,42>06"; // (the bishop on e5 attacks g7 as well, on its way to h8)
 	expect("After checkmate, every attack round the king should show, has " + arrows(), arrows() == mate);
 	expect("... with no more when hovered, has " + hover(0, 6), hover(0, 6) == mate);
+	const ringed = () => [...doc.querySelectorAll("#board .destinationCapture")].map(b => b.id.replace("square", "")).sort().join();
+	expect("... and the attacked squares ringed as captures, has " + ringed(), ringed() == "06,07,16,17");
 	level("moves");
 	expect("... and below Captures just the check, has " + arrows(), arrows() == "34>07");
+	expect("... with no squares ringed, has " + ringed(), ringed() == "");
 	return problems;
 }
 

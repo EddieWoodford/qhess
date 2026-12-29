@@ -124,6 +124,7 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   (making the arrows opaque there was tried, and undone by the user): game.js getMateAttacks,
   the check and getAttackersIfMoved for each of the king's squares. One arrow per attacker and direction, to the
   furthest square, so a rook's or bishop's line has one head.
+  Each attacked square, the king's own too, has the capture ring (2026-12-30): getMateAttacks `squares` -> view `mateSquares`.
 
 ## Rule change: a known king is never beside a possible king (2026-12-27)
 - The user's rules: K never beside K; two possible kings may be side by side; a known king never beside a possible one.

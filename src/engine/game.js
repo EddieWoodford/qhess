@@ -414,12 +414,13 @@ function getAttackersIfMoved(state, from, to) {
 	return isequal(kingCoords, to) ? attackerCoords : [];
 }
 
-// Why it is checkmate: every attack on the king and on the squares it could otherwise go to, as a list of [from, to].
+// Why it is checkmate: `squares`, the king's square and those it could otherwise go to, each where it would be taken;
+// and `attacks`, every attack on them, as a list of [from, to].
 // An attacker's squares in one direction (along a rook's or bishop's line) are one attack, to the furthest of them.
-// [] if it isn't checkmate. Doesn't change the state.
-/** @param {GameState} state @returns {number[][][]} */
+// Both are [] if it isn't checkmate. Doesn't change the state.
+/** @param {GameState} state @returns {{ attacks: number[][][], squares: number[][] }} */
 function getMateAttacks(state) {
-	if (state.result != "checkmate") { return []; }
+	if (state.result != "checkmate") { return { attacks: [], squares: [] }; }
 	const { kingCoords, attackerCoords } = findChecks(state, state.turnColor);
 	const attacks = attackerCoords.map(from => [from, kingCoords]);
 	for (const to of getMoveDestinations(state, kingCoords)) {
@@ -434,7 +435,7 @@ function getMateAttacks(state) {
 		const other = furthest.get(key);
 		if (!other || distance(attack) > distance(other)) { furthest.set(key, attack); }
 	}
-	return [...furthest.values()];
+	return { attacks: [...furthest.values()], squares: attacks.map(([, to]) => to) };
 }
 
 // Does the side to move have any move that doesn't leave it in check?

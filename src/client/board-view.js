@@ -397,6 +397,10 @@ function drawBoard(view) {
 					classes.add("destinationCapture");
 				}
 			}
+			// At checkmate, where the king would be taken: the capture ring, without a marker
+			if (ismember([r,c], view.mateSquares)) {
+				classes.add("destinationCapture");
+			}
 		}
 	}
 
