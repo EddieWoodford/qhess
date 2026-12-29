@@ -1,7 +1,7 @@
 "use strict";
 
 // The two players, by the board on their own sides (style.css 3 places them): each one's name, and under the computer's
-// what its level does, unless the Settings tab's switch hides it (body.hide-level-notes). It never scrolls, nor
+// what its level does, unless the Computer tab's switch hides it (body.hide-level-notes). It never scrolls, nor
 // takes room from the board: where it doesn't fit it is said in short (fitNotes).
 
 import { dom } from "./dom.js";

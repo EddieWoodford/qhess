@@ -31,8 +31,8 @@ const SETTINGS = {
 	potentialCheck: { default: true, remember: true }, // render.js drawSettings locks it on in a multiplayer game
 	showCoords: { default: false, remember: true },
 	showHelper: { default: false, remember: true },
-	showLevelNotes: { default: true, remember: true },
 	showRating: { default: true, remember: true }, // its switch is in the Computer tab
+	showLevelNotes: { default: true, remember: true }, // ... and this one's
 	// How much the board shows before Submit. render.js drawSettings shows a multiplayer game's level instead.
 	hintLevel: { default: "captures", remember: true, choices: () => HINT_LEVELS },
 	// The theme (themes.js)

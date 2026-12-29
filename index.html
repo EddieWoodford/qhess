@@ -398,13 +398,21 @@
                             </div>
                         </div>
 
-                        <!-- a setting (settings.js), here with the rest about the computer -->
+                        <!-- settings (settings.js), here with the rest about the computer -->
                         <label class="setting">
                             <span class="setting-text">
                                 <span class="setting-name">Show the computer's rating</span>
                                 <span class="setting-note">By the board: a bar showing who is ahead.</span>
                             </span>
                             <input class="switch" id="settingShowRating" type="checkbox" role="switch">
+                        </label>
+                        <label class="setting">
+                            <span class="setting-text">
+                                <span class="setting-name">How the computer plays</span>
+                                <span class="setting-note">Against the computer: what its level does, under its name by
+                                    the board.</span>
+                            </span>
+                            <input class="switch" id="settingShowLevelNotes" type="checkbox" role="switch">
                         </label>
                     </div>
 
@@ -592,14 +600,6 @@
                                     the board.</span>
                             </span>
                             <input class="switch" id="settingShowCoords" type="checkbox" role="switch">
-                        </label>
-                        <label class="setting">
-                            <span class="setting-text">
-                                <span class="setting-name">How the computer plays</span>
-                                <span class="setting-note">Against the computer: what its level does, under its name by
-                                    the board.</span>
-                            </span>
-                            <input class="switch" id="settingShowLevelNotes" type="checkbox" role="switch">
                         </label>
                         <!-- Hint Level: how much the board shows before Submit: a slider with a stop for each of protocol.js
                              HINT_LEVELS, in order, and under it the chosen one's name and what it shows (render.js drawHintLevel).

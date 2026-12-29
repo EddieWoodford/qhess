@@ -126,7 +126,7 @@ const dom = {
 		potentialCheck: /** @type {HTMLInputElement} */ ($("settingPotentialCheck")),
 		showCoords: $("settingShowCoords"),
 		showRating: $("settingShowRating"), // (in the Computer tab)
-		showLevelNotes: $("settingShowLevelNotes"),
+		showLevelNotes: $("settingShowLevelNotes"), // (there too)
 		showHelper: $("settingShowHelper"),
 		hintLevel: /** @type {HTMLInputElement} */ ($("settingHintLevel")), // a slider (positions: protocol.js HINT_LEVELS)
 		hintLevelName: $("hintLevelName"), // ... and under it, the level it is at and what that shows

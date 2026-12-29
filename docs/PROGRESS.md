@@ -14,7 +14,7 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   (`@media (max-aspect-ratio: 5/4)`; main.js has the same number). The two move buttons stack in a narrow column (`@container controls`), or
   where the play area is very tall (2/5).
 - players-view.js: names (account's, or "You" / "Opponent"), only in a multiplayer or computer game, and under the computer's what its level
-  does (LEVEL_INFO notes; Settings switch `showLevelNotes`, on by default, body.hide-level-notes). The user wants them never to scroll:
+  does (LEVEL_INFO notes; Computer tab switch `showLevelNotes`, on by default, body.hide-level-notes). The user wants them never to scroll:
   fitNotes says them in the fullest way that fits (notes, brief, its first sentence, nothing). So #mpBadge no longer names the opponent,
   and isn't there against the computer.
 - The prompt ("Move helper text") is a Settings switch, `showHelper`, off by default (body.hide-helper). What the opponent asks (rewind, hint
