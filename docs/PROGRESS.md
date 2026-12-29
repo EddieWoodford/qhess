@@ -5,6 +5,10 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## Import dialog: Paste & load (2026-12-29)
+- #importPaste (main.js) puts the clipboard's text in the box and loads it as Load does. An empty or unreadable clipboard only shows
+  a message (#importError): loading empty text would clear the game. recordProblem refuses text without a turn label ("hello") for the same reason.
+
 ## The board's surroundings: players, controls under the board (2026-12-29)
 - .play-area holds #playerB, #playerW, the board's area and .controls (status bar and demo bar). Wide: the controls under the board
   (tried on its left: the user found it weird); players on the right, each at their side's end (`:has(.board.flipped)` swaps them); the

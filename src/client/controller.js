@@ -981,6 +981,9 @@ function importMoves() {
 function recordProblem(lines) {
 	const state = createInitialState();
 	for (const line of lines) {
+		if (!/^\d+[wb]\./.test(line)) { // (it would be played as Black passing on move 0)
+			return "'" + line.slice(0, 100) + "' isn't a move";
+		}
 		const { turn, ...move } = parseMoveText(line);
 		const result = applyMove(state, move);
 		if (!result.ok) {

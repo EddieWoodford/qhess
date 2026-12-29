@@ -523,6 +523,27 @@ async function checkImportChecksFirst(ctx) {
 		ctx.game.game.history.trim().split(/\r?\n/).map(l => l.trim()).join("|") == "0b.|1w. (KQBNRP)d2d4(QRP)");
 	el("importButton").click();
 	expect("Opening Import again shouldn't show the old problem", el("importError").textContent == "");
+
+	// Paste & load, with a stand-in for the clipboard
+	const pasteAndLoad = async readText => {
+		Object.defineProperty(ctx.win.navigator, "clipboard", { configurable: true, value: { readText } });
+		el("importError").textContent = "";
+		el("importPaste").click();
+		await until("the paste to load or be refused", () => !dialogOpen() || el("importError").textContent != "");
+	};
+	const loaded = ctx.game.game.history;
+	for (const [what, readText] of Object.entries({
+		"An empty clipboard": async () => " \n",
+		"A clipboard that can't be read": async () => { throw new Error("not allowed"); },
+		"A clipboard without moves": async () => "hello",
+	})) {
+		await pasteAndLoad(readText);
+		expect(what + " should keep the dialog open and the game as it was", dialogOpen() && ctx.game.game.history == loaded);
+	}
+	await pasteAndLoad(async () => "0b.\r\n1w. (KQBNRP)e2e4(QRP)\r\n");
+	expect("Paste & load should load the clipboard's moves and close the dialog, history is '" + ctx.game.game.history + "'",
+		!dialogOpen() && ctx.game.game.history.includes("e2e4") && !ctx.game.game.history.includes("d2d4"));
+	el("importButton").click();
 	el("importCancel").click();
 	return problems;
 }

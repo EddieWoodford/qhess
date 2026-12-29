@@ -154,11 +154,29 @@ onClick("reset", () => {
 
 // Edit / Import dialog (modals.js opens it; this fills it with the current moves first)
 onClick("importButton", () => { tour.stop(); game.openImport(); });
-onClick("importLoad", () => {
+function loadImport() {
 	// A move that can't be played keeps the dialog open, saying which, so it can be put right
 	const problem = game.importMoves();
 	dom.importError.textContent = problem ?? "";
 	if (problem === null) { hideModal("import"); }
+}
+onClick("importLoad", loadImport);
+// Paste & load: the same with whatever is on the clipboard, in place of the moves in the box
+onClick("importPaste", async () => {
+	let text;
+	try {
+		text = await navigator.clipboard.readText();
+	} catch { // not allowed, or no clipboard (a page opened from another device's http:// address)
+		dom.importError.textContent = "Couldn't read the clipboard. Paste the moves into the box instead, then load them.";
+		dom.importText.select();
+		return;
+	}
+	if (text.trim() == "") { // (loading nothing would clear the game)
+		dom.importError.textContent = "The clipboard has no text to load.";
+		return;
+	}
+	dom.importText.value = text;
+	loadImport();
 });
 onClick("importCancel", () => hideModal("import"));
 
