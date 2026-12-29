@@ -1546,8 +1546,9 @@ input.switch:focus-visible {
 /* Against the computer: who is ahead (computer-view.js), upright in the spare
    width on the board's left, as tall as the board. Tall screens lay it flat
    below the board (8). White's share (--white-share) fills from White's end,
-   the bottom, or the top in Black's view; Black's is the rest. The line marks
-   even. */
+   the bottom, or the top in Black's view; Black's is the rest. The coloured
+   line marks even; the grey ones, at every eighth, make it a gauge, not a
+   scroll bar. */
 .cp-bar {
     position: absolute;
     right: calc(50% + var(--board-size) / 2 + var(--gap));
@@ -1581,9 +1582,10 @@ input.switch:focus-visible {
 .cp-bar::after {
     content: "";
     position: absolute;
-    inset: calc(50% - 1px) 0 auto;
-    height: 2px;
-    background-color: var(--accent);
+    inset: 12.5% 0; /* the first tick to the last */
+    background:
+        linear-gradient(var(--accent), var(--accent)) center / 100% 2px no-repeat,
+        repeating-linear-gradient(var(--along, to bottom), #888 0 2px, transparent 2px calc((100% - 2px) / 6));
 }
 
 .boardrow {
@@ -2341,9 +2343,9 @@ input.switch:focus-visible {
         height: auto;
     }
     .cp-bar::after {
-        inset: 0 auto 0 calc(50% - 1px);
-        width: 2px;
-        height: auto;
+        inset: 0 12.5%;
+        --along: to right;
+        background-size: 2px 100%, auto;
     }
 }
 

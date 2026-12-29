@@ -239,7 +239,7 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   the bottom), or flat below it (White left) on tall screens; style.css 7.1 `--board-size`, `--bar-space`. White's
   share (`whiteLead`, centipawns:
   the computer's last search score; without one, or stepping through the history, `evaluate`; share = logistic, 68%
-  at 3 pawns; full only for a mate), and #cpSearch, in the status bar, the search's figures (moved from the Computer tab; hidden while
+  at 3 pawns; full only for a mate; ticks at every eighth, so it isn't taken for a scroll bar), and #cpSearch, in the status bar, the search's figures (moved from the Computer tab; hidden while
   stepping back and once the game is over). The Computer tab's switch (settings.js `showRating`, on by default,
   remembered) hides both: body.hide-rating.
 - The panel's ✕ was there but under the Settings tab: style.css `--tabs` was still 4 after the Computer tab made 5.
