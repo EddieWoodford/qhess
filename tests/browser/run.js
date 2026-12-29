@@ -2,12 +2,14 @@
 // Qhess server on a free port, opens the page in Chromium (Playwright), presses Run tests and waits for the
 // result. Prints each test that didn't pass, and exits with 1 if any didn't (or the page threw).
 // Meanwhile, signing in and rated games are checked in pages of their own (accounts.js; with --shots <folder>, it keeps
-// screenshots there), and that every button's text fits in it (buttons.js).
+// screenshots there), that every button's text fits in it (buttons.js), and
+// that the board is as big as it can be (layout.js).
 
 import { chromium } from "playwright";
 import { startServer } from "../../server/server.js";
 import { checkAccounts } from "./accounts.js";
 import { checkButtons } from "./buttons.js";
+import { checkLayout } from "./layout.js";
 
 const TIMEOUT_MS = 5 * 60 * 1000;
 
@@ -21,6 +23,10 @@ const accounts = checkAccounts(browser, shots > -1 ? process.argv[shots + 1] : n
 });
 const buttons = checkButtons(browser).then(() => true, err => {
 	console.log("FAIL  buttons: " + (err?.stack ?? err));
+	return false;
+});
+const layout = checkLayout(browser).then(() => true, err => {
+	console.log("FAIL  layout: " + (err?.stack ?? err));
 	return false;
 });
 try {
@@ -44,7 +50,9 @@ try {
 	console.log("Accounts and rated games " + (accountsPassed ? "passed" : "FAILED"));
 	const buttonsPassed = await buttons;
 	console.log("Text fits in every button: " + (buttonsPassed ? "passed" : "FAILED"));
-	failed = passed !== total || pageErrors.length > 0 || !accountsPassed || !buttonsPassed;
+	const layoutPassed = await layout;
+	console.log("Layout: " + (layoutPassed ? "passed" : "FAILED"));
+	failed = passed !== total || pageErrors.length > 0 || !accountsPassed || !buttonsPassed || !layoutPassed;
 } finally {
 	await browser.close();
 	await server.close();

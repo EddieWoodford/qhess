@@ -1107,7 +1107,6 @@ function startMultiplayer(request, options = {}) {
 	ui.record = [];
 	ui.lastStart = [];
 	ui.lastEnd = [];
-	dom.stagedMove.textContent = "";
 	s.start(request);
 	setState("clear");
 }
@@ -1252,7 +1251,6 @@ function loadComputerGame(lines) {
 	if (!result.ok) { debugPrint(result.error); }
 	ui.record = parseRecord(game.history);
 	showLastMove();
-	dom.stagedMove.textContent = "";
 	setState("clear");
 }
 
@@ -1644,7 +1642,6 @@ function setup() {
 	ui.lastStart = [];
 	ui.lastEnd = [];
 
-	dom.stagedMove.textContent = "";
 	if (ui.replay == -1) {
 		ui.record = [];
 	}

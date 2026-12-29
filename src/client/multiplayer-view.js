@@ -11,7 +11,7 @@ import { dom } from "./dom.js";
 import { joinLink, qrSvg } from "./join-link.js";
 import { ratingText } from "./status-view.js";
 
-// When a rated game's turn has this many seconds left, it is said under the board too
+// When a rated game's turn has this many seconds left, it is said by the board too
 const HURRY_S = 120;
 
 const COLOR_NAMES = { w: "White", b: "Black" };
@@ -97,7 +97,7 @@ function drawTime(mp) {
 	if (left === null) { return; }
 	const text = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
 	dom.mp.time.textContent = "Time left for this turn: " + text;
-	// Under the board, only once it is running out
+	// By the board, only once it is running out
 	dom.turnTime.hidden = left > HURRY_S;
 	dom.turnTime.textContent = text + " left";
 	if (left > 0) { timeTimer = setTimeout(() => drawTime(mp), 1000); }

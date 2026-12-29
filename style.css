@@ -10,7 +10,8 @@
      4. Menu button
      5. Modals
      6. Status bar and side panel
-        6.1 Status bar: prompt, staged move and action buttons
+        6.0 Players: names, and how the computer plays
+        6.1 Status bar: prompt and action buttons
         6.2 Side panel
         6.3 Tabs
         6.4 History tab
@@ -42,7 +43,8 @@
      on small screens). Everything on the board is in em, from --square (see
      7.1), so the board scales to whatever space its grid area gets.
    - The page never scrolls: the board takes whatever space is left after
-     the menu button's gutter and the status bar. Only the move history list scrolls.
+     the menu button's gutter, the players and the controls (3). Only the
+     move history list scrolls, and a player's notes that don't fit.
    ========================================================================== */
 
 
@@ -68,7 +70,7 @@
     --bg-inset: #1a1a1a;          /* modal box */
     --bg-raised: #1e1e1e;         /* tab content */
     --bg-panel: #1f1f1f;          /* side panel */
-    --bg-input: #222;             /* move history, staged move */
+    --bg-input: #222;             /* move history */
 
     /* ---- Interactive controls: resting, hover, pressed ---- */
     --bg-control: #333;
@@ -111,6 +113,7 @@
     --panel-width: clamp(18rem, 42dvmin, 28rem);  /* side panel width beside the board */
     --panel-slide: 0.25s ease;                    /* how the side panel opens and closes */
     --coords-slide: 0.25s ease-in-out;            /* how the board's coordinates strip widens and narrows (7.4) */
+    --side-width: 9rem;                           /* the least width beside the board, for the controls and players */
     --button-height: 2.5em;
     --gap: 0.5rem;                                /* padding around and between the page areas */
 
@@ -255,7 +258,7 @@ button {
    3. PAGE LAYOUT
    The body holds the main area (.container) and the menu button (4). The main
    area is a grid of named areas: "panel" (the side panel, on the left) and "play"
-   (the board with the status bar beneath it). The panel's column is 0 wide
+   (the controls, the board and the players). The panel's column is 0 wide
    until <body> gets .panel-open (main.js); then the board shrinks and
    recentres beside it. Tall screens put the panel over the board instead
    (see 8).
@@ -284,15 +287,45 @@ body {
     grid-template-columns: calc(var(--panel-width) + var(--gap)) minmax(0, 1fr);
 }
 
-/* The board above the status bar. The board gets all the height the status
-   bar doesn't need. */
+/* The controls on the board's left, and the players on its right, each at their
+   own side's end. The board is as tall as the screen; the columns beside it
+   share the spare width, and what is in them never changes its size. Tall
+   screens stack them all instead (8). */
 .play-area {
     --bar-space: 0px;
     --bar-size: calc(0.8 * var(--ui-font));
     grid-area: play;
     display: grid;
-    grid-template-rows: minmax(0, 1fr) auto;
-    grid-auto-rows: auto;   /* the demo bar (7.7), when it shows */
+    grid-template-columns: minmax(var(--side-width), 1fr)
+        minmax(0, calc(100dvh - 2 * var(--gap) + 2 * var(--bar-space)))
+        minmax(var(--side-width), 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+        "controls board top"
+        "controls board bottom";
+    gap: var(--gap);
+    min-width: 0;
+    min-height: 0;
+}
+
+/* Black's side is at the top, or at the bottom in Black's view */
+#playerB,
+.play-area:has(.board.flipped) #playerW {
+    grid-area: top;
+}
+
+#playerW,
+.play-area:has(.board.flipped) #playerB {
+    grid-area: bottom;
+}
+
+/* The status bar and the demo's bar. At the bottom, so the buttons stay put
+   as the text above them changes. */
+.controls {
+    grid-area: controls;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
     gap: var(--gap);
     min-width: 0;
     min-height: 0;
@@ -306,6 +339,7 @@ body:not(.hide-rating) .play-area:has(.cp-bar:not([hidden])) {
 /* The board's area. Its size decides the board's size (see 7.1), so it is a
    size container, and its own size comes only from the grid. */
 .board-area {
+    grid-area: board;
     container-type: size;
     display: flex;
     align-items: center;
@@ -418,10 +452,53 @@ body:not(.hide-rating) .play-area:has(.cp-bar:not([hidden])) {
    6. STATUS BAR AND SIDE PANEL
    ========================================================================== */
 
-/* ---------- 6.1 Status bar: prompt, staged move and action buttons ----------
-   Under the board, always showing. The text sits beside the two buttons when
-   there is room, and above them when there isn't. Its height doesn't change
-   as the wording does, so the board doesn't jump. */
+/* ---------- 6.0 Players (players-view.js) ----------
+   Notes that don't fit scroll, rather than take room from the board (3, 8). */
+.player {
+    align-self: start;
+    box-sizing: border-box;
+    max-height: 100%;
+    min-width: 0;
+    overflow-y: auto;
+    text-align: left;
+    line-height: 1.3;
+}
+
+/* (after #playerB's place, 3: whoever is at the bottom) */
+#playerW,
+.play-area:has(.board.flipped) #playerB {
+    align-self: end;
+}
+
+.play-area:has(.board.flipped) #playerW {
+    align-self: start;
+}
+
+.player-name {
+    color: var(--text-strong);
+    overflow-wrap: anywhere;
+}
+
+.player-detail {
+    font-size: 0.85em;
+    color: var(--text-muted);
+}
+
+.player-notes {
+    margin: 0.3em 0 0;
+    padding-left: 1.1em;
+    font-size: 0.85em;
+    color: var(--text-muted);
+}
+
+.hide-level-notes .player-notes {
+    display: none;
+}
+
+/* ---------- 6.1 Status bar: prompt and action buttons ----------
+   By the board, always showing. The text sits beside the two buttons when
+   there is room, and above them when there isn't. On tall screens its height
+   doesn't change as the wording does, so the board doesn't jump. */
 .status-bar {
     position: relative;  /* for the debug message (6.6) */
     display: flex;
@@ -466,17 +543,6 @@ body:not(.hide-rating) .play-area:has(.cp-bar:not([hidden])) {
 
 .prompt-who {
     color: var(--text-strong);
-}
-
-/* The notation of the move being made: blank until a piece is picked */
-.staged {
-    min-height: 1.3em;
-    font-family: var(--font-mono);
-    font-size: 0.9em;
-    color: var(--accent-text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .status-buttons {
@@ -2148,22 +2214,77 @@ input.switch:focus-visible {
    8. RESPONSIVE OVERRIDES
    ORDER MATTERS: these override the tokens and rules above.
    ========================================================================== */
-@media (max-aspect-ratio: 1) { /* Tall screens: the side panel slides out over the board */
+/* Wide screens without room for the side panel and a column on each side of the
+   board: while the panel is open, the controls go between the players */
+@media (max-aspect-ratio: 19/10), (max-height: 500px) {
+    .panel-open .play-area {
+        grid-template-columns: minmax(0, calc(100dvh - 2 * var(--gap) + 2 * var(--bar-space))) minmax(var(--side-width), 1fr);
+        grid-template-rows: minmax(1.5em, 1fr) auto minmax(1.5em, 1fr);
+        grid-template-areas:
+            "board top"
+            "board controls"
+            "board bottom";
+    }
+}
+
+@media (max-aspect-ratio: 5/4) { /* Tall screens: the side panel slides out over the board */
     .container,
     .panel-open .container {
         grid-template-columns: minmax(0, 1fr);
         grid-template-areas: "play";
     }
-    /* The board is limited by the width here, so the menu button's gutter
-       is a strip along the top instead of down the left */
+    /* The board is limited by the width here, so the menu button needs no
+       gutter: it is beside the player at the top */
     .container {
-        padding: calc(2 * var(--gap) + var(--button-height)) var(--gap) var(--gap);
+        padding: var(--gap);
     }
-    /* The board is only as tall as it is wide, so the spare height goes
-       above and below the board and status bar together, not between them */
+    /* A player above and below the board, sharing the spare height, and the
+       controls along the bottom of the screen. Where it is short the players
+       shrink, down to their names, long before the board does. */
     .play-area {
-        grid-template-rows: minmax(0, calc(100dvw - 2 * var(--gap) + var(--bar-space))) auto;
-        align-content: center;
+        display: flex;
+        flex-direction: column;
+    }
+    #playerW,
+    #playerB,
+    .play-area:has(.board.flipped) :is(#playerW, #playerB) {
+        flex: 1 1000000 auto;
+        order: 3;
+        align-self: stretch;
+        max-height: none;
+        min-height: 1.5em;
+    }
+    #playerB,
+    .play-area:has(.board.flipped) #playerW {
+        order: 1;
+        display: flex;   /* its text next to the board */
+        flex-direction: column;
+        min-height: var(--button-height);
+        padding-left: calc(var(--button-height) + var(--gap));
+    }
+    .play-area:has(.board.flipped) #playerB {
+        order: 3;
+        display: block;
+        min-height: 1.5em;
+        padding-left: 0;
+    }
+    .player-name:first-child {
+        margin-top: auto;   /* (not justify-content: that would cut off the top when it scrolls) */
+    }
+    .player-notes {
+        margin-top: 0;
+        padding: 0;
+    }
+    .player-notes > li {
+        display: inline;
+    }
+    .board-area {
+        flex: 0 1 calc(100dvw - 2 * var(--gap) + var(--bar-space));
+        order: 2;
+    }
+    .controls {
+        flex: none;
+        order: 4;
     }
     /* The bar that shows who is ahead lies flat below the board, White's end on the left */
     .board-area {

@@ -332,14 +332,17 @@ function placeBubble(at) {
 	const b = el.bubble;
 	const w = b.offsetWidth;
 	const h = b.offsetHeight;
-	const within = (value, size, room) => Math.min(Math.max(0, value), Math.max(0, room - size));
+	const within = (value, size, room, from = 0) => Math.min(Math.max(from, value), Math.max(from, room - size));
+	// The bubble can use the width beside the board too: from minX to maxX, measured from the board's area
+	const wide = /** @type {HTMLElement} */ (el.area.parentElement).getBoundingClientRect();
+	const minX = wide.left - area.left, maxX = wide.right - area.left;
 	let side = place;
 	if (side && $("board").classList.contains("flipped")) { side = OPPOSITE[side]; }
 	b.classList.remove("left", "right", "above", "below");
 	if (!at) {
-		const left = side == "left" ? 0 : side == "right" ? area.width : (area.width - w) / 2;
+		const left = side == "left" ? minX : side == "right" ? maxX : (area.width - w) / 2;
 		const top = side == "above" ? 0 : side == "below" ? area.height : (area.height - h) / 2;
-		b.style.left = within(left, w, area.width) + "px";
+		b.style.left = within(left, w, maxX, minX) + "px";
 		b.style.top = within(top, h, area.height) + "px";
 		return;
 	}
@@ -348,14 +351,14 @@ function placeBubble(at) {
 	const y = sq.top + sq.height / 2 - area.top;
 	const gap = sq.width * 0.8;
 	// How much room is spare on each side of the square, once the bubble is there
-	const spare = { left: x - gap - w, right: area.width - x - gap - w, above: y - gap - h, below: area.height - y - gap - h };
+	const spare = { left: x - gap - w - minX, right: maxX - x - gap - w, above: y - gap - h, below: area.height - y - gap - h };
 	const towardsMiddle = { across: x > area.width / 2 ? "left" : "right", down: y > area.height / 2 ? "above" : "below" };
 	side ??= towardsMiddle.across;
 	const across = side == "left" || side == "right" ? towardsMiddle.down : towardsMiddle.across;
 	const order = [side, OPPOSITE[side], across, OPPOSITE[across]];
 	side = order.find(p => spare[p] >= 0) ?? order.reduce((most, p) => spare[p] > spare[most] ? p : most);
 	const beside = side == "left" || side == "right";
-	const left = within(beside ? (side == "left" ? x - gap - w : x + gap) : x - w / 2, w, area.width);
+	const left = within(beside ? (side == "left" ? x - gap - w : x + gap) : x - w / 2, w, maxX, minX);
 	const top = within(beside ? y - h / 2 : (side == "above" ? y - gap - h : y + gap), h, area.height);
 	b.style.left = left + "px";
 	b.style.top = top + "px";

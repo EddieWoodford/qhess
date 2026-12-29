@@ -1,14 +1,10 @@
 "use strict";
 
-// The status bar under the board: the prompt (whose turn it is and what to do next), the staged move's
-// notation, and the two side buttons.
+// The status bar by the board: the prompt (whose turn it is and what to do next), and the two side buttons.
 
 import { oppColor, getPieces } from "../engine/state.js";
 import { findChecks, findPotentialKings } from "../engine/check.js";
-import { pcMoveText } from "../engine/game.js";
 import { coords2text } from "../engine/utils.js";
-import { COLOR_NAMES } from "./computer-view.js";
-import { levelName } from "./level-info.js";
 import { dom, setVisible } from "./dom.js";
 
 // What the status bar shows at each step of the turn (the controller.js STATE).
@@ -244,7 +240,7 @@ function drawStatus(view) {
 	ctx.reviewResumed = view.review?.resumed;
 	dom.prompt.replaceChildren(prompt, " — " + value((requestStep ?? step).prompt));
 
-	drawMultiplayerBadge(view.multiplayer, view.computer, view.review);
+	drawMultiplayerBadge(view.multiplayer, view.review);
 
 	const buttons = requestStep ?? (view.replayNumber > -1 ? (view.multiplayer ? REPLAY_MULTIPLAYER : view.review ? REPLAY_REVIEW : REPLAY) : step);
 	setButton(dom.sideButton1, value(buttons.button1));
@@ -254,10 +250,6 @@ function drawStatus(view) {
 	// The same cursors as the board's (style.css 7.2), so the tick and cross on the squares are easy to learn
 	dom.sideButton2.classList.toggle("submitOnClick", buttons === step && dom.sideButton2.innerText == "Submit");
 	dom.sideButton2.classList.toggle("cancelOnClick", buttons === step && dom.sideButton2.innerText == "Cancel");
-
-	// (At the None hint level without the types in brackets, which would say what the move collapses)
-	const moveText = game.thisMove + pcMoveText(game);
-	dom.stagedMove.textContent = view.hideCollapses ? moveText.replace(/\([A-Z]*\)/g, "") : moveText;
 
 	drawGameOver(view);
 }
@@ -294,19 +286,14 @@ function drawGameOver(view) {
 	if (rating) { dom.gameOverDetail.textContent += ". " + rating; }
 }
 
-// The line above the prompt in a multiplayer game: the code, your colour, and how the connections are. Against the
-// computer: its level and your colour. Reviewing a saved game: when it was played.
-function drawMultiplayerBadge(mp, cp, review) {
+// The line above the prompt in a multiplayer game: the code, your colour, and how the connections are.
+// Reviewing a saved game: when it was played. (Who is playing is by the board: players-view.js)
+function drawMultiplayerBadge(mp, review) {
 	const badge = dom.mpBadge;
-	badge.hidden = !mp && !cp && !review;
+	badge.hidden = !mp && !review;
 	if (review) {
 		badge.textContent = (review.resumed ? "New branch of the game of " : "Reviewing the game of ")
 			+ new Date(review.startedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
-		badge.classList.remove("mp-badge-problem");
-		return;
-	}
-	if (cp) {
-		badge.textContent = "Computer · " + levelName(cp.level) + " · you are " + COLOR_NAMES[cp.color];
 		badge.classList.remove("mp-badge-problem");
 		return;
 	}
@@ -314,8 +301,6 @@ function drawMultiplayerBadge(mp, cp, review) {
 	const parts = [mp.rated ? "Rated" : "Multiplayer"];
 	if (mp.code && mp.opponent == "waiting") { parts.push(mp.code); }
 	if (mp.color) { parts.push("you are " + (mp.color == "w" ? "White" : "Black")); }
-	const opponent = mp.color && mp.players[mp.color == "w" ? "b" : "w"];
-	if (opponent) { parts.push("against " + opponent.name + " (" + opponent.rating + ")"); }
 	if (mp.code && mp.opponent != "waiting" && !mp.bot) { parts.push(mp.code); }
 	let problem = "";
 	if (mp.phase == "playing") {

@@ -222,8 +222,12 @@
     <!-- END MODALS -->
 
     <main class="container">
-        <!-- PLAY AREA: the board, with the status bar beneath it -->
+        <!-- PLAY AREA: the board, the players and the controls (style.css 3) -->
         <div class="play-area">
+            <!-- PLAYERS: each one's name, and how the computer plays (src/client/players-view.js). On the board's right, or on
+                 tall screens above and below it, each on their own side -->
+            <div class="player" id="playerB"></div>
+            <div class="player" id="playerW"></div>
             <!-- BOARD: the rows and squares are made by buildBoard() in src/client/board-view.js -->
             <div class="board-area" id="gameArea">
                 <div id="board" class="board"></div>
@@ -246,35 +250,37 @@
                 </div>
             </div>
 
-            <!-- STATUS BAR: whose turn it is, what to do next, the move being made, and the buttons for it
-                 (src/client/status-view.js) -->
-            <div class="status-bar">
-                <!-- against the computer only: what the search for its last move found (src/client/computer-view.js) -->
-                <div class="cp-search" id="cpSearch" hidden></div>
-                <div class="status-text">
-                    <!-- multiplayer only: the game code, your colour and the connections -->
-                    <div class="mp-badge" id="mpBadge" hidden></div>
-                    <!-- a rated game's turn is running out (src/client/multiplayer-view.js) -->
-                    <div class="mp-badge mp-badge-problem" id="turnTime" hidden></div>
-                    <div class="prompt" id="prompt"></div>
-                    <div class="staged" id="thismove"></div>
+            <!-- CONTROLS: on the board's left, or on tall screens along the bottom of the screen (style.css 3) -->
+            <div class="controls">
+                <!-- STATUS BAR: whose turn it is, what to do next, and the buttons for it
+                     (src/client/status-view.js) -->
+                <div class="status-bar">
+                    <!-- against the computer only: what the search for its last move found (src/client/computer-view.js) -->
+                    <div class="cp-search" id="cpSearch" hidden></div>
+                    <div class="status-text">
+                        <!-- multiplayer only: the game code, your colour and the connections -->
+                        <div class="mp-badge" id="mpBadge" hidden></div>
+                        <!-- a rated game's turn is running out (src/client/multiplayer-view.js) -->
+                        <div class="mp-badge mp-badge-problem" id="turnTime" hidden></div>
+                        <div class="prompt" id="prompt"></div>
+                    </div>
+                    <div class="button-row status-buttons">
+                        <button class="sidebutton" id="sideButton1"></button>
+                        <button class="sidebutton" id="sideButton2"></button>
+                    </div>
+                    <!-- messages from debugPrint() in src/client/render.js: shown briefly above the status bar -->
+                    <div class="debug" id="debug" role="status"></div>
                 </div>
-                <div class="button-row status-buttons">
-                    <button class="sidebutton" id="sideButton1"></button>
-                    <button class="sidebutton" id="sideButton2"></button>
-                </div>
-                <!-- messages from debugPrint() in src/client/render.js: shown briefly above the status bar -->
-                <div class="debug" id="debug" role="status"></div>
-            </div>
 
-            <!-- DEMO BAR: the demo play-through's controls, under the status bar while it runs (src/client/tour.js) -->
-            <div class="tour-bar" id="tourBar" hidden>
-                <span class="tour-count" id="tourCount"></span>
-                <div class="button-row tour-buttons">
-                    <button class="historyButton" id="tourBack" title="Back a step (←)">◀ Back</button>
-                    <button class="historyButton" id="tourNext" title="Next step (→)">Next ▶</button>
-                    <button class="historyButton" id="tourPlay" title="Carry on this game yourself, from the position shown">Play from here</button>
-                    <button class="historyButton" id="tourExit" title="Back to your own game (Esc)">Exit</button>
+                <!-- DEMO BAR: the demo play-through's controls, under the status bar while it runs (src/client/tour.js) -->
+                <div class="tour-bar" id="tourBar" hidden>
+                    <span class="tour-count" id="tourCount"></span>
+                    <div class="button-row tour-buttons">
+                        <button class="historyButton" id="tourBack" title="Back a step (←)">◀ Back</button>
+                        <button class="historyButton" id="tourNext" title="Next step (→)">Next ▶</button>
+                        <button class="historyButton" id="tourPlay" title="Carry on this game yourself, from the position shown">Play from here</button>
+                        <button class="historyButton" id="tourExit" title="Back to your own game (Esc)">Exit</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -396,7 +402,7 @@
                         <label class="setting">
                             <span class="setting-text">
                                 <span class="setting-name">Show the computer's rating</span>
-                                <span class="setting-note">Under the board: a bar showing who is ahead, and what the
+                                <span class="setting-note">By the board: a bar showing who is ahead, and what the
                                     computer found for its last move.</span>
                             </span>
                             <input class="switch" id="settingShowRating" type="checkbox" role="switch">
@@ -587,6 +593,14 @@
                                     the board.</span>
                             </span>
                             <input class="switch" id="settingShowCoords" type="checkbox" role="switch">
+                        </label>
+                        <label class="setting">
+                            <span class="setting-text">
+                                <span class="setting-name">How the computer plays</span>
+                                <span class="setting-note">Against the computer: what its level does, under its name by
+                                    the board.</span>
+                            </span>
+                            <input class="switch" id="settingShowLevelNotes" type="checkbox" role="switch">
                         </label>
                         <!-- Hint Level: how much the board shows before Submit: a slider with a stop for each of protocol.js
                              HINT_LEVELS, in order, and under it the chosen one's name and what it shows (render.js drawHintLevel).

@@ -93,7 +93,8 @@ async function checkAccounts(browser, shots = null) {
 		await b.fill("#mpCodeInput", await text(a, "#mpCode"));
 		await b.click("#mpJoin");
 		await step(b, "move0");
-		assert.match(await text(b, "#mpBadge"), /^Rated · you are Black · against Quiet Queen \(1000\)/);
+		assert.match(await text(b, "#mpBadge"), /^Rated · you are Black/);
+		assert.equal(await text(b, "#playerW"), "Quiet Queen · rated 1000");
 		await play(b, "0b.");
 		await step(a, "clear");
 		await play(a, "1w. e2e4");
@@ -119,7 +120,7 @@ async function checkAccounts(browser, shots = null) {
 		await a.check("#cpRated");
 		await shot(a, "rated-computer-choice");
 		await a.click("#cpPlay");
-		await a.waitForFunction(() => /Computer \(Wigner\)/.test(document.getElementById("mpBadge")?.textContent ?? ""));
+		await a.waitForFunction(() => /^Wigner · computer/.test(document.getElementById("playerB")?.textContent ?? ""));
 		await step(a, "clear");
 		await play(a, "1w. e2e4");
 		await step(a, "clear"); // (it has answered)
@@ -128,7 +129,7 @@ async function checkAccounts(browser, shots = null) {
 		assert.equal(await text(a, "#mpOpponent"), "Computer (Wigner) (" + LEVEL_INFO.easy.elo + ")");
 		await shot(a, "rated-computer");
 		await a.reload(); // back into the same game
-		await a.waitForFunction(() => /Computer \(Wigner\)/.test(document.getElementById("mpBadge")?.textContent ?? ""));
+		await a.waitForFunction(() => /^Wigner · computer/.test(document.getElementById("playerB")?.textContent ?? ""));
 		await step(a, "clear");
 		await a.click("#panelButton");
 		await a.click("#mpTabTitle");

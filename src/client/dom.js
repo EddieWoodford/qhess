@@ -10,11 +10,13 @@ const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.get
 const dom = {
 	board: $("board"),
 
-	// Status bar, under the board
+	// The two players, by the board (players-view.js)
+	players: { w: $("playerW"), b: $("playerB") },
+
+	// Status bar, by the board
 	prompt: $("prompt"),
 	sideButton1: /** @type {HTMLButtonElement} */ ($("sideButton1")),
 	sideButton2: /** @type {HTMLButtonElement} */ ($("sideButton2")),
-	stagedMove: $("thismove"),
 
 	// The banner over the board when the game ends
 	gameOver: $("gameOver"),
@@ -123,6 +125,7 @@ const dom = {
 		potentialCheck: /** @type {HTMLInputElement} */ ($("settingPotentialCheck")),
 		showCoords: $("settingShowCoords"),
 		showRating: $("settingShowRating"), // (in the Computer tab)
+		showLevelNotes: $("settingShowLevelNotes"),
 		hintLevel: /** @type {HTMLInputElement} */ ($("settingHintLevel")), // a slider (positions: protocol.js HINT_LEVELS)
 		hintLevelName: $("hintLevelName"), // ... and under it, the level it is at and what that shows
 		hintLevelNote: $("hintLevelNote"),

@@ -187,7 +187,7 @@ function writtenHistory(ctx) {
 }
 
 // What the page is showing: every square's classes and contents, the prompt, buttons,
-// staged move, captured lists and history panel, as one string.
+// captured lists and history panel, as one string.
 // Only the board's own squares: the Settings tab's theme previews are squares too, but not the game.
 function captureView(ctx) {
 	const doc = ctx.win.document;
@@ -200,7 +200,6 @@ function captureView(ctx) {
 	for (const id of ["sideButton1", "sideButton2", "back2", "back1", "forward1", "forward2"]) {
 		parts.push(id + "|" + el(id).innerText + "|" + visibility(el(id)));
 	}
-	parts.push(el("thismove").textContent);
 	parts.push(el("whitecaptured").innerHTML, el("blackcaptured").innerHTML);
 	parts.push(el("movehistory").innerHTML);
 	return parts.join("\n");
@@ -603,8 +602,8 @@ async function checkDragMove(ctx) {
 	const asked = ctx.win.getComputedStyle(el("choiceWrapper")).display != "none";
 	expect("Dropped on d6, en passant should be asked", asked);
 	if (asked) { el("choiceYes").click(); }
-	expect("Answered, the en passant should wait for Submit, is at " + g.ui.state + ", staged '" + el("thismove").textContent + "'",
-		g.ui.state == "showCompleteMove" && el("thismove").textContent.includes("e.p."));
+	expect("Answered, the en passant should wait for Submit, is at " + g.ui.state + ", staged '" + g.game.thisMove + "'",
+		g.ui.state == "showCompleteMove" && g.game.thisMove.includes("e.p."));
 	return problems;
 }
 
@@ -661,7 +660,6 @@ async function checkHintLevels(ctx) {
 	const captures = () => doc.querySelectorAll("#board .destinationCapture").length;
 	const shown = (r, c) => sq(r, c).querySelectorAll(".glyph:not(.glyph-lost)").length; // types shown (not faded)
 	const faded = (r, c) => sq(r, c).querySelectorAll(".glyph-lost").length;
-	const staged = () => doc.getElementById("thismove").textContent;
 	const pickE4 = () => {
 		g.restoreGameHistory("0b.\n1w. (KQBNRP)e2e4(QRP)\n1b. (KQBNRP)d7d5(QRP)"); // White to move
 		g.showPartialMove([4, 4]); // e4: can take d5
@@ -686,7 +684,7 @@ async function checkHintLevels(ctx) {
 	g.showPartialMove([6, 4]);
 	g.showCompleteMove([4, 4]); // e2e4 collapses e2 to Q, R or P
 	expect("At Collapses, e2e4 should show its collapse (3 types, 3 faded), shows " + shown(4, 4) + " and " + faded(4, 4)
-		+ " faded, staged '" + staged() + "'", shown(4, 4) == 3 && faded(4, 4) == 3 && staged().includes("(QRP)"));
+		+ " faded", shown(4, 4) == 3 && faded(4, 4) == 3);
 	g.restoreGameHistory("0b.");
 	const centre = (r, c) => { const b = sq(r, c).getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
 	const pointer = (type, target, [x, y]) => target.dispatchEvent(new ctx.win.PointerEvent(type,
@@ -719,7 +717,6 @@ async function checkHintLevels(ctx) {
 	g.showCompleteMove([4, 4]);
 	expect("At None, e2e4 should show e4 with all six types (none faded) until Submit, shows " + shown(4, 4) + " and "
 		+ faded(4, 4) + " faded", shown(4, 4) == 6 && faded(4, 4) == 0);
-	expect("... and write the staged move without its types, writes '" + staged() + "'", !staged().includes("("));
 	g.sideButton2Action();
 	expect("Submitted, the collapse should show, e4 has " + shown(4, 4) + " types, written '" + g.ui.record[1] + "'",
 		shown(4, 4) == 3 && g.ui.record[1] == "1w. (KQBNRP)e2e4(QRP)");
@@ -1206,6 +1203,14 @@ async function checkComputerGame(ctx) {
 	await yourTurn("the computer to pass its move 0");
 	expect("The computer should have passed Black's move 0: " + g().ui.record, g().ui.record.join() == "0b.");
 	expect("In a game, what the level does shouldn't show", notes().offsetHeight == 0);
+	const player = color => doc().getElementById("player" + color);
+	const noteList = () => player("B").querySelector(".player-notes");
+	expect("By the board should be the players' names, are '" + player("W").textContent + "' and '" + player("B").textContent + "'",
+		player("W").textContent.startsWith("You") && player("B").textContent.startsWith("Wigner · computer"));
+	expect("... and under the computer's, how it plays", noteList().offsetHeight > 0 && noteList().textContent.includes("Looks only at its own next move"));
+	click("settingShowLevelNotes");
+	expect("Switched off, how it plays should go, but not its name", noteList().offsetHeight == 0 && player("B").offsetHeight > 0);
+	click("settingShowLevelNotes");
 	expect("The Potential Check switch should be locked on", doc().getElementById("settingPotentialCheck").disabled);
 
 	play([6, 4], [4, 4]); // e2-e4

@@ -3,7 +3,8 @@
 // Drawing the page. Everything here only reads the game state and the page state it is given;
 // what happens on clicks lives in controller.js. Each part of the page has its own module:
 //   board-view.js    the board's squares, pieces and highlights
-//   status-view.js   the status bar under the board: prompt, staged move and the two side buttons
+//   status-view.js   the status bar by the board: prompt and the two side buttons
+//   players-view.js  the players' names by the board, and how the computer plays
 //   history-view.js  the History tab
 //   panels-view.js   the captured pieces (in the History tab)
 //   computer-view.js  the Computer tab
@@ -12,6 +13,7 @@
 
 import { drawBoard } from "./board-view.js";
 import { drawStatus, HINT_NAMES } from "./status-view.js";
+import { drawPlayers } from "./players-view.js";
 import { drawHistory } from "./history-view.js";
 import { drawPanels } from "./panels-view.js";
 import { drawMultiplayer } from "./multiplayer-view.js";
@@ -47,12 +49,12 @@ import { HINT_LEVELS } from "../shared/protocol.js";
 //                shown (so the types that ply ruled out are faded), or null at the start.
 //   hintLevel:   how much the board shows before Submit (protocol.js HINT_LEVELS; controller.js hintLevel): below
 //                "moves" no move markers, below "captures" captures not in their own colour
-//   hideCollapses: the None hint level, during a turn: pieces show the types they had at its start (view.before),
-//                and the staged move is written without its types
+//   hideCollapses: the None hint level, during a turn: pieces show the types they had at its start (view.before)
 //   animate:     slide the pieces that moved since the last draw (board-view.js); only for a move in live play
 // }
 function render(view) {
 	drawStatus(view);
+	drawPlayers(view);
 	drawHistory(view);
 	drawBoard(view);
 	drawPanels(view);
@@ -87,7 +89,7 @@ function drawSettings(view) {
 	dom.settings.hintWithdraw.hidden = !request?.mine;
 	dom.settings.hintRequestText.textContent = request === null ? ""
 		: request.mine ? "Asked your opponent to change to " + HINT_NAMES[request.level] + ". Until they agree, the game stays at " + HINT_NAMES[view.hintLevel] + "."
-		: "Your opponent asks to change to " + HINT_NAMES[request.level] + ": answer under the board.";
+		: "Your opponent asks to change to " + HINT_NAMES[request.level] + ": answer by the board.";
 }
 
 // What each hint level shows, under the slider

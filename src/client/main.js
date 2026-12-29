@@ -45,7 +45,9 @@ setupSettings({
 	hintLevel: level => game.setHintLevel(level),
 	// The file letters and rank numbers around the board (style.css 7.4)
 	showCoords: on => setCoordsShown(on),
-	// Against the computer: the bar and text under the board (computer-view.js; style.css 6.1)
+	// Against the computer: what its level does, under its name (players-view.js; style.css 6.0)
+	showLevelNotes: on => document.body.classList.toggle("hide-level-notes", !on),
+	// ... and the bar and text by the board (computer-view.js; style.css 6.1)
 	showRating: on => document.body.classList.toggle("hide-rating", !on),
 	// The page around the board light or dark, the board light or dark, its colour, and how the pieces are drawn (themes.js)
 	page: setTheme("page"),
@@ -279,7 +281,7 @@ if (joinCode) {
 // Opened from a saved game's link, to review it: the step buttons are in the panel (on a tall screen it would
 // cover the board)
 const reviewing = new URL(location.href).searchParams.has(GAME_PARAM);
-if (reviewing && !matchMedia("(max-aspect-ratio: 1)").matches) { setPanelOpen(true); }
+if (reviewing && !matchMedia("(max-aspect-ratio: 5/4)").matches) { setPanelOpen(true); }
 
 // Make the board's squares and start the first game
 game.init(joinCode);

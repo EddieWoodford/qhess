@@ -5,6 +5,16 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## The board's surroundings: players, controls beside the board (2026-12-29)
+- .play-area holds #playerB, #playerW, the board's area and .controls (status bar and demo bar). Landscape: controls on the left, at the
+  bottom; players on the right, each at their side's end (`:has(.board.flipped)` swaps them); the board takes the full height. Below
+  5/4 (style.css 8; main.js has the same number): player, board, player, controls at the bottom of the screen; players shrink (their
+  notes scroll) before the board does. With the panel open where two side columns don't fit, the controls go between the players.
+- players-view.js: names (account's, "You" / "Opponent", or "White" / "Black" on one screen), and under the computer's what its level does
+  (LEVEL_INFO notes; Settings switch `showLevelNotes`, on by default, body.hide-level-notes). So #mpBadge no longer names the opponent, and
+  isn't there against the computer.
+- The staged move's notation is gone from the page (still in the history). tests/browser/layout.js checks the board's size and the order.
+
 ## Ratings from scratch, and the bots' names (2026-12-28)
 - `npm run elo`: ai-match.js's ladder for ever, two games at a time, into tools/level-results/ladder-2.jsonl; the user starts and
   stops it (Ctrl+C) and it carries on. ladder.jsonl is from before the king rule change: don't mix them. A change to the
