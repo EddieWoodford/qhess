@@ -16,6 +16,7 @@ const SIDE_BY_SIDE = ["1536x730", "1280x720", "844x390", "1024x768", "1440x1024"
 async function checkLayout(browser) {
 	const server = await startServer({ port: 0 });
 	try {
+		await checkWidths(browser, server.port);
 		await Promise.all(SCREENS.map(async viewport => {
 			const touch = Math.min(viewport.width, viewport.height) < 500; // (bigger text)
 			const context = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch });
@@ -82,6 +83,49 @@ async function checkLayout(browser) {
 	}
 }
 
+// A window made wider bit by bit: the board stays in the middle and never jumps in size, nobody named or against the computer. And
+// a button pointed at in the side panel, scrolled to its end, brings up no scrollbar
+/** @param {import("playwright").Browser} browser @param {number} port */
+async function checkWidths(browser, port) {
+	const context = await browser.newContext({ viewport: { width: 1200, height: 700 } });
+	const page = await context.newPage();
+	await page.addInitScript(() => localStorage.setItem("qhess.demoOffered", "1"));
+	await page.goto("http://localhost:" + port + "/");
+	await page.waitForFunction(() => document.getElementById("prompt")?.textContent);
+	for (const playing of [false, true]) {
+		if (playing) {
+			await page.setViewportSize({ width: 1200, height: 700 });
+			await page.click("#panelButton");
+			await page.click("#cpTabTitle");
+			await page.click("#cpPlay");
+			await page.waitForTimeout(400);
+		}
+		let last = 0;
+		for (let width = 700; width <= 1100; width += 20) {
+			await page.setViewportSize({ width, height: 700 });
+			await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+			const board = /** @type {any} */ (await page.locator("#board").boundingBox());
+			const where = width + "x700" + (playing ? ", playing: " : ": ");
+			assert.ok(Math.abs(board.x + board.width / 2 - width / 2) <= 1, where + "the board in the middle, is at " + board.x + ", " + board.width + " wide");
+			assert.ok(!last || Math.abs(board.width - last) <= 41, where + "the board jumps from " + last + " to " + board.width);
+			last = board.width;
+		}
+	}
+	await page.setViewportSize({ width: 1200, height: 500 });
+	await page.click("#panelButton");
+	await page.click("label[for=tabSettings]");
+	await page.waitForTimeout(400);
+	const reset = page.locator("#settingsTab .settings-buttons button");
+	await reset.scrollIntoViewIfNeeded();
+	const room = () => page.evaluate(() => { const tab = /** @type {HTMLElement} */ (document.getElementById("settingsTab")); return [tab.scrollWidth - tab.clientWidth, tab.scrollHeight]; });
+	const before = await room();
+	await reset.hover();
+	await page.waitForTimeout(400);
+	assert.deepEqual(await room(), before, "pointing at Reset to defaults makes no scrollbar");
+	assert.equal(before[0], 0, "the Settings tab doesn't scroll sideways");
+	await context.close();
+}
+
 // In the page: each level by the board, the panel closed and open
 async function everyLevel() {
 	const from = (/** @type {string} */ file) => import(new URL("src/client/" + file, document.baseURI).href);
@@ -97,7 +141,7 @@ async function everyLevel() {
 			drawPlayers({ multiplayer: null, computer: { color: "w", level }, tour: false });
 			const player = el("playerB");
 			const lines = player.querySelectorAll("li").length;
-			said.push({ what: level + (open ? ", panel open" : ""), open, lines, brief: lines > 0 && !player.textContent?.includes(LEVEL_INFO[level].notes[0]),
+			said.push({ what: level + (open ? ", panel open" : ""), open, lines, brief: lines > 0 && !player.textContent?.includes((LEVEL_INFO[level].playing ?? LEVEL_INFO[level].notes)[0]),
 				cut: player.scrollHeight > player.clientHeight });
 		}
 	}

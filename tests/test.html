@@ -1211,6 +1211,11 @@ async function checkComputerGame(ctx) {
 		said.add(notes().textContent);
 	});
 	expect("Each level should say something else", said.size == names.length);
+	const { LEVEL_INFO } = await import("../src/client/level-info.js");
+	for (const { name, brief, notes, playing } of Object.values(LEVEL_INFO)) {
+		const text = [...brief, ...(playing ?? notes)].join(" ");
+		expect("In a game, what " + name + " does should mention no other level: " + text, !names.some(other => other != name && text.includes(other)));
+	}
 	slideTo(1);
 
 	check("cpColor", "w");

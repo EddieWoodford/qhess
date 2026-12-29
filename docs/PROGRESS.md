@@ -5,6 +5,13 @@ Compact notes for whoever works on this next. Tests: `npm test` (node), and the 
 example games against tests/snapshots.json, plus multiplayer and page-feature checks), or headless with
 `npm run test:browser`. Types: `npm run typecheck`. CI (pages.yml) runs all three before deploying.
 
+## Feedback: board size, hover, the levels' texts (2026-12-30)
+- The board is always in the middle of its room, and of the screen (.container's padding is the same on both sides), and grows smoothly
+  with the window (tests/browser/layout.js checkWidths): equal columns beside it, at least --side-width. With nobody named, the
+  players' rows and columns take no room, but for the menu button's on tall screens (--menu-room).
+- Buttons grow when pointed at, but not in the side panel's tabs or the dialogs: there it made scrollbars, and flicker.
+- level-info.js `notes` (choosing a level) may compare levels; `playing` and `brief` (by the board) must not mention another.
+
 ## Import dialog: Paste & load (2026-12-29)
 - #importPaste (main.js) puts the clipboard's text in the box and loads it as Load does. An empty or unreadable clipboard only shows
   a message (#importError): loading empty text would clear the game. recordProblem refuses text without a turn label ("hello") for the same reason.

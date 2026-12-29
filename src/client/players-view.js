@@ -60,7 +60,7 @@ function fitNotes(el) {
 	const info = LEVEL_INFO[el.dataset.level ?? ""];
 	if (!list || !info) { return; }
 	const first = info.brief.slice(0, 1);
-	for (const { notes, runOn } of [{ notes: info.notes, runOn: false }, { notes: info.brief, runOn: false }, { notes: info.brief, runOn: true },
+	for (const { notes, runOn } of [{ notes: info.playing ?? info.notes, runOn: false }, { notes: info.brief, runOn: false }, { notes: info.brief, runOn: true },
 		{ notes: first, runOn: false }, { notes: first, runOn: true }, { notes: [], runOn: false }]) {
 		el.classList.toggle("run-on", runOn);
 		list.replaceChildren(...notes.map(note => {

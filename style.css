@@ -113,7 +113,7 @@
     --panel-width: clamp(18rem, 42dvmin, 28rem);  /* side panel width beside the board */
     --panel-slide: 0.25s ease;                    /* how the side panel opens and closes */
     --coords-slide: 0.25s ease-in-out;            /* how the board's coordinates strip widens and narrows (7.4) */
-    --side-width: 9rem;                           /* the least width beside the board, for the players */
+    --side-width: calc(6.2 * var(--ui-font));     /* the least width beside the board, for the players */
     --button-height: 2.5em;
     --gap: 0.5rem;                                /* padding around and between the page areas */
 
@@ -269,8 +269,17 @@ body {
     height: 100dvh;
 }
 
-/* The left padding is a gutter for the menu button (4). The board is limited
-   by the height on wide screens, so the gutter doesn't make it smaller. */
+/* The left padding is a gutter for the menu button (4), and the right one is as
+   wide, so that the board is in the middle of the screen. The board is limited
+   by the height on wide screens, so they don't make it smaller. With the side
+   panel open the right one goes: --right-gutter, a registered number so that it
+   slides with the panel, but not as the window is resized. */
+@property --right-gutter {
+    syntax: "<number>";
+    inherits: false;
+    initial-value: 1;
+}
+
 .container {
     display: grid;
     grid-template-columns: 0px minmax(0, 1fr);
@@ -278,18 +287,22 @@ body {
     grid-template-areas: "panel play";
     padding: var(--gap);
     padding-left: calc(2 * var(--gap) + var(--button-height));
+    padding-right: calc(var(--gap) + var(--right-gutter) * (var(--gap) + var(--button-height)));
     min-height: 0;
     background-color: var(--bg-container);
-    transition: grid-template-columns var(--panel-slide);
+    transition: grid-template-columns var(--panel-slide), --right-gutter var(--panel-slide);
 }
 
 .panel-open .container {
+    --right-gutter: 0;
     grid-template-columns: calc(var(--panel-width) + var(--gap)) minmax(0, 1fr);
 }
 
 /* The controls under the board, and the players on its right, each at their own
-   side's end. The columns beside the board share the spare width, and what is
-   in them never changes its size. Tall screens stack them all instead (8). */
+   side's end. The columns beside the board are equally wide, so it is in the
+   middle, and what is in them never changes its size. They are at least
+   --side-width, less the room for the bar, which the players' text lies over
+   on the bar's other side. Tall screens stack them all instead (8). */
 .play-cell {
     grid-area: play;
     container: play / size;   /* its shape decides the layout (8) */
@@ -302,9 +315,10 @@ body {
     --bar-space: 0px;
     --bar-size: calc(0.8 * var(--ui-font));
     display: grid;
-    grid-template-columns: minmax(0, 1fr)
+    --side: minmax(max(0px, var(--side-width) - var(--bar-space)), 1fr);
+    grid-template-columns: var(--side)
         minmax(0, calc(100cqh - var(--gap) - var(--button-height) + 2 * var(--bar-space)))
-        minmax(var(--side-width), 1fr);
+        var(--side);
     grid-template-rows: repeat(2, minmax(0, 1fr)) auto;
     grid-template-areas:
         ". board top"
@@ -329,6 +343,11 @@ body {
 /* With the bar that shows who is ahead (7.1) */
 body:not(.hide-rating) .play-area:has(.cp-bar:not([hidden])) {
     --bar-space: calc(var(--bar-size) + var(--gap));
+}
+
+/* Nobody named (both sides on one screen): no room kept for the players */
+.play-area:not(:has(.player-name:not(:empty))) {
+    --side-width: 0px;
 }
 
 /* The status bar and the demo's bar */
@@ -462,6 +481,7 @@ body:not(.hide-rating) .play-area:has(.cp-bar:not([hidden])) {
 .player {
     align-self: start;
     box-sizing: border-box;
+    margin-left: calc(-1 * var(--bar-space));   /* (3) */
     max-height: 100%;
     min-width: 0;
     overflow: hidden;
@@ -595,6 +615,13 @@ body:not(.hide-rating) .play-area:has(.cp-bar:not([hidden])) {
         transform: scale(1.05);
         box-shadow: var(--shadow-button-hover);
     }
+}
+
+/* ...but where the page around them can scroll they don't grow: that could bring up a scrollbar, which takes the pointer
+   off the button, which shrinks again, and so on */
+.tab-panel :is(.sidebutton, .historyButton):hover,
+.modalWrapper :is(.sidebutton, .historyButton):hover {
+    transform: none;
 }
 
 /* Pressed (also gives feedback on touch screens, which have no hover) */
@@ -2234,6 +2261,7 @@ input.switch:focus-visible {
         flex: 1 1000000 auto;
         order: 3;
         align-self: stretch;
+        margin-left: 0;
         max-height: none;
         min-height: 1.5em;
     }
@@ -2250,6 +2278,17 @@ input.switch:focus-visible {
         display: block;
         min-height: 1.5em;
         text-align: left;
+    }
+    /* Nobody named: they are only the spare height, and at the top what the menu button needs (--menu-room, below), which is
+       nothing where the board leaves room beside it */
+    .play-area:not(:has(.player-name:not(:empty))) > .player:is(#playerW, #playerB) {
+        min-height: 0;
+        margin-top: calc(-1 * var(--gap));
+    }
+    .play-area:not(:has(.player-name:not(:empty))):has(.board:not(.flipped)) > #playerB,
+    .play-area:has(.board.flipped):not(:has(.player-name:not(:empty))) > #playerW {
+        min-height: clamp(0px, 100cqh - var(--gap) - var(--button-height) + 2 * var(--menu-room, 0px) - 100cqw, var(--menu-room, 0px));
+        margin: 0 0 calc(-1 * var(--gap));
     }
     .player-name:first-child {
         margin-top: auto;   /* (not justify-content: that would cut off the top if it is too tall) */
@@ -2350,6 +2389,7 @@ input.switch:focus-visible {
     }
     .play-area {
         --top-height: var(--button-height);
+        --menu-room: calc(var(--button-height) + var(--gap));
     }
     /* The dimmed backdrop fades in while the panel slides in from the left */
     .side-panel {
