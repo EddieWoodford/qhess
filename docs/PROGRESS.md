@@ -19,6 +19,7 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
   and isn't there against the computer.
 - The prompt ("Move helper text") is a Settings switch, `showHelper`, off by default (body.hide-helper). What the opponent asks (rewind, hint
   level) and why a multiplayer game ended show anyway (`.prompt.needed`).
+- "Add Potential Check" is written "Add PC" where the button is too narrow for it on one line (status-view.js fitLabel).
 - The staged move's notation is gone from the page (still in the history). tests/browser/layout.js checks the board's size and the order.
 
 ## Ratings from scratch, and the bots' names (2026-12-28)

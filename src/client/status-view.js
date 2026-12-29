@@ -15,10 +15,11 @@ import { dom, setVisible } from "./dom.js";
 // Until a move is staged, the Submit button's place offers Surrender instead; not in the demo play-through, which
 // never surrenders (it would flash up before and after each of its moves).
 const SURRENDER = ctx => ctx.tour ? null : "Surrender";
+const ADD_PC = "Add Potential Check"; // or in short: SHORT_LABELS
 const STEPS = {
 	move0: {
 		prompt: ctx => ctx.pcRule ? "Add Potential Check?" : "Pass to white",
-		button1: ctx => ctx.pcRule ? "Add PC" : null,
+		button1: ctx => ctx.pcRule ? ADD_PC : null,
 		button2: "Pass to white",
 	},
 	clear: {
@@ -47,7 +48,7 @@ const STEPS = {
 	},
 	showCompleteMove: {
 		prompt: ctx => ctx.canAddPC ? "Add Potential Check / Submit" : "Submit",
-		button1: ctx => ctx.canAddPC ? "Add PC" : null,
+		button1: ctx => ctx.canAddPC ? ADD_PC : null,
 		button2: "Submit",
 	},
 	invalidMoveIntoCheck: {
@@ -211,9 +212,37 @@ function promptHeading(game, checks) {
 function setButton(button, label) {
 	setVisible(button, label !== null);
 	if (label !== null) {
-		button.innerText = label;
+		button.dataset.label = label;
+		fitLabel(button);
 	}
 }
+
+// What a side button says instead where its label doesn't fit on one line
+/** @type {Record<string, string>} */
+const SHORT_LABELS = { [ADD_PC]: "Add PC" };
+const measure = /** @type {CanvasRenderingContext2D} */ (document.createElement("canvas").getContext("2d"));
+
+// Write the button's label, in short if need be. The button's width is the layout's, whatever it says (style.css 6.1).
+/** @param {HTMLElement} button */
+function fitLabel(button) {
+	const label = button.dataset.label ?? "";
+	let text = label;
+	if (SHORT_LABELS[label]) {
+		const style = getComputedStyle(button);
+		measure.font = style.font;
+		const room = button.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+		if (measure.measureText(label).width > room) { text = SHORT_LABELS[label]; }
+	}
+	if (button.innerText != text) { button.innerText = text; }
+	button.title = text == label ? "" : label;
+}
+const resized = new ResizeObserver(entries => {
+	for (const { target } of entries) {
+		const button = /** @type {HTMLElement} */ (target);
+		if (SHORT_LABELS[button.dataset.label ?? ""]) { fitLabel(button); }
+	}
+});
+resized.observe(dom.sideButton1);
 
 // view: see render.js
 function drawStatus(view) {
