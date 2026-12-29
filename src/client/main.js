@@ -154,9 +154,11 @@ onClick("reset", () => {
 
 // Edit / Import dialog (modals.js opens it; this fills it with the current moves first)
 onClick("importButton", () => { tour.stop(); game.openImport(); });
+let pasted = ""; // the text last pasted into the box
+dom.importText.addEventListener("paste", e => { pasted = e.clipboardData?.getData("text") ?? ""; });
 function loadImport() {
 	// A move that can't be played keeps the dialog open, saying which, so it can be put right
-	const problem = game.importMoves();
+	const problem = game.importMoves(pasted);
 	dom.importError.textContent = problem ?? "";
 	if (problem === null) { hideModal("import"); }
 }
@@ -175,7 +177,7 @@ onClick("importPaste", async () => {
 		dom.importError.textContent = "The clipboard has no text to load.";
 		return;
 	}
-	dom.importText.value = text;
+	dom.importText.value = pasted = text;
 	loadImport();
 });
 onClick("importCancel", () => hideModal("import"));

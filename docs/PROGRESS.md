@@ -15,6 +15,8 @@ example games against tests/snapshots.json, plus multiplayer and page-feature ch
 ## Import dialog: Paste & load (2026-12-29)
 - #importPaste (main.js) puts the clipboard's text in the box and loads it as Load does. An empty or unreadable clipboard only shows
   a message (#importError): loading empty text would clear the game. recordProblem refuses text without a turn label ("hello") for the same reason.
+- Reset asks about exporting unless the record is as last exported or (2026-12-30) as pasted into Import: importMoves(pasted) -> markExported.
+  Moves edited by hand in the box still count as unexported.
 
 ## The board's surroundings: players, controls under the board (2026-12-29)
 - .play-area holds #playerB, #playerW, the board's area and .controls (status bar and demo bar). Wide: the controls under the board

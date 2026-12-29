@@ -966,14 +966,19 @@ function openImport() {
 
 // The Edit / Import dialog's Load: play its moves as the game. They are checked first, so a mistake in them
 // leaves the game as it was. Returns why they can't be played, for the dialog to show, or null once loaded.
-function importMoves() {
-	const problem = recordProblem(parseRecord(dom.importText.value));
+// pasted: the text last pasted into the box. If that is what is loaded, the player has a copy of the game already,
+// as if exported; moves edited in the box may be nowhere else.
+/** @param {string} pasted */
+function importMoves(pasted) {
+	const lines = parseRecord(dom.importText.value);
+	const problem = recordProblem(lines);
 	if (problem !== null) {
 		return problem;
 	}
 	endReview();
 	startNewGame(isComputer() ? "computer" : "single"); // (saved once it is played on from)
 	restoreGameHistory(dom.importText.value);
+	if (lines.join("\n") == parseRecord(pasted).join("\n")) { markExported(); }
 	return null;
 }
 
@@ -1498,7 +1503,7 @@ function saveRecord() {
 	}
 }
 
-// The record as last exported (kept in this tab, like the saved game, so a reload remembers it). Reset only asks
+// The record as last exported, or pasted into Import (kept in this tab, like the saved game, so a reload remembers it). Reset only asks
 // about exporting a game whose moves haven't been.
 const EXPORTED_STORAGE_KEY = "qhess.exported";
 

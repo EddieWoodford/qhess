@@ -545,6 +545,29 @@ async function checkImportChecksFirst(ctx) {
 		!dialogOpen() && ctx.game.game.history.includes("e2e4") && !ctx.game.game.history.includes("d2d4"));
 	el("importButton").click();
 	el("importCancel").click();
+
+	// Reset asks about exporting, unless the game is just as it was pasted
+	const resetAsks = () => {
+		el("reset").click();
+		const asks = ctx.win.getComputedStyle(el("choiceWrapper")).display != "none";
+		if (asks) { el("choiceCancel").click(); }
+		return asks;
+	};
+	const load = text => { el("importButton").click(); el("importText").value = text; el("importLoad").click(); };
+	const game = "0b.\n1w. (KQBNRP)e2e4(QRP)";
+	ctx.game.doMoveFromText("1b. (KQBNRP)h7h6(KQRP)");
+	expect("Reset should ask once a pasted game is played on from", resetAsks());
+	load("0b.\n1w. (KQBNRP)d2d4(QRP)");
+	expect("Reset should ask about moves edited in the dialog", resetAsks());
+	const clipboardData = new ctx.win.DataTransfer();
+	clipboardData.setData("text", game);
+	el("importText").dispatchEvent(new ctx.win.ClipboardEvent("paste", { clipboardData }));
+	load(game);
+	expect("Reset shouldn't ask about a game pasted into the box", ctx.game.ui.record.length == 2 && !resetAsks());
+	expect("... and should start a new one, history is '" + ctx.game.game.history + "'", ctx.game.ui.record.length == 0);
+	el("importButton").click();
+	await pasteAndLoad(async () => game);
+	expect("Reset shouldn't ask after Paste & load", ctx.game.ui.record.length == 2 && !resetAsks());
 	return problems;
 }
 
